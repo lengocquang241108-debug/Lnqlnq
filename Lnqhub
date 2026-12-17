@@ -1,4 +1,4 @@
---// LNQHUB v8.1.4 | LNQ KEY (FREE TODAY: lnq123 + DEVICE SAVE) -> PLAYER WELCOME + AVATAR -> LNQHUB (SIZE 0-1000) | FULL VN/EN
+--// LNQHUB v8.1.4 | LNQ KEY (FREE TODAY: lnq123 + DEVICE SAVE) -> PLAYER WELCOME + AVATAR -> LNQHUB (SIZE 0-1000 + DRAG + TUNERS) | FULL VN/EN
 local function nowClock()
 	return os.clock()
 end
@@ -94,6 +94,12 @@ local function clampDim0To1000(val, fallback)
 	return math.clamp(math.floor(num + 0.5), 0, 1000)
 end
 
+local function clampNumber(val, minV, maxV, fallback)
+	local num = tonumber(val)
+	if not num then return fallback end
+	return math.clamp(num, minV, maxV)
+end
+
 --// Hệ thống dịch Song Ngữ VN / EN toàn cục
 local I18N = {
 	VI = {
@@ -127,7 +133,7 @@ local I18N = {
 		welcome_loading = "Đang tải các phân hệ & đồng bộ cài đặt... %d%%",
 		welcome_ready = "Hoàn tất! Đang mở giao diện LNQHUB...",
 		hub_title = "LNQHUB",
-		hub_sub = "v8.1.4 • 52 Nhạc Việt • Không Tự Phát • Size 0-1000 • Full VN/EN",
+		hub_sub = "v8.1.4 • 52 Nhạc Việt • Không Tự Phát • Kéo Thả & Size 0-1000 • Full VN/EN",
 		btn_play = "▶ BẬT NHẠC",
 		btn_pause = "⏸ DỪNG NHẠC",
 		btn_close = "✕ ĐÓNG",
@@ -144,17 +150,20 @@ local I18N = {
 		tab_afk = "🛡️ Chống AFK",
 		tab_settings = "⚙️ Cài đặt",
 		search_placeholder = "Tìm trong 52 bài nhạc Việt (tên hoặc ID)...",
-		vol_label = "Âm lượng: %d%%",
+		vol_label = "Âm lượng: %d%% (nhập 0-100)",
 		loop_on = "🔁 Lặp lại: BẬT",
 		loop_off = "🔁 Lặp lại: TẮT",
 		anim_toggle_on = "🕺 Mod Hoạt Ảnh: ĐANG BẬT",
 		anim_toggle_off = "🕺 Mod Hoạt Ảnh: ĐANG TẮT",
 		move_speed_on = "⚡ Tốc độ chạy: BẬT (%d)",
 		move_speed_off = "⚡ Tốc độ chạy: TẮT (%d)",
+		move_speed_val = "Giá trị tốc độ chạy (16-250): %d",
 		move_jump_on = "🦘 Lực nhảy: BẬT (%d)",
 		move_jump_off = "🦘 Lực nhảy: TẮT (%d)",
+		move_jump_val = "Giá trị lực nhảy (50-300): %d",
 		move_fly_on = "🕊️ Bay (Fly): BẬT (Tốc độ %d)",
 		move_fly_off = "🕊️ Bay (Fly): TẮT",
+		move_fly_val = "Giá trị tốc độ bay (10-250): %d",
 		move_noclip_on = "👻 Xuyên tường (Noclip): BẬT",
 		move_noclip_off = "👻 Xuyên tường (Noclip): TẮT",
 		move_infjump_on = "♾️ Nhảy vô hạn: BẬT",
@@ -171,8 +180,8 @@ local I18N = {
 		afk_move_off = "🏃 Tự nhích nhẹ chống kick: TẮT",
 		afk_spin_on = "🎥 Tự xoay nhẹ camera: BẬT",
 		afk_spin_off = "🎥 Tự xoay nhẹ camera: TẮT",
-		set_lock_on = "🔒 Khóa vị trí cửa sổ: BẬT",
-		set_lock_off = "🔓 Khóa vị trí cửa sổ: TẮT",
+		set_lock_on = "🔒 Khóa kéo thả cửa sổ: BẬT",
+		set_lock_off = "🔓 Khóa kéo thả cửa sổ: TẮT (Kéo được)",
 		set_neon_on = "✨ Neon Boost: BẬT",
 		set_neon_off = "✨ Neon Boost: TẮT",
 		set_fx_on = "❄️ Hiệu ứng mùa/tháng: BẬT",
@@ -183,7 +192,6 @@ local I18N = {
 		set_width_ph = "Nhập ngang 0..1000...",
 		set_height_ph = "Nhập cao 0..1000...",
 		set_apply_size = "ÁP DỤNG KÍCH THƯỚC",
-		set_preset_default = "MẶC ĐỊNH (720x420)",
 		set_device_info = "Thiết bị: %s | Key lưu: %s",
 		saved_yes = "Đã lưu trên máy",
 		saved_no = "Chưa lưu"
@@ -219,7 +227,7 @@ local I18N = {
 		welcome_loading = "Loading modules & syncing preferences... %d%%",
 		welcome_ready = "Ready! Opening LNQHUB menu...",
 		hub_title = "LNQHUB",
-		hub_sub = "v8.1.4 • 52 VN Tracks • No Auto-Play • Size 0-1000 • Full VN/EN",
+		hub_sub = "v8.1.4 • 52 VN Tracks • No Auto-Play • Drag & Size 0-1000 • Full VN/EN",
 		btn_play = "▶ PLAY",
 		btn_pause = "⏸ PAUSE",
 		btn_close = "✕ CLOSE",
@@ -236,17 +244,20 @@ local I18N = {
 		tab_afk = "🛡️ Anti-AFK",
 		tab_settings = "⚙️ Settings",
 		search_placeholder = "Search 52 VN tracks (title or ID)...",
-		vol_label = "Volume: %d%%",
+		vol_label = "Volume: %d%% (enter 0-100)",
 		loop_on = "🔁 Loop: ON",
 		loop_off = "🔁 Loop: OFF",
 		anim_toggle_on = "🕺 Animation Mod: ON",
 		anim_toggle_off = "🕺 Animation Mod: OFF",
 		move_speed_on = "⚡ WalkSpeed: ON (%d)",
 		move_speed_off = "⚡ WalkSpeed: OFF (%d)",
+		move_speed_val = "WalkSpeed value (16-250): %d",
 		move_jump_on = "🦘 JumpPower: ON (%d)",
 		move_jump_off = "🦘 JumpPower: OFF (%d)",
+		move_jump_val = "JumpPower value (50-300): %d",
 		move_fly_on = "🕊️ Fly: ON (Speed %d)",
 		move_fly_off = "🕊️ Fly: OFF",
+		move_fly_val = "FlySpeed value (10-250): %d",
 		move_noclip_on = "👻 Noclip: ON",
 		move_noclip_off = "👻 Noclip: OFF",
 		move_infjump_on = "♾️ Infinite Jump: ON",
@@ -263,8 +274,8 @@ local I18N = {
 		afk_move_off = "🏃 Micro-Move Keepalive: OFF",
 		afk_spin_on = "🎥 Gentle Camera Spin: ON",
 		afk_spin_off = "🎥 Gentle Camera Spin: OFF",
-		set_lock_on = "🔒 Lock Window Position: ON",
-		set_lock_off = "🔓 Lock Window Position: OFF",
+		set_lock_on = "🔒 Lock Window Drag: ON",
+		set_lock_off = "🔓 Lock Window Drag: OFF (Draggable)",
 		set_neon_on = "✨ Neon Boost: ON",
 		set_neon_off = "✨ Neon Boost: OFF",
 		set_fx_on = "❄️ Seasonal FX: ON",
@@ -275,7 +286,6 @@ local I18N = {
 		set_width_ph = "Width 0..1000...",
 		set_height_ph = "Height 0..1000...",
 		set_apply_size = "APPLY DIMENSIONS",
-		set_preset_default = "DEFAULT (720x420)",
 		set_device_info = "Device: %s | Saved Key: %s",
 		saved_yes = "Saved on device",
 		saved_no = "Not saved"
@@ -657,6 +667,52 @@ for k, fn in pairs(_G) do
 end
 clearGuis()
 
+local function makeDraggable(dragHandle, targetFrame)
+	if not dragHandle or not targetFrame or not UserInputService then return end
+	local dragging = false
+	local dragInput = nil
+	local dragStart = nil
+	local startPos = nil
+
+	table.insert(S.conns, dragHandle.InputBegan:Connect(function(input)
+		if Cfg.Locked then return end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = targetFrame.Position
+			dragInput = input
+
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end))
+
+	table.insert(S.conns, dragHandle.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end))
+
+	table.insert(S.conns, UserInputService.InputChanged:Connect(function(input)
+		if Cfg.Locked then
+			dragging = false
+			return
+		end
+		if dragging and input == dragInput and dragStart and startPos then
+			local delta = input.Position - dragStart
+			targetFrame.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end))
+end
+
 local function syncMusicUI()
 	for _, fn in ipairs(S.musicUpdaters) do
 		pcall(fn)
@@ -939,7 +995,6 @@ local function syncAllUI()
 		S.audioStateText = tr("music_idle_hint")
 	end
 
-	-- Luồng hiển thị: LNQ KEY -> WELCOME SPLASH -> LNQHUB
 	if UI.KeyFrame then
 		UI.KeyFrame.Visible = (not Cfg.KeyUnlocked)
 	end
@@ -961,14 +1016,12 @@ local function syncAllUI()
 	if UI.HubOuter then
 		UI.HubOuter.Visible = Cfg.KeyUnlocked and (not Cfg.WelcomeActive) and Cfg.MenuOpen
 		UI.HubOuter.Size = UDim2.new(0, Cfg.W, 0, Cfg.H)
-		UI.HubOuter.Position = UDim2.new(0.5, -math.floor(Cfg.W / 2), 0.5, -math.floor(Cfg.H / 2))
 	end
 	if UI.FloatingOpenBtn then
 		UI.FloatingOpenBtn.Visible = Cfg.KeyUnlocked and (not Cfg.WelcomeActive) and (not Cfg.MenuOpen)
 		UI.FloatingOpenBtn.Text = tr("btn_open_hub")
 	end
 
-	-- Cập nhật LNQ KEY
 	if UI.KeyTitle then UI.KeyTitle.Text = tr("key_screen_title") end
 	if UI.KeySub then UI.KeySub.Text = tr("key_screen_sub") end
 	if UI.KeyBanner then UI.KeyBanner.Text = tr("key_free_banner") end
@@ -980,7 +1033,6 @@ local function syncAllUI()
 		UI.KeyFeedback.Text = S.keyFeedbackText
 	end
 
-	-- Cập nhật Header LNQHUB
 	if UI.HubTitle then UI.HubTitle.Text = tr("hub_title") end
 	if UI.HubSub then UI.HubSub.Text = tr("hub_sub") end
 	if UI.LangBtn then UI.LangBtn.Text = tr("btn_lang") end
@@ -1019,7 +1071,6 @@ local function syncAllUI()
 	syncMusicUI()
 end
 
---// [KEY:WELCOME-SPLASH] Chào mừng tên + Avatar người chơi rồi nạp xong mới mở LNQHUB
 local function startWelcomeThenOpenHub()
 	S.welcomeToken += 1
 	local myToken = S.welcomeToken
@@ -1113,6 +1164,7 @@ local function buildUI()
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left
 	}, keyFrame)
+	makeDraggable(UI.KeyTitle, keyFrame)
 
 	UI.KeySub = createInst("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 18),
@@ -1261,7 +1313,7 @@ local function buildUI()
 		Font = Enum.Font.GothamMedium
 	}, welcomeFrame)
 
-	--// 3. Nút mở lại LNQHUB khi thu gọn
+	--// 3. Nút nổi mở lại LNQHUB khi thu gọn
 	UI.FloatingOpenBtn = createInst("TextButton", {
 		Name = "LNQHUB_OPEN_BTN",
 		Size = UDim2.new(0, 146, 0, 36),
@@ -1274,8 +1326,9 @@ local function buildUI()
 		Visible = false
 	}, sg)
 	createInst("UICorner", { CornerRadius = UDim.new(0, 8) }, UI.FloatingOpenBtn)
+	makeDraggable(UI.FloatingOpenBtn, UI.FloatingOpenBtn)
 
-	--// 4. Khung chính LNQHUB (Kích thước W/H từ 0-1000)
+	--// 4. Khung chính LNQHUB (Kích thước W/H từ 0-1000 + Kéo thả)
 	local hub = createInst("Frame", {
 		Name = "LNQHUB_MAIN",
 		Size = UDim2.new(0, Cfg.W, 0, Cfg.H),
@@ -1295,6 +1348,7 @@ local function buildUI()
 		BorderSizePixel = 0
 	}, hub)
 	createInst("UICorner", { CornerRadius = UDim.new(0, 12) }, topBar)
+	makeDraggable(topBar, hub)
 
 	local avtHolder = createInst("Frame", {
 		Size = UDim2.new(0, 38, 0, 38),
@@ -1325,7 +1379,7 @@ local function buildUI()
 	}, topBar)
 
 	UI.HubSub = createInst("TextLabel", {
-		Size = UDim2.new(0, 330, 0, 16),
+		Size = UDim2.new(0, 340, 0, 16),
 		Position = UDim2.new(0, 56, 0, 28),
 		BackgroundTransparency = 1,
 		Text = tr("hub_sub"),
@@ -1421,11 +1475,11 @@ local function buildUI()
 		end)
 	end
 
-	--// TAB 1: NHẠC VIỆT (52 BÀI + KHÔNG TỰ PHÁT + BẬT/DỪNG/ĐÓNG)
+	--// TAB 1: NHẠC VIỆT (52 BÀI + KHÔNG TỰ PHÁT + ÂM LƯỢNG + LẶP LẠI + BẬT/DỪNG/ĐÓNG)
 	local pMusic = TabPages.MUSIC
 	UI.MusicSearch = createInst("TextBox", {
-		Size = UDim2.new(1, -16, 0, 28),
-		Position = UDim2.new(0, 8, 0, 8),
+		Size = UDim2.new(1, -16, 0, 26),
+		Position = UDim2.new(0, 8, 0, 6),
 		BackgroundColor3 = t.Bg,
 		Text = "",
 		PlaceholderText = tr("search_placeholder"),
@@ -1437,9 +1491,41 @@ local function buildUI()
 	}, pMusic)
 	createInst("UICorner", { CornerRadius = UDim.new(0, 6) }, UI.MusicSearch)
 
+	local volLbl = createInst("TextLabel", {
+		Size = UDim2.new(0.56, -6, 0, 24),
+		Position = UDim2.new(0, 8, 0, 36),
+		BackgroundColor3 = t.Bg,
+		TextColor3 = t.Text,
+		TextSize = 11,
+		Font = Enum.Font.GothamBold
+	}, pMusic)
+	createInst("UICorner", { CornerRadius = UDim.new(0, 5) }, volLbl)
+
+	local volBox = createInst("TextBox", {
+		Size = UDim2.new(0.16, -4, 0, 24),
+		Position = UDim2.new(0.56, 0, 0, 36),
+		BackgroundColor3 = t.Bg,
+		Text = tostring(math.floor((Cfg.MusicVolume or 0.65) * 100 + 0.5)),
+		TextColor3 = t.Text,
+		TextSize = 11,
+		Font = Enum.Font.GothamBold,
+		ClearTextOnFocus = false
+	}, pMusic)
+	createInst("UICorner", { CornerRadius = UDim.new(0, 5) }, volBox)
+
+	local loopBtn = createInst("TextButton", {
+		Size = UDim2.new(0.28, -8, 0, 24),
+		Position = UDim2.new(0.72, 2, 0, 36),
+		BackgroundColor3 = t.Header,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextSize = 11,
+		Font = Enum.Font.GothamBold
+	}, pMusic)
+	createInst("UICorner", { CornerRadius = UDim.new(0, 5) }, loopBtn)
+
 	local ctrlBar = createInst("Frame", {
-		Size = UDim2.new(1, -16, 0, 62),
-		Position = UDim2.new(0, 8, 0, 42),
+		Size = UDim2.new(1, -16, 0, 58),
+		Position = UDim2.new(0, 8, 0, 64),
 		BackgroundColor3 = t.Header,
 		Visible = false
 	}, pMusic)
@@ -1448,7 +1534,7 @@ local function buildUI()
 
 	UI.MusicNowTitle = createInst("TextLabel", {
 		Size = UDim2.new(1, -12, 0, 18),
-		Position = UDim2.new(0, 6, 0, 4),
+		Position = UDim2.new(0, 6, 0, 3),
 		BackgroundTransparency = 1,
 		Text = Cfg.MusicTitle,
 		TextColor3 = Color3.fromRGB(255, 255, 255),
@@ -1491,8 +1577,8 @@ local function buildUI()
 	createInst("UICorner", { CornerRadius = UDim.new(0, 5) }, UI.MusicCloseBtn)
 
 	local trackScroll = createInst("ScrollingFrame", {
-		Size = UDim2.new(1, -16, 1, -114),
-		Position = UDim2.new(0, 8, 0, 108),
+		Size = UDim2.new(1, -16, 1, -132),
+		Position = UDim2.new(0, 8, 0, 126),
 		BackgroundTransparency = 1,
 		ScrollBarThickness = 4,
 		CanvasSize = UDim2.new(0, 0, 0, #MusicLibrary * 34)
@@ -1533,6 +1619,31 @@ local function buildUI()
 		end
 		trackScroll.CanvasSize = UDim2.new(0, 0, 0, count * 34)
 	end
+
+	local function applyVolFromBox()
+		local pct = clampNumber(volBox.Text, 0, 100, math.floor((Cfg.MusicVolume or 0.65) * 100 + 0.5))
+		Cfg.MusicVolume = pct / 100
+		volBox.Text = tostring(math.floor(pct + 0.5))
+		if S.musicSound then
+			pcall(function() S.musicSound.Volume = Cfg.MusicVolume end)
+		end
+		syncAllUI()
+	end
+
+	volBox.FocusLost:Connect(applyVolFromBox)
+	loopBtn.MouseButton1Click:Connect(function()
+		Cfg.MusicLoop = not Cfg.MusicLoop
+		if S.musicSound then
+			pcall(function() S.musicSound.Looped = Cfg.MusicLoop end)
+		end
+		syncAllUI()
+	end)
+
+	table.insert(S.syncers, function()
+		local pct = math.floor((tonumber(Cfg.MusicVolume) or 0.65) * 100 + 0.5)
+		volLbl.Text = tr("vol_label", pct)
+		loopBtn.Text = Cfg.MusicLoop and tr("loop_on") or tr("loop_off")
+	end)
 
 	table.insert(S.musicUpdaters, function()
 		if UI.MusicCtrlBar then UI.MusicCtrlBar.Visible = Cfg.MusicActiveBar and true or false end
@@ -1616,23 +1727,50 @@ local function buildUI()
 		animToggleBtn.Text = Cfg.AnimMod and tr("anim_toggle_on") or tr("anim_toggle_off")
 	end)
 
-	--// TAB 3: DI CHUYỂN
+	--// TAB 3: DI CHUYỂN + Ô NHẬP GIÁ TRỊ SỐ TRỰC TIẾP
 	local pMove = TabPages.MOVE
 	local moveList = createInst("ScrollingFrame", {
 		Size = UDim2.new(1, -16, 1, -16),
 		Position = UDim2.new(0, 8, 0, 8),
 		BackgroundTransparency = 1,
 		ScrollBarThickness = 4,
-		CanvasSize = UDim2.new(0, 0, 0, 220)
+		CanvasSize = UDim2.new(0, 0, 0, 380)
 	}, pMove)
 	createInst("UIListLayout", { Padding = UDim.new(0, 6) }, moveList)
 
-	local btnSpeed = createInst("TextButton", { Size = UDim2.new(1, -6, 0, 34), BackgroundColor3 = t.Bg, TextColor3 = t.Text, TextSize = 12, Font = Enum.Font.GothamBold }, moveList)
-	local btnJump = createInst("TextButton", { Size = UDim2.new(1, -6, 0, 34), BackgroundColor3 = t.Bg, TextColor3 = t.Text, TextSize = 12, Font = Enum.Font.GothamBold }, moveList)
-	local btnFly = createInst("TextButton", { Size = UDim2.new(1, -6, 0, 34), BackgroundColor3 = t.Bg, TextColor3 = t.Text, TextSize = 12, Font = Enum.Font.GothamBold }, moveList)
-	local btnNoclip = createInst("TextButton", { Size = UDim2.new(1, -6, 0, 34), BackgroundColor3 = t.Bg, TextColor3 = t.Text, TextSize = 12, Font = Enum.Font.GothamBold }, moveList)
-	local btnInfJump = createInst("TextButton", { Size = UDim2.new(1, -6, 0, 34), BackgroundColor3 = t.Bg, TextColor3 = t.Text, TextSize = 12, Font = Enum.Font.GothamBold }, moveList)
-	for _, b in ipairs({ btnSpeed, btnJump, btnFly, btnNoclip, btnInfJump }) do createInst("UICorner", { CornerRadius = UDim.new(0, 6) }, b) end
+	local btnSpeed = createInst("TextButton", { Size = UDim2.new(1, -6, 0, 32), BackgroundColor3 = t.Bg, TextColor3 = t.Text, TextSize = 12, Font = Enum.Font.GothamBold }, moveList)
+	local speedBox = createInst("TextBox", { Size = UDim2.new(1, -6, 0, 28), BackgroundColor3 = t.Bg, Text = tostring(Cfg.SpeedVal), TextColor3 = t.Text, TextSize = 11, Font = Enum.Font.GothamBold, ClearTextOnFocus = false }, moveList)
+
+	local btnJump = createInst("TextButton", { Size = UDim2.new(1, -6, 0, 32), BackgroundColor3 = t.Bg, TextColor3 = t.Text, TextSize = 12, Font = Enum.Font.GothamBold }, moveList)
+	local jumpBox = createInst("TextBox", { Size = UDim2.new(1, -6, 0, 28), BackgroundColor3 = t.Bg, Text = tostring(Cfg.JumpVal), TextColor3 = t.Text, TextSize = 11, Font = Enum.Font.GothamBold, ClearTextOnFocus = false }, moveList)
+
+	local btnFly = createInst("TextButton", { Size = UDim2.new(1, -6, 0, 32), BackgroundColor3 = t.Bg, TextColor3 = t.Text, TextSize = 12, Font = Enum.Font.GothamBold }, moveList)
+	local flyBox = createInst("TextBox", { Size = UDim2.new(1, -6, 0, 28), BackgroundColor3 = t.Bg, Text = tostring(Cfg.FlySpeed), TextColor3 = t.Text, TextSize = 11, Font = Enum.Font.GothamBold, ClearTextOnFocus = false }, moveList)
+
+	local btnNoclip = createInst("TextButton", { Size = UDim2.new(1, -6, 0, 32), BackgroundColor3 = t.Bg, TextColor3 = t.Text, TextSize = 12, Font = Enum.Font.GothamBold }, moveList)
+	local btnInfJump = createInst("TextButton", { Size = UDim2.new(1, -6, 0, 32), BackgroundColor3 = t.Bg, TextColor3 = t.Text, TextSize = 12, Font = Enum.Font.GothamBold }, moveList)
+
+	for _, b in ipairs({ btnSpeed, speedBox, btnJump, jumpBox, btnFly, flyBox, btnNoclip, btnInfJump }) do
+		createInst("UICorner", { CornerRadius = UDim.new(0, 6) }, b)
+	end
+
+	speedBox.FocusLost:Connect(function()
+		Cfg.SpeedVal = clampNumber(speedBox.Text, 16, 250, Cfg.SpeedVal)
+		speedBox.Text = tostring(math.floor(Cfg.SpeedVal + 0.5))
+		applyMovementStats()
+		syncAllUI()
+	end)
+	jumpBox.FocusLost:Connect(function()
+		Cfg.JumpVal = clampNumber(jumpBox.Text, 50, 300, Cfg.JumpVal)
+		jumpBox.Text = tostring(math.floor(Cfg.JumpVal + 0.5))
+		applyMovementStats()
+		syncAllUI()
+	end)
+	flyBox.FocusLost:Connect(function()
+		Cfg.FlySpeed = clampNumber(flyBox.Text, 10, 250, Cfg.FlySpeed)
+		flyBox.Text = tostring(math.floor(Cfg.FlySpeed + 0.5))
+		syncAllUI()
+	end)
 
 	btnSpeed.MouseButton1Click:Connect(function() Cfg.Speed = not Cfg.Speed; applyMovementStats(); syncAllUI() end)
 	btnJump.MouseButton1Click:Connect(function() Cfg.Jump = not Cfg.Jump; applyMovementStats(); syncAllUI() end)
@@ -1789,7 +1927,6 @@ local function buildUI()
 		devLbl.Text = tr("set_device_info", getDeviceFingerprint(), hasSaved and tr("saved_yes") or tr("saved_no"))
 	end)
 
-	-- Sự kiện nút LNQ KEY & LNQHUB
 	UI.KeyUnlockBtn.MouseButton1Click:Connect(function() tryUnlockKey(UI.KeyBox.Text, false) end)
 	UI.KeyFillBtn.MouseButton1Click:Connect(function() UI.KeyBox.Text = KEY_CODE; tryUnlockKey(KEY_CODE, false) end)
 	UI.KeyClearBtn.MouseButton1Click:Connect(function()
@@ -1815,7 +1952,6 @@ local function buildUI()
 	mountScreenGui(sg)
 end
 
---// Đồng bộ lại nhân vật khi hồi sinh (Respawn)
 if LocalPlayer then
 	table.insert(S.conns, LocalPlayer.CharacterAdded:Connect(function()
 		task.wait(0.25)
