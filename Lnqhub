@@ -1,0 +1,2032 @@
+--// LNQHUB | AFK & FPS SUITE v7.8.1 (Optimized + Quick Server Player Picker in Avatar Tab)
+local function nowClock()
+	return os.clock()
+end
+
+local debugLogs = {}
+local lastErrMsg = "None"
+local hasFatalErr = false
+local activeMountName = "Pending"
+
+local MainGui, Win, MiniBtn, MiniAvatar, MiniSeasonTag, MiniGlyphBadge, SplashFrame
+local DebugFrame, DbgHeader, DbgLogBox, DbgCopyBtn, DbgHealBtn, DbgCloseBtn
+local TitleLbl, DateClockLbl, MountLbl, FootLbl, AfkLbl, PingLbl, FpsLbl
+local SizeBox, WInp, HInp, ApplySz, ResetSz, Header, SeasonRibbon, StatsBar, LockBtn, SeasonBtn, FxToggleBtn, FxLevelBtn, NeonBtn, HeaderAvatarBtn, BugBtn, GearBtn
+local FxLayer, SplashFxLayer, MonthQuickBar
+local MonthQuickBtns = {}
+local TabBtns, TabPages = {}, {}
+
+local function safeService(name)
+	local ok, svc = pcall(function()
+		return game:GetService(name)
+	end)
+	return (ok and svc) and svc or nil
+end
+
+local Players = safeService("Players")
+local RunService = safeService("RunService")
+local Stats = safeService("Stats")
+local VirtualUser = safeService("VirtualUser")
+local UserInputService = safeService("UserInputService")
+local Lighting = safeService("Lighting")
+local Workspace = safeService("Workspace") or workspace
+local TextChatService = safeService("TextChatService")
+local ReplicatedStorage = safeService("ReplicatedStorage")
+local SoundService = safeService("SoundService")
+local Debris = safeService("Debris")
+local TweenService = safeService("TweenService")
+local TeleportService = safeService("TeleportService")
+
+local LocalPlayer = Players and Players.LocalPlayer
+if not LocalPlayer and Players then
+	pcall(function()
+		LocalPlayer = Players:FindFirstChildOfClass("Player")
+	end)
+end
+
+local function refreshDebugText()
+	if not DbgLogBox then return end
+	DbgLogBox.Text = string.format(
+		"Mount: %s | LastErr: %s\n----------------------------------------\n%s",
+		tostring(activeMountName),
+		tostring(lastErrMsg),
+		table.concat(debugLogs, "\n")
+	)
+end
+
+local function pushLog(tag, msg)
+	local okDate, stamp = pcall(function() return os.date("%H:%M:%S") end)
+	local line = string.format("[%s][%s] %s", okDate and stamp or "00:00:00", tag, tostring(msg))
+	table.insert(debugLogs, line)
+	if #debugLogs > 40 then
+		table.remove(debugLogs, 1)
+	end
+	if tag == "ERR" then
+		lastErrMsg = tostring(msg)
+		hasFatalErr = true
+		if DebugFrame then
+			DebugFrame.Visible = true
+			refreshDebugText()
+		end
+	end
+	pcall(function()
+		if tag == "ERR" then warn(line) else print(line) end
+	end)
+end
+
+local function runStep(stepName, fn)
+	local ok, err = xpcall(fn, function(e)
+		return debug.traceback(tostring(e), 2)
+	end)
+	if not ok then
+		pushLog("ERR", stepName .. " -> " .. tostring(err))
+		return false, err
+	end
+	pushLog("OK", stepName)
+	return true, nil
+end
+
+local GUI_NAME = "LNQHUB_AFK_FPS_V781"
+local DEBUG_GUI_NAME = "LNQHUB_DEBUG_OVERLAY_V781"
+
+local function getPlayerGui()
+	if not LocalPlayer then return nil end
+	local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if pg then return pg end
+	local ok, waited = pcall(function()
+		return LocalPlayer:WaitForChild("PlayerGui", 1.5)
+	end)
+	return ok and waited or nil
+end
+
+local function canMountInto(container)
+	if not container then return false end
+	return pcall(function()
+		local probe = Instance.new("Frame")
+		probe.Name = "_LNQ_MountProbe"
+		probe.Size = UDim2.new(0, 1, 0, 1)
+		probe.BackgroundTransparency = 1
+		probe.Parent = container
+		probe:Destroy()
+	end)
+end
+
+local function findMountTargets()
+	local list = {}
+	local function addIfValid(label, obj)
+		if obj and canMountInto(obj) then
+			for _, item in ipairs(list) do
+				if item.obj == obj then return end
+			end
+			table.insert(list, { label = label, obj = obj })
+		end
+	end
+
+	addIfValid("PlayerGui", getPlayerGui())
+	if type(gethui) == "function" then
+		local ok, h = pcall(gethui)
+		if ok then addIfValid("gethui()", h) end
+	end
+	local okCore, cg = pcall(function() return game:GetService("CoreGui") end)
+	if okCore then addIfValid("CoreGui", cg) end
+
+	return list
+end
+
+local function mountScreenGui(sg)
+	if not sg then return false end
+	for _, target in ipairs(findMountTargets()) do
+		local ok = pcall(function()
+			sg.Parent = target.obj
+			sg.Enabled = true
+			sg.DisplayOrder = 2147483647
+		end)
+		if ok and sg.Parent == target.obj then
+			activeMountName = target.label
+			if MountLbl then MountLbl.Text = "UI: " .. tostring(activeMountName) end
+			return true
+		end
+	end
+	pushLog("ERR", "No usable GUI container (PlayerGui / gethui / CoreGui)")
+	return false
+end
+
+local function clearGuis()
+	for _, target in ipairs(findMountTargets()) do
+		pcall(function()
+			for _, child in ipairs(target.obj:GetChildren()) do
+				if child.Name == GUI_NAME or child.Name == DEBUG_GUI_NAME then
+					child:Destroy()
+				end
+			end
+		end)
+	end
+end
+
+--// Chủ đề 12 tháng + tên mùa ngắn gọn cho Avatar thu nhỏ
+local Themes = {
+	[1] = {
+		VI = "TÂN XUÂN", EN = "NEW SPRING", MiniVI = "T01 • Xuân", MiniEN = "M01 • Spring",
+		VibeVI = "Hoa đào & nắng nhẹ đầu năm", VibeEN = "Blossoms & gentle early spring",
+		Icon = "🌸", Glyphs = { "🌸", "🌺", "✨", "🌷" },
+		Bg = Color3.fromRGB(28, 13, 18), Header = Color3.fromRGB(118, 28, 46),
+		Card = Color3.fromRGB(40, 18, 25), Accent = Color3.fromRGB(238, 112, 146),
+		Stroke = Color3.fromRGB(252, 186, 206), Text = Color3.fromRGB(255, 245, 248)
+	},
+	[2] = {
+		VI = "TẾT NGUYÊN ĐÁN", EN = "LUNAR TET", MiniVI = "T02 • Tết", MiniEN = "M02 • Tet",
+		VibeVI = "Mai vàng rực rỡ & lộc may mắn", VibeEN = "Golden blossoms & lunar fortune",
+		Icon = "🧧", Glyphs = { "🧧", "🌼", "🪙", "✨" },
+		Bg = Color3.fromRGB(34, 10, 12), Header = Color3.fromRGB(128, 22, 26),
+		Card = Color3.fromRGB(50, 15, 18), Accent = Color3.fromRGB(232, 176, 42),
+		Stroke = Color3.fromRGB(252, 214, 88), Text = Color3.fromRGB(255, 247, 218)
+	},
+	[3] = {
+		VI = "XUÂN NỤ LỘC", EN = "SPRING BUDS", MiniVI = "T03 • Lộc Xuân", MiniEN = "M03 • Buds",
+		VibeVI = "Chồi non xanh mát & sức sống mới", VibeEN = "Fresh green shoots & lively breeze",
+		Icon = "🌿", Glyphs = { "🌿", "🌱", "🍃", "💚" },
+		Bg = Color3.fromRGB(14, 28, 19), Header = Color3.fromRGB(28, 90, 52),
+		Card = Color3.fromRGB(20, 39, 27), Accent = Color3.fromRGB(72, 202, 118),
+		Stroke = Color3.fromRGB(156, 244, 182), Text = Color3.fromRGB(240, 255, 245)
+	},
+	[4] = {
+		VI = "NẮNG THÁNG TƯ", EN = "APRIL SUN", MiniVI = "T04 • Nắng Hạ", MiniEN = "M04 • Sun",
+		VibeVI = "Ánh nắng vàng tươi & trời trong", VibeEN = "Bright golden sun & clear skies",
+		Icon = "☀️", Glyphs = { "☀️", "✨", "🌤️", "💛" },
+		Bg = Color3.fromRGB(28, 24, 12), Header = Color3.fromRGB(124, 94, 22),
+		Card = Color3.fromRGB(41, 34, 17), Accent = Color3.fromRGB(242, 182, 42),
+		Stroke = Color3.fromRGB(255, 220, 116), Text = Color3.fromRGB(255, 250, 228)
+	},
+	[5] = {
+		VI = "SEN HẠ RỰC RỠ", EN = "LOTUS MAY", MiniVI = "T05 • Sen Hạ", MiniEN = "M05 • Lotus",
+		VibeVI = "Sắc hồng sen nở giữa mùa hạ", VibeEN = "Vibrant lotus bloom in early summer",
+		Icon = "🌺", Glyphs = { "🪷", "🌺", "🌸", "✨" },
+		Bg = Color3.fromRGB(30, 14, 22), Header = Color3.fromRGB(120, 32, 70),
+		Card = Color3.fromRGB(43, 20, 31), Accent = Color3.fromRGB(234, 82, 138),
+		Stroke = Color3.fromRGB(254, 158, 194), Text = Color3.fromRGB(255, 244, 249)
+	},
+	[6] = {
+		VI = "BIỂN XANH MÙA HÈ", EN = "SUMMER OCEAN", MiniVI = "T06 • Biển Hè", MiniEN = "M06 • Ocean",
+		VibeVI = "Sóng xanh mát lạnh & bọt biển", VibeEN = "Cool ocean waves & sparkling foam",
+		Icon = "🌊", Glyphs = { "🌊", "🫧", "🐚", "💧" },
+		Bg = Color3.fromRGB(11, 24, 34), Header = Color3.fromRGB(18, 76, 114),
+		Card = Color3.fromRGB(16, 35, 48), Accent = Color3.fromRGB(42, 176, 232),
+		Stroke = Color3.fromRGB(134, 222, 254), Text = Color3.fromRGB(235, 250, 255)
+	},
+	[7] = {
+		VI = "GIÓ THU SANG", EN = "EARLY AUTUMN", MiniVI = "T07 • Gió Thu", MiniEN = "M07 • Breeze",
+		VibeVI = "Làn gió dịu nhẹ báo mùa thu tới", VibeEN = "Soft breeze ushering in autumn",
+		Icon = "🍃", Glyphs = { "🍃", "🌬️", "🌿", "✨" },
+		Bg = Color3.fromRGB(15, 26, 23), Header = Color3.fromRGB(34, 82, 70),
+		Card = Color3.fromRGB(22, 37, 33), Accent = Color3.fromRGB(68, 188, 160),
+		Stroke = Color3.fromRGB(152, 238, 218), Text = Color3.fromRGB(238, 252, 248)
+	},
+	[8] = {
+		VI = "TRĂNG RẰM TRUNG THU", EN = "HARVEST MOON", MiniVI = "T08 • Trung Thu", MiniEN = "M08 • Moon",
+		VibeVI = "Ánh trăng vàng & đèn lồng rực rỡ", VibeEN = "Golden full moon & glowing lanterns",
+		Icon = "🌕", Glyphs = { "🌕", "🏮", "✨", "⭐" },
+		Bg = Color3.fromRGB(20, 18, 34), Header = Color3.fromRGB(76, 54, 122),
+		Card = Color3.fromRGB(29, 25, 46), Accent = Color3.fromRGB(242, 198, 74),
+		Stroke = Color3.fromRGB(254, 230, 146), Text = Color3.fromRGB(252, 248, 232)
+	},
+	[9] = {
+		VI = "MÙA THU LÁ VÀNG", EN = "GOLDEN FALL", MiniVI = "T09 • Lá Vàng", MiniEN = "M09 • Fall",
+		VibeVI = "Sắc cam lá thu & hương đồng gió nội", VibeEN = "Warm amber leaves & golden harvest",
+		Icon = "🍁", Glyphs = { "🍁", "🍂", "🌾", "✨" },
+		Bg = Color3.fromRGB(32, 18, 11), Header = Color3.fromRGB(124, 54, 20),
+		Card = Color3.fromRGB(45, 25, 16), Accent = Color3.fromRGB(230, 118, 38),
+		Stroke = Color3.fromRGB(254, 178, 94), Text = Color3.fromRGB(255, 245, 232)
+	},
+	[10] = {
+		VI = "HALLOWEEN BÍ NGÔ", EN = "HALLOWEEN", MiniVI = "T10 • Halloween", MiniEN = "M10 • Spooky",
+		VibeVI = "Bí ngô cam rực & màn đêm huyền bí", VibeEN = "Glowing pumpkins & mystic night",
+		Icon = "🎃", Glyphs = { "🎃", "🦇", "🕸️", "👻" },
+		Bg = Color3.fromRGB(18, 12, 26), Header = Color3.fromRGB(54, 22, 74),
+		Card = Color3.fromRGB(28, 18, 40), Accent = Color3.fromRGB(238, 116, 30),
+		Stroke = Color3.fromRGB(254, 154, 64), Text = Color3.fromRGB(248, 236, 255)
+	},
+	[11] = {
+		VI = "SƯƠNG MÙ CHỚM ĐÔNG", EN = "NOVEMBER MIST", MiniVI = "T11 • Chớm Đông", MiniEN = "M11 • Mist",
+		VibeVI = "Sương mờ se lạnh & sắc xanh trầm", VibeEN = "Crisp morning mist & cool winter eve",
+		Icon = "🌫️", Glyphs = { "🌫️", "❄️", "☁️", "✨" },
+		Bg = Color3.fromRGB(16, 20, 28), Header = Color3.fromRGB(44, 58, 82),
+		Card = Color3.fromRGB(24, 30, 42), Accent = Color3.fromRGB(116, 158, 216),
+		Stroke = Color3.fromRGB(186, 210, 244), Text = Color3.fromRGB(238, 244, 252)
+	},
+	[12] = {
+		VI = "GIÁNG SINH NOEL", EN = "CHRISTMAS NOEL", MiniVI = "T12 • Noel", MiniEN = "M12 • Noel",
+		VibeVI = "Thông xanh, tuyết trắng & lễ hội Noel", VibeEN = "Pine trees, snow & festive Noel glow",
+		Icon = "🎄", Glyphs = { "❄️", "🎄", "⭐", "🎁" },
+		Bg = Color3.fromRGB(14, 26, 21), Header = Color3.fromRGB(130, 24, 34),
+		Card = Color3.fromRGB(21, 37, 30), Accent = Color3.fromRGB(222, 54, 64),
+		Stroke = Color3.fromRGB(248, 212, 112), Text = Color3.fromRGB(252, 250, 245)
+	}
+}
+
+local FxLevels = {
+	[1] = { id = "LIGHT", vi = "MỨC: NHẸ", en = "LVL: LIGHT", interval = 1.0, maxItems = 6, minSz = 11, maxSz = 15, alpha = 0.35 },
+	[2] = { id = "MEDIUM", vi = "MỨC: VỪA", en = "LVL: MEDIUM", interval = 0.55, maxItems = 11, minSz = 12, maxSz = 17, alpha = 0.24 },
+	[3] = { id = "HEAVY", vi = "MỨC: MẠNH", en = "LVL: HEAVY", interval = 0.28, maxItems = 18, minSz = 14, maxSz = 20, alpha = 0.14 }
+}
+
+local function realDateTable()
+	local ok, t = pcall(function() return os.date("*t") end)
+	return (ok and type(t) == "table") and t or { year = 2026, month = 12, day = 18, hour = 0, min = 0, sec = 0 }
+end
+
+local function realMonth()
+	local m = tonumber(realDateTable().month)
+	return m and math.clamp(math.floor(m), 1, 12) or 12
+end
+
+local Cfg = {
+	MenuOpen = true,
+	DebugOpen = false,
+	SizeOpen = false,
+	Locked = false,
+	Tab = "AFK",
+	Lang = "VI",
+	MonthMode = 0,
+	MonthFX = true,
+	MonthFxLevel = 2,
+	NeonBoost = true,
+	SplashDone = false,
+	W = 680,
+	H = 360,
+	ResetOnDeath = true,
+
+	AntiAFK = true,
+	AntiAFKMove = true,
+	AutoSpinCam = true,
+	KeepAliveChat = false,
+	AutoRejoin = false,
+	Chime = true,
+
+	UltraLowGFX = false,
+	CleanFXAndProps = false,
+	EcoAndSound = false,
+	LiteTextures = false,
+	FpsCap = false,
+
+	Speed = false, SpeedVal = 28,
+	Jump = false, JumpVal = 65,
+	Fly = false, FlySpeed = 48,
+	Noclip = false,
+	InfJump = false,
+	SafeBody = false,
+	TPPos = Vector3.new(0, 10, 0),
+
+	BrightAndNoFog = false,
+	HideNames = false,
+	MaxZoom = false,
+	ShowPos = false,
+	ClearAtmo = false
+}
+
+local function curMonth()
+	return (Cfg.MonthMode >= 1 and Cfg.MonthMode <= 12) and Cfg.MonthMode or realMonth()
+end
+
+local function curTheme()
+	return Themes[curMonth()] or Themes[12]
+end
+
+local function vibrantAccent(t, hueShift)
+	local h, s, v = t.Accent:ToHSV()
+	if Cfg.NeonBoost then
+		h = (h + (hueShift or 0)) % 1
+		return Color3.fromHSV(h, math.clamp(math.max(s, 0.85), 0, 1), math.clamp(math.max(v, 0.96), 0, 1))
+	end
+	return t.Accent
+end
+
+local function curFxSpec()
+	return FxLevels[Cfg.MonthFxLevel] or FxLevels[2]
+end
+
+local function monthStr(m)
+	local t = Themes[m] or Themes[12]
+	return string.format("T%02d • %s", m, Cfg.Lang == "EN" and t.EN or t.VI)
+end
+
+local function miniSeasonLabel(m)
+	local t = Themes[m] or Themes[12]
+	return Cfg.Lang == "EN" and t.MiniEN or t.MiniVI
+end
+
+local function seasonVibeText(m)
+	local t = Themes[m] or Themes[12]
+	return Cfg.Lang == "EN" and t.VibeEN or t.VibeVI
+end
+
+local function formatRealDateTime()
+	local dt = realDateTable()
+	return string.format(
+		"%02d/%02d/%04d %02d:%02d:%02d",
+		tonumber(dt.day) or 1, tonumber(dt.month) or 1, tonumber(dt.year) or 2026,
+		tonumber(dt.hour) or 0, tonumber(dt.min) or 0, tonumber(dt.sec) or 0
+	)
+end
+
+local function estimateCreatedDate(ageDays)
+	local days = tonumber(ageDays)
+	if not days or days < 0 then
+		return Cfg.Lang == "EN" and "Unknown" or "Không rõ"
+	end
+	local okNow, nowEpoch = pcall(function() return os.time() end)
+	if not okNow or type(nowEpoch) ~= "number" then
+		return tostring(math.floor(days)) .. (Cfg.Lang == "EN" and " days" or " ngày")
+	end
+	local ok, dt = pcall(function() return os.date("*t", nowEpoch - math.floor(days * 86400)) end)
+	if ok and type(dt) == "table" then
+		return string.format("%02d/%02d/%04d (%d ngày)", dt.day or 1, dt.month or 1, dt.year or 2026, math.floor(days))
+	end
+	return tostring(math.floor(days)) .. (Cfg.Lang == "EN" and " days" or " ngày")
+end
+
+local S = {
+	alive = true,
+	afkSec = 0,
+	lastMove = nowClock(),
+	lastChat = nowClock(),
+	lastFxSpawn = 0,
+	lastSplashSpawn = 0,
+	fpsFrames = 0,
+	fpsLast = nowClock(),
+	fps = 60,
+	conns = {},
+	syncers = {},
+	updaters = {},
+	flyVel = nil,
+	flyGyro = nil,
+	litSaved = nil,
+	partBackup = {},
+	texBackup = {},
+	avatarImage = ""
+}
+
+if type(_G.LNQHUB_V781_CLEANUP) == "function" then
+	pcall(_G.LNQHUB_V781_CLEANUP)
+end
+clearGuis()
+
+_G.LNQHUB_V781_CLEANUP = function()
+	S.alive = false
+	for _, c in ipairs(S.conns) do pcall(function() c:Disconnect() end) end
+	if S.flyVel then pcall(function() S.flyVel:Destroy() end) end
+	if S.flyGyro then pcall(function() S.flyGyro:Destroy() end) end
+	clearGuis()
+end
+
+local function track(conn)
+	if conn then table.insert(S.conns, conn) end
+	return conn
+end
+
+local function createInst(cls, props, parent)
+	local ok, inst = pcall(function()
+		local o = Instance.new(cls)
+		for k, v in pairs(props or {}) do pcall(function() o[k] = v end) end
+		if parent then pcall(function() o.Parent = parent end) end
+		return o
+	end)
+	if not ok then
+		pushLog("WARN", "createInst(" .. tostring(cls) .. "): " .. tostring(inst))
+		return nil
+	end
+	return inst
+end
+
+local function addCorner(inst, r)
+	if inst then createInst("UICorner", { CornerRadius = UDim.new(0, r or 8) }, inst) end
+end
+
+local function addStroke(inst, col, thk)
+	if inst then createInst("UIStroke", { Color = col, Thickness = thk or 1, Transparency = 0.15 }, inst) end
+end
+
+local function applySeasonalGradient(inst, t)
+	if not inst then return end
+	local g = inst:FindFirstChildOfClass("UIGradient") or createInst("UIGradient", { Rotation = 28 }, inst)
+	if g then
+		g.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0.0, t.Header),
+			ColorSequenceKeypoint.new(0.55, vibrantAccent(t, 0.05)),
+			ColorSequenceKeypoint.new(1.0, t.Stroke)
+		})
+	end
+end
+
+local function clearFxItems(layer)
+	if not layer then return end
+	for _, ch in ipairs(layer:GetChildren()) do
+		if ch:IsA("TextLabel") then pcall(function() ch:Destroy() end) end
+	end
+end
+
+--// Main ScreenGui + Avatar MiniBtn + Debug Panel
+MainGui = createInst("ScreenGui", {
+	Name = GUI_NAME,
+	ResetOnSpawn = false,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	DisplayOrder = 2147483647,
+	IgnoreGuiInset = true,
+	Enabled = true
+}, nil)
+
+Win = createInst("Frame", {
+	Name = "MainWindow",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Size = UDim2.new(0, Cfg.W, 0, Cfg.H),
+	Position = UDim2.new(0.5, 0, 0.5, 0),
+	BackgroundColor3 = curTheme().Bg,
+	BorderSizePixel = 0,
+	ClipsDescendants = true,
+	Active = true,
+	Visible = true
+}, MainGui)
+addCorner(Win, 14)
+addStroke(Win, vibrantAccent(curTheme(), 0.08), 2)
+
+FxLayer = createInst("Frame", {
+	Name = "MonthlyEffectsLayer",
+	Size = UDim2.new(1, 0, 1, 0),
+	BackgroundTransparency = 1,
+	ClipsDescendants = true,
+	ZIndex = 2
+}, Win)
+
+MiniBtn = createInst("TextButton", {
+	Name = "MiniSeasonAvatarBtn",
+	Size = UDim2.new(0, 118, 0, 48),
+	Position = UDim2.new(0.03, 0, 0.35, 0),
+	BackgroundColor3 = curTheme().Header,
+	Text = "",
+	Active = true,
+	Visible = false,
+	ZIndex = 40
+}, MainGui)
+addCorner(MiniBtn, 16)
+addStroke(MiniBtn, vibrantAccent(curTheme(), 0.12), 2)
+applySeasonalGradient(MiniBtn, curTheme())
+
+MiniAvatar = createInst("ImageLabel", {
+	Name = "MiniAvatarImg",
+	Size = UDim2.new(0, 36, 0, 36),
+	Position = UDim2.new(0, 6, 0.5, -18),
+	BackgroundColor3 = curTheme().Card,
+	Image = "",
+	ScaleType = Enum.ScaleType.Crop,
+	ZIndex = 41
+}, MiniBtn)
+addCorner(MiniAvatar, 18)
+addStroke(MiniAvatar, curTheme().Stroke, 1.5)
+
+MiniGlyphBadge = createInst("TextLabel", {
+	Name = "MiniSeasonGlyph",
+	Size = UDim2.new(0, 18, 0, 18),
+	Position = UDim2.new(0, 26, 0, 2),
+	BackgroundColor3 = curTheme().Card,
+	Text = curTheme().Icon,
+	TextSize = 11,
+	Font = Enum.Font.GothamBold,
+	ZIndex = 42
+}, MiniBtn)
+addCorner(MiniGlyphBadge, 9)
+addStroke(MiniGlyphBadge, curTheme().Stroke, 1)
+
+MiniSeasonTag = createInst("TextLabel", {
+	Name = "MiniSeasonName",
+	Size = UDim2.new(1, -48, 1, 0),
+	Position = UDim2.new(0, 45, 0, 0),
+	BackgroundTransparency = 1,
+	Text = miniSeasonLabel(curMonth()),
+	TextColor3 = curTheme().Text,
+	Font = Enum.Font.GothamBlack,
+	TextSize = 10,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	ZIndex = 42
+}, MiniBtn)
+
+local function applyAvatarToUI(content)
+	if not content or content == "" then return end
+	S.avatarImage = content
+	if MiniAvatar then pcall(function() MiniAvatar.Image = content end) end
+	if HeaderAvatarBtn then pcall(function() HeaderAvatarBtn.Image = content end) end
+end
+
+local function loadPlayerAvatar()
+	if S.avatarImage ~= "" then
+		applyAvatarToUI(S.avatarImage)
+		return
+	end
+	if not Players or not LocalPlayer then return end
+	task.spawn(function()
+		local ok, content = pcall(function()
+			return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+		end)
+		if ok and type(content) == "string" and content ~= "" then
+			applyAvatarToUI(content)
+		end
+	end)
+end
+
+if not LocalPlayer and Players then
+	task.spawn(function()
+		local ok, p = pcall(function() return Players.PlayerAdded:Wait() end)
+		if ok and p then
+			LocalPlayer = p
+			loadPlayerAvatar()
+			if MainGui and not MainGui.Parent then mountScreenGui(MainGui) end
+		end
+	end)
+else
+	loadPlayerAvatar()
+end
+
+--// Boot Splash
+local SplashBarFill, SplashTitle, SplashSub, SplashSkipBtn
+SplashFrame = createInst("Frame", {
+	Name = "BootSplashOverlay",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Size = UDim2.new(0, 390, 0, 188),
+	Position = UDim2.new(0.5, 0, 0.5, 0),
+	BackgroundColor3 = curTheme().Bg,
+	BorderSizePixel = 0,
+	ClipsDescendants = true,
+	Active = true,
+	Visible = true,
+	ZIndex = 80
+}, MainGui)
+addCorner(SplashFrame, 16)
+addStroke(SplashFrame, vibrantAccent(curTheme(), 0.05), 2.2)
+applySeasonalGradient(SplashFrame, curTheme())
+
+SplashFxLayer = createInst("Frame", {
+	Name = "SplashFxLayer",
+	Size = UDim2.new(1, 0, 1, 0),
+	BackgroundTransparency = 1,
+	ClipsDescendants = true,
+	ZIndex = 81
+}, SplashFrame)
+
+SplashTitle = createInst("TextLabel", {
+	Size = UDim2.new(1, -24, 0, 34), Position = UDim2.new(0, 12, 0, 22),
+	BackgroundTransparency = 1, Text = curTheme().Icon .. " LNQHUB v7.8.1 • " .. monthStr(curMonth()),
+	TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 15,
+	TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 83
+}, SplashFrame)
+
+SplashSub = createInst("TextLabel", {
+	Size = UDim2.new(1, -24, 0, 22), Position = UDim2.new(0, 12, 0, 58),
+	BackgroundTransparency = 1, Text = seasonVibeText(curMonth()),
+	TextColor3 = curTheme().Stroke, Font = Enum.Font.GothamBold, TextSize = 11, ZIndex = 83
+}, SplashFrame)
+
+local barBg = createInst("Frame", {
+	Size = UDim2.new(1, -40, 0, 12), Position = UDim2.new(0, 20, 0, 98),
+	BackgroundColor3 = curTheme().Card, BorderSizePixel = 0, ZIndex = 83
+}, SplashFrame)
+addCorner(barBg, 6)
+
+SplashBarFill = createInst("Frame", {
+	Size = UDim2.new(0.08, 0, 1, 0),
+	BackgroundColor3 = vibrantAccent(curTheme(), 0.16), BorderSizePixel = 0, ZIndex = 84
+}, barBg)
+addCorner(SplashBarFill, 6)
+
+SplashSkipBtn = createInst("TextButton", {
+	Size = UDim2.new(0, 102, 0, 26), Position = UDim2.new(0.5, -51, 1, -40),
+	BackgroundColor3 = curTheme().Header, Text = "BỎ QUA • SKIP",
+	TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 84
+}, SplashFrame)
+addCorner(SplashSkipBtn, 8)
+addStroke(SplashSkipBtn, curTheme().Stroke, 1.2)
+
+local function finishSplash()
+	if Cfg.SplashDone then return end
+	Cfg.SplashDone = true
+	clearFxItems(SplashFxLayer)
+	if SplashFrame then
+		if TweenService then
+			local okTw, tw = pcall(function()
+				return TweenService:Create(SplashFrame, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Size = UDim2.new(0, 420, 0, 20), BackgroundTransparency = 1
+				})
+			end)
+			if okTw and tw then
+				tw.Completed:Once(function()
+					if SplashFrame then pcall(function() SplashFrame:Destroy() end) end
+				end)
+				tw:Play()
+				return
+			end
+		end
+		pcall(function() SplashFrame:Destroy() end)
+	end
+end
+
+if SplashSkipBtn then track(SplashSkipBtn.MouseButton1Click:Connect(finishSplash)) end
+
+local function spawnFallingGlyph(layer, maxCount, minSz, maxSz, baseAlpha, zIdx)
+	if not layer or not layer.Parent or not TweenService then return end
+	if layer.AbsoluteSize.X < 80 or layer.AbsoluteSize.Y < 60 then return end
+	if #layer:GetChildren() >= maxCount then return end
+
+	local t = curTheme()
+	local glyphs = t.Glyphs or { t.Icon }
+	local sz = math.random(minSz, maxSz)
+	local xScale = math.random(5, 92) / 100
+	local dur = math.random(22, 36) / 10
+
+	local item = createInst("TextLabel", {
+		Size = UDim2.new(0, sz + 6, 0, sz + 6),
+		Position = UDim2.new(xScale, 0, 0, -20),
+		BackgroundTransparency = 1,
+		Text = glyphs[math.random(1, #glyphs)],
+		TextSize = sz,
+		Font = Enum.Font.GothamBold,
+		TextTransparency = baseAlpha,
+		ZIndex = zIdx or 2
+	}, layer)
+
+	if item then
+		pcall(function()
+			local tw = TweenService:Create(item, TweenInfo.new(dur, Enum.EasingStyle.Linear), {
+				Position = UDim2.new(xScale, math.random(-30, 30), 0, math.max(90, layer.AbsoluteSize.Y + 20)),
+				Rotation = math.random(-60, 60),
+				TextTransparency = 0.9
+			})
+			tw.Completed:Once(function()
+				if item then pcall(function() item:Destroy() end) end
+			end)
+			tw:Play()
+		end)
+	end
+end
+
+local function spawnMonthEffect()
+	if not Cfg.MonthFX or not Cfg.MenuOpen or not FxLayer or not Win then return end
+	if not Win.Visible or Win.AbsoluteSize.X < 120 or Win.AbsoluteSize.Y < 90 then return end
+	local spec = curFxSpec()
+	spawnFallingGlyph(FxLayer, spec.maxItems, spec.minSz, spec.maxSz, spec.alpha, 2)
+end
+
+--// Debug Panel
+DebugFrame = createInst("Frame", {
+	Name = "DebugFinderPanel", AnchorPoint = Vector2.new(0.5, 0.5),
+	Size = UDim2.new(0, 520, 0, 240), Position = UDim2.new(0.5, 0, 0.5, 0),
+	BackgroundColor3 = Color3.fromRGB(16, 18, 26), BorderSizePixel = 0, Active = true, Visible = false, ZIndex = 90
+}, MainGui)
+addCorner(DebugFrame, 10)
+addStroke(DebugFrame, Color3.fromRGB(255, 195, 70), 1.5)
+
+DbgHeader = createInst("TextLabel", {
+	Size = UDim2.new(1, -12, 0, 26), Position = UDim2.new(0, 8, 0, 4),
+	BackgroundTransparency = 1, Text = "LNQHUB v7.8.1 — SCRIPT FINDER & SELF-HEAL",
+	TextColor3 = Color3.fromRGB(255, 220, 120), Font = Enum.Font.GothamBold, TextSize = 11,
+	TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 91
+}, DebugFrame)
+
+DbgLogBox = createInst("TextBox", {
+	Size = UDim2.new(1, -16, 1, -68), Position = UDim2.new(0, 8, 0, 32),
+	BackgroundColor3 = Color3.fromRGB(10, 12, 18), Text = "",
+	TextColor3 = Color3.fromRGB(220, 235, 255), Font = Enum.Font.Code, TextSize = 9,
+	TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+	TextWrapped = true, ClearTextOnFocus = false, MultiLine = true, Editable = false, ZIndex = 91
+}, DebugFrame)
+addCorner(DbgLogBox, 6)
+
+DbgCopyBtn = createInst("TextButton", {
+	Size = UDim2.new(0, 105, 0, 24), Position = UDim2.new(0, 8, 1, -30),
+	BackgroundColor3 = Color3.fromRGB(48, 130, 220), Text = "Copy Logs",
+	TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 92
+}, DebugFrame)
+addCorner(DbgCopyBtn, 6)
+
+DbgHealBtn = createInst("TextButton", {
+	Size = UDim2.new(0, 135, 0, 24), Position = UDim2.new(0, 120, 1, -30),
+	BackgroundColor3 = Color3.fromRGB(46, 175, 110), Text = "Fix Pos & Show UI",
+	TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 92
+}, DebugFrame)
+addCorner(DbgHealBtn, 6)
+
+DbgCloseBtn = createInst("TextButton", {
+	Size = UDim2.new(0, 85, 0, 24), Position = UDim2.new(1, -93, 1, -30),
+	BackgroundColor3 = Color3.fromRGB(165, 55, 65), Text = "Close",
+	TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 92
+}, DebugFrame)
+addCorner(DbgCloseBtn, 6)
+
+if DbgCopyBtn then
+	track(DbgCopyBtn.MouseButton1Click:Connect(function()
+		refreshDebugText()
+		if type(setclipboard) == "function" then
+			pcall(setclipboard, DbgLogBox.Text)
+			DbgCopyBtn.Text = Cfg.Lang == "EN" and "Copied!" or "Đã chép!"
+			task.delay(1.2, function() if DbgCopyBtn then DbgCopyBtn.Text = Cfg.Lang == "EN" and "Copy Logs" or "Chép Log" end end)
+		end
+	end))
+end
+
+if DbgCloseBtn then
+	track(DbgCloseBtn.MouseButton1Click:Connect(function()
+		Cfg.DebugOpen = false
+		DebugFrame.Visible = false
+	end))
+end
+
+local mountedOk = mountScreenGui(MainGui)
+
+local function playChime()
+	if not Cfg.Chime then return end
+	pcall(function()
+		local s = Instance.new("Sound")
+		s.SoundId = "rbxassetid://9118823101"
+		s.Volume = 0.25
+		s.Parent = SoundService or Workspace
+		s:Play()
+		if Debris then Debris:AddItem(s, 2) end
+	end)
+end
+
+local function sendKeepAliveChat(msg)
+	pcall(function()
+		if TextChatService and TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+			local ch = TextChatService:FindFirstChild("TextChannels")
+			local g = ch and ch:FindFirstChild("RBXGeneral")
+			if g and g.SendAsync then g:SendAsync(msg); return end
+		end
+		if ReplicatedStorage then
+			local rem = ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
+			local say = rem and rem:FindFirstChild("SayMessageRequest")
+			if say and say.FireServer then say:FireServer(msg, "All") end
+		end
+	end)
+end
+
+local function triggerRejoin()
+	if not TeleportService or not LocalPlayer then return end
+	pcall(function()
+		if #Players:GetPlayers() <= 1 then
+			TeleportService:Teleport(game.PlaceId, LocalPlayer)
+		else
+			TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+		end
+	end)
+end
+
+local function getChar() return LocalPlayer and LocalPlayer.Character end
+local function getHum() local c = getChar(); return c and c:FindFirstChildOfClass("Humanoid") end
+local function getRoot()
+	local c = getChar()
+	return c and (c:FindFirstChild("HumanoidRootPart") or c:FindFirstChild("Torso") or c:FindFirstChild("UpperTorso"))
+end
+
+--// Header + SizeBox + StatsBar + Tabs + BottomBar
+Header = createInst("Frame", {
+	Name = "Header", Size = UDim2.new(1, 0, 0, 38),
+	BackgroundColor3 = curTheme().Header, BorderSizePixel = 0, Active = true, ZIndex = 4
+}, Win)
+addCorner(Header, 14)
+applySeasonalGradient(Header, curTheme())
+
+SeasonRibbon = createInst("Frame", {
+	Name = "SeasonalTopAccent", Size = UDim2.new(1, -28, 0, 2), Position = UDim2.new(0, 14, 1, -2),
+	BackgroundColor3 = curTheme().Stroke, BorderSizePixel = 0, ZIndex = 5
+}, Header)
+addCorner(SeasonRibbon, 1)
+
+TitleLbl = createInst("TextLabel", {
+	Size = UDim2.new(1, -138, 1, 0), Position = UDim2.new(0, 12, 0, 0),
+	BackgroundTransparency = 1, Text = curTheme().Icon .. " LNQHUB v7.8.1 • " .. monthStr(curMonth()),
+	TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 11,
+	TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5
+}, Header)
+
+BugBtn = createInst("TextButton", {
+	Size = UDim2.new(0, 42, 0, 24), Position = UDim2.new(1, -120, 0.5, -12),
+	BackgroundColor3 = Color3.fromRGB(220, 155, 35), Text = "BUG",
+	TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+}, Header)
+addCorner(BugBtn, 6)
+
+GearBtn = createInst("TextButton", {
+	Size = UDim2.new(0, 26, 0, 26), Position = UDim2.new(1, -72, 0.5, -13),
+	BackgroundColor3 = curTheme().Card, Text = "⚙",
+	TextColor3 = curTheme().Text, Font = Enum.Font.GothamBold, TextSize = 13, ZIndex = 6
+}, Header)
+addCorner(GearBtn, 13)
+
+HeaderAvatarBtn = createInst("ImageButton", {
+	Name = "HeaderMinimizeAvatar", Size = UDim2.new(0, 30, 0, 30), Position = UDim2.new(1, -38, 0.5, -15),
+	BackgroundColor3 = curTheme().Card, Image = S.avatarImage, ScaleType = Enum.ScaleType.Crop,
+	AutoButtonColor = true, ZIndex = 6
+}, Header)
+addCorner(HeaderAvatarBtn, 15)
+addStroke(HeaderAvatarBtn, vibrantAccent(curTheme(), 0.15), 1.8)
+
+if S.avatarImage ~= "" then applyAvatarToUI(S.avatarImage) else loadPlayerAvatar() end
+
+SizeBox = createInst("Frame", {
+	Size = UDim2.new(0, 206, 0, 80), Position = UDim2.new(1, -214, 0, 42),
+	BackgroundColor3 = curTheme().Header, Visible = false, ZIndex = 30
+}, Win)
+addCorner(SizeBox, 8)
+addStroke(SizeBox, vibrantAccent(curTheme(), 0.1), 1.4)
+
+WInp = createInst("TextBox", {
+	Size = UDim2.new(0, 88, 0, 22), Position = UDim2.new(0, 8, 0, 12),
+	BackgroundColor3 = curTheme().Bg, Text = tostring(Cfg.W), PlaceholderText = "W (1-2000)",
+	TextColor3 = curTheme().Text, Font = Enum.Font.Code, TextSize = 10, ZIndex = 31
+}, SizeBox)
+addCorner(WInp, 5)
+
+HInp = createInst("TextBox", {
+	Size = UDim2.new(0, 88, 0, 22), Position = UDim2.new(1, -96, 0, 12),
+	BackgroundColor3 = curTheme().Bg, Text = tostring(Cfg.H), PlaceholderText = "H (1-2000)",
+	TextColor3 = curTheme().Text, Font = Enum.Font.Code, TextSize = 10, ZIndex = 31
+}, SizeBox)
+addCorner(HInp, 5)
+
+ApplySz = createInst("TextButton", {
+	Size = UDim2.new(0, 92, 0, 24), Position = UDim2.new(0, 8, 0, 44),
+	BackgroundColor3 = vibrantAccent(curTheme(), 0.05), Text = "Apply", TextColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 31
+}, SizeBox)
+addCorner(ApplySz, 5)
+
+ResetSz = createInst("TextButton", {
+	Size = UDim2.new(0, 92, 0, 24), Position = UDim2.new(1, -100, 0, 44),
+	BackgroundColor3 = Color3.fromRGB(65, 70, 92), Text = "Default", TextColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 31
+}, SizeBox)
+addCorner(ResetSz, 5)
+
+StatsBar = createInst("Frame", {
+	Size = UDim2.new(1, -16, 0, 32), Position = UDim2.new(0, 8, 0, 42),
+	BackgroundColor3 = curTheme().Card, BorderSizePixel = 0, ZIndex = 3
+}, Win)
+addCorner(StatsBar, 7)
+addStroke(StatsBar, curTheme().Stroke, 0.8)
+
+DateClockLbl = createInst("TextLabel", {
+	Size = UDim2.new(0.34, 0, 1, 0), Position = UDim2.new(0, 8, 0, 0),
+	BackgroundTransparency = 1, Text = "📅 " .. formatRealDateTime(),
+	TextColor3 = curTheme().Stroke, Font = Enum.Font.GothamBold, TextSize = 9,
+	TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4
+}, StatsBar)
+
+AfkLbl = createInst("TextLabel", {
+	Size = UDim2.new(0.20, 0, 1, 0), Position = UDim2.new(0.35, 0, 0, 0),
+	BackgroundTransparency = 1, Text = "AFK 00:00:00",
+	TextColor3 = Color3.fromRGB(115, 230, 165), Font = Enum.Font.GothamBold, TextSize = 9,
+	TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4
+}, StatsBar)
+
+PingLbl = createInst("TextLabel", {
+	Size = UDim2.new(0.15, 0, 1, 0), Position = UDim2.new(0.56, 0, 0, 0),
+	BackgroundTransparency = 1, Text = "PING --",
+	TextColor3 = Color3.fromRGB(125, 185, 255), Font = Enum.Font.GothamBold, TextSize = 9,
+	TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4
+}, StatsBar)
+
+FpsLbl = createInst("TextLabel", {
+	Size = UDim2.new(0.12, 0, 1, 0), Position = UDim2.new(0.72, 0, 0, 0),
+	BackgroundTransparency = 1, Text = "FPS 60",
+	TextColor3 = Color3.fromRGB(250, 200, 105), Font = Enum.Font.GothamBold, TextSize = 9,
+	TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4
+}, StatsBar)
+
+MountLbl = createInst("TextLabel", {
+	Size = UDim2.new(0.15, 0, 1, 0), Position = UDim2.new(0.84, 0, 0, 0),
+	BackgroundTransparency = 1, Text = "UI: " .. tostring(activeMountName),
+	TextColor3 = curTheme().Text, Font = Enum.Font.Code, TextSize = 9,
+	TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4
+}, StatsBar)
+
+local TabBar = createInst("Frame", {
+	Size = UDim2.new(1, -16, 0, 24), Position = UDim2.new(0, 8, 0, 78),
+	BackgroundTransparency = 1, ZIndex = 3
+}, Win)
+createInst("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4) }, TabBar)
+
+local TabDefs = {
+	{ id = "AFK", vi = "AFK", en = "AFK" },
+	{ id = "OPT", vi = "Tối ưu FPS", en = "FPS Boost" },
+	{ id = "CHR", vi = "Nhân vật", en = "Character" },
+	{ id = "AVT", vi = "Avatar", en = "Avatar" },
+	{ id = "ENV", vi = "Môi trường & UI", en = "World & UI" }
+}
+
+local PageArea = createInst("Frame", {
+	Size = UDim2.new(1, -16, 1, -134), Position = UDim2.new(0, 8, 0, 106),
+	BackgroundTransparency = 1, ZIndex = 3
+}, Win)
+
+local BottomBar = createInst("Frame", {
+	Size = UDim2.new(1, -16, 0, 22), Position = UDim2.new(0, 8, 1, -25),
+	BackgroundTransparency = 1, ZIndex = 3
+}, Win)
+
+LockBtn = createInst("TextButton", {
+	Size = UDim2.new(0, 92, 1, 0), Position = UDim2.new(0, 0, 0, 0),
+	BackgroundColor3 = curTheme().Card, Text = "🔓 Unlock", TextColor3 = curTheme().Text,
+	Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 4
+}, BottomBar)
+addCorner(LockBtn, 6)
+addStroke(LockBtn, curTheme().Stroke, 0.8)
+
+FootLbl = createInst("TextLabel", {
+	Size = UDim2.new(1, -98, 1, 0), Position = UDim2.new(0, 98, 0, 0),
+	BackgroundColor3 = curTheme().Header, Text = "Auto-Heal Ready", TextColor3 = curTheme().Text,
+	Font = Enum.Font.Code, TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4
+}, BottomBar)
+addCorner(FootLbl, 6)
+applySeasonalGradient(FootLbl, curTheme())
+
+local function openTab(id)
+	Cfg.Tab = id
+	local t = curTheme()
+	local acc = vibrantAccent(t, 0.04)
+	for k, b in pairs(TabBtns) do
+		local act = (k == id)
+		b.BackgroundColor3 = act and acc or t.Card
+		b.TextColor3 = act and Color3.new(1, 1, 1) or Color3.fromRGB(190, 198, 218)
+	end
+	for k, p in pairs(TabPages) do
+		p.Visible = (k == id)
+	end
+end
+
+for _, td in ipairs(TabDefs) do
+	local b = createInst("TextButton", {
+		Size = UDim2.new(0.194, 0, 1, 0), BackgroundColor3 = curTheme().Card,
+		Text = Cfg.Lang == "EN" and td.en or td.vi, TextColor3 = Color3.fromRGB(190, 198, 218),
+		Font = Enum.Font.GothamBold, TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4
+	}, TabBar)
+	addCorner(b, 7)
+	addStroke(b, curTheme().Stroke, 0.7)
+	TabBtns[td.id] = b
+
+	local sf = createInst("ScrollingFrame", {
+		Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1,
+		ScrollBarThickness = 3, CanvasSize = UDim2.new(0, 0, 0, 0), Visible = false, BorderSizePixel = 0, ZIndex = 4
+	}, PageArea)
+	local lay = createInst("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
+	if lay then
+		track(lay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+			sf.CanvasSize = UDim2.new(0, 0, 0, lay.AbsoluteContentSize.Y + 8)
+		end))
+	end
+	TabPages[td.id] = sf
+	track(b.MouseButton1Click:Connect(function() openTab(td.id) end))
+end
+
+local function makeToggle(page, viText, enText, initVal, ord, cb, getter)
+	local row = createInst("Frame", { Size = UDim2.new(1, -4, 0, 30), BackgroundColor3 = curTheme().Card, LayoutOrder = ord, ZIndex = 5 }, page)
+	addCorner(row, 7)
+	local lbl = createInst("TextLabel", { Size = UDim2.new(1, -58, 1, 0), Position = UDim2.new(0, 10, 0, 0), BackgroundTransparency = 1, Text = Cfg.Lang == "EN" and enText or viText, TextColor3 = curTheme().Text, Font = Enum.Font.GothamSemibold, TextSize = 10, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6 }, row)
+	local btn = createInst("TextButton", { Size = UDim2.new(0, 44, 0, 20), Position = UDim2.new(1, -50, 0.5, -10), BackgroundColor3 = initVal and Color3.fromRGB(46, 175, 110) or Color3.fromRGB(58, 62, 78), Text = initVal and "ON" or "OFF", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6 }, row)
+	addCorner(btn, 5)
+	local val = initVal
+	local function paint(v)
+		val = v
+		btn.Text = v and (Cfg.Lang == "EN" and "ON" or "BẬT") or (Cfg.Lang == "EN" and "OFF" or "TẮT")
+		btn.BackgroundColor3 = v and Color3.fromRGB(46, 175, 110) or Color3.fromRGB(58, 62, 78)
+	end
+	track(btn.MouseButton1Click:Connect(function()
+		paint(not val)
+		playChime()
+		if cb then runStep("Toggle:" .. enText, function() cb(val, btn) end) end
+	end))
+	table.insert(S.syncers, function() if getter then paint(getter()) end end)
+	table.insert(S.updaters, function()
+		row.BackgroundColor3 = curTheme().Card
+		lbl.Text = Cfg.Lang == "EN" and enText or viText
+		lbl.TextColor3 = curTheme().Text
+		paint(val)
+	end)
+end
+
+local function makeAction(page, viText, enText, viAct, enAct, ord, cb)
+	local row = createInst("Frame", { Size = UDim2.new(1, -4, 0, 30), BackgroundColor3 = curTheme().Card, LayoutOrder = ord, ZIndex = 5 }, page)
+	addCorner(row, 7)
+	local lbl = createInst("TextLabel", { Size = UDim2.new(1, -86, 1, 0), Position = UDim2.new(0, 10, 0, 0), BackgroundTransparency = 1, Text = Cfg.Lang == "EN" and enText or viText, TextColor3 = curTheme().Text, Font = Enum.Font.GothamSemibold, TextSize = 10, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6 }, row)
+	local btn = createInst("TextButton", { Size = UDim2.new(0, 72, 0, 20), Position = UDim2.new(1, -78, 0.5, -10), BackgroundColor3 = vibrantAccent(curTheme(), 0.04), Text = Cfg.Lang == "EN" and enAct or viAct, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6 }, row)
+	addCorner(btn, 5)
+	track(btn.MouseButton1Click:Connect(function()
+		playChime()
+		if cb then runStep("Action:" .. enAct, function() cb(btn) end) end
+	end))
+	table.insert(S.updaters, function()
+		row.BackgroundColor3 = curTheme().Card
+		lbl.Text = Cfg.Lang == "EN" and enText or viText
+		lbl.TextColor3 = curTheme().Text
+		btn.Text = Cfg.Lang == "EN" and enAct or viAct
+		btn.BackgroundColor3 = vibrantAccent(curTheme(), 0.04)
+	end)
+end
+
+local function makeNumberInputRow(page, viText, enText, initVal, minVal, maxVal, ord, onApply)
+	local row = createInst("Frame", { Size = UDim2.new(1, -4, 0, 30), BackgroundColor3 = curTheme().Card, LayoutOrder = ord, ZIndex = 5 }, page)
+	addCorner(row, 7)
+	local lbl = createInst("TextLabel", { Size = UDim2.new(1, -136, 1, 0), Position = UDim2.new(0, 10, 0, 0), BackgroundTransparency = 1, Text = Cfg.Lang == "EN" and enText or viText, TextColor3 = curTheme().Text, Font = Enum.Font.GothamSemibold, TextSize = 10, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6 }, row)
+	local box = createInst("TextBox", { Size = UDim2.new(0, 62, 0, 20), Position = UDim2.new(1, -124, 0.5, -10), BackgroundColor3 = curTheme().Bg, Text = tostring(initVal), PlaceholderText = tostring(initVal), TextColor3 = curTheme().Text, Font = Enum.Font.Code, TextSize = 10, ClearTextOnFocus = false, ZIndex = 6 }, row)
+	addCorner(box, 5)
+	addStroke(box, curTheme().Stroke, 1)
+	local applyBtn = createInst("TextButton", { Size = UDim2.new(0, 54, 0, 20), Position = UDim2.new(1, -58, 0.5, -10), BackgroundColor3 = vibrantAccent(curTheme(), 0.04), Text = Cfg.Lang == "EN" and "Set" or "Đặt", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6 }, row)
+	addCorner(applyBtn, 5)
+
+	local function commitValue()
+		local n = tonumber(box.Text)
+		if n then
+			local clamped = math.clamp(math.floor(n * 10 + 0.5) / 10, minVal, maxVal)
+			box.Text = tostring(clamped)
+			playChime()
+			if onApply then runStep("SetNum:" .. enText, function() onApply(clamped) end) end
+		else
+			box.Text = tostring(initVal)
+		end
+	end
+
+	track(applyBtn.MouseButton1Click:Connect(commitValue))
+	track(box.FocusLost:Connect(function(enterPressed) if enterPressed then commitValue() end end))
+
+	table.insert(S.updaters, function()
+		row.BackgroundColor3 = curTheme().Card
+		lbl.Text = Cfg.Lang == "EN" and enText or viText
+		lbl.TextColor3 = curTheme().Text
+		box.BackgroundColor3 = curTheme().Bg
+		box.TextColor3 = curTheme().Text
+		applyBtn.Text = Cfg.Lang == "EN" and "Set" or "Đặt"
+		applyBtn.BackgroundColor3 = vibrantAccent(curTheme(), 0.04)
+	end)
+end
+
+--// Tối ưu & Nhân vật
+local function saveLit()
+	if not S.litSaved and Lighting then
+		pcall(function()
+			S.litSaved = { GlobalShadows = Lighting.GlobalShadows, Brightness = Lighting.Brightness, FogEnd = Lighting.FogEnd, FogStart = Lighting.FogStart, ClockTime = Lighting.ClockTime }
+		end)
+	end
+end
+
+local function restoreLit()
+	if Lighting and S.litSaved and not Cfg.BrightAndNoFog then
+		for k, v in pairs(S.litSaved) do pcall(function() Lighting[k] = v end) end
+		S.litSaved = nil
+	end
+end
+
+local function applyUltraLow(en)
+	if en then
+		saveLit()
+		if Lighting then pcall(function() Lighting.GlobalShadows = false end) end
+		for _, o in ipairs(Workspace:GetDescendants()) do
+			if o:IsA("BasePart") and not S.partBackup[o] then
+				pcall(function() S.partBackup[o] = { o.Material, o.Reflectance }; o.Material = Enum.Material.SmoothPlastic; o.Reflectance = 0 end)
+			elseif (o:IsA("Decal") or o:IsA("Texture")) and S.partBackup[o] == nil then
+				pcall(function() S.partBackup[o] = o.Transparency; o.Transparency = 1 end)
+			end
+		end
+	else
+		for o, d in pairs(S.partBackup) do
+			if o and o.Parent then
+				pcall(function() if type(d) == "table" then o.Material, o.Reflectance = d[1], d[2] else o.Transparency = d end end)
+			end
+		end
+		S.partBackup = {}
+		restoreLit()
+	end
+end
+
+local function applyCleanFX(en)
+	for _, o in ipairs(Workspace:GetDescendants()) do
+		if o:IsA("ParticleEmitter") or o:IsA("Trail") or o:IsA("Beam") or o:IsA("Fire") or o:IsA("Smoke") or o:IsA("Sparkles") then
+			pcall(function() o.Enabled = not en end)
+		end
+	end
+	if Lighting then
+		for _, o in ipairs(Lighting:GetChildren()) do
+			if o:IsA("PostEffect") then pcall(function() o.Enabled = not en end) end
+		end
+	end
+	if Players then
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= LocalPlayer and p.Character then
+				for _, a in ipairs(p.Character:GetChildren()) do
+					if a:IsA("Accessory") and a:FindFirstChild("Handle") then
+						pcall(function() a.Handle.Transparency = en and 1 or 0 end)
+					end
+				end
+			end
+		end
+	end
+end
+
+local function applyEcoAndSound(en)
+	pcall(function()
+		local t = Workspace:FindFirstChildOfClass("Terrain")
+		if t then t.Decoration = not en end
+	end)
+	for _, o in ipairs(Workspace:GetDescendants()) do
+		if o:IsA("Sound") and o.Looped then
+			pcall(function() o.Volume = en and 0 or 0.5 end)
+		end
+	end
+end
+
+local function applyLiteTextures(en)
+	if en then
+		for _, o in ipairs(Workspace:GetDescendants()) do
+			if (o:IsA("Decal") or o:IsA("Texture")) and S.texBackup[o] == nil then
+				pcall(function() S.texBackup[o] = o.Transparency; o.Transparency = 0.85 end)
+			end
+		end
+	else
+		for o, tr in pairs(S.texBackup) do
+			if o and o.Parent then pcall(function() o.Transparency = tr end) end
+		end
+		S.texBackup = {}
+	end
+end
+
+local function applyEnvLighting()
+	if not Lighting then return end
+	if Cfg.BrightAndNoFog then
+		saveLit()
+		pcall(function()
+			Lighting.GlobalShadows = false
+			Lighting.Brightness = 2
+			Lighting.ClockTime = 14
+			Lighting.FogEnd = 1e6
+			Lighting.FogStart = 1e5
+		end)
+	else
+		restoreLit()
+	end
+end
+
+local function applyStats()
+	local h = getHum()
+	if not h then return end
+	pcall(function()
+		h.WalkSpeed = Cfg.Speed and Cfg.SpeedVal or 16
+		h.UseJumpPower = true
+		h.JumpPower = Cfg.Jump and Cfg.JumpVal or 50
+		if Cfg.MaxZoom and LocalPlayer then LocalPlayer.CameraMaxZoomDistance = 1000 end
+	end)
+end
+
+local function clearFly()
+	if S.flyVel then pcall(function() S.flyVel:Destroy() end); S.flyVel = nil end
+	if S.flyGyro then pcall(function() S.flyGyro:Destroy() end); S.flyGyro = nil end
+end
+
+local function setFly(en)
+	Cfg.Fly = en
+	local h, r = getHum(), getRoot()
+	if en and r then
+		clearFly()
+		local bv = Instance.new("BodyVelocity")
+		bv.MaxForce = Vector3.new(1e6, 1e6, 1e6)
+		bv.Velocity = Vector3.zero
+		bv.Parent = r
+		S.flyVel = bv
+
+		local bg = Instance.new("BodyGyro")
+		bg.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+		bg.P = 3000
+		bg.D = 120
+		bg.CFrame = r.CFrame
+		bg.Parent = r
+		S.flyGyro = bg
+		if h then pcall(function() h.PlatformStand = true end) end
+	else
+		clearFly()
+		if h then pcall(function() h.PlatformStand = false; h:ChangeState(Enum.HumanoidStateType.GettingUp) end) end
+	end
+end
+
+local function resetOnDeath()
+	setFly(false)
+	Cfg.Noclip = false
+	if Cfg.ResetOnDeath then
+		Cfg.UltraLowGFX = false
+		Cfg.CleanFXAndProps = false
+		Cfg.EcoAndSound = false
+		Cfg.LiteTextures = false
+		Cfg.BrightAndNoFog = false
+		Cfg.ClearAtmo = false
+		applyUltraLow(false)
+		applyCleanFX(false)
+		applyEcoAndSound(false)
+		applyLiteTextures(false)
+		applyEnvLighting()
+		for _, fn in ipairs(S.syncers) do pcall(fn) end
+	end
+end
+
+if LocalPlayer then
+	track(LocalPlayer.CharacterAdded:Connect(function(ch)
+		resetOnDeath()
+		loadPlayerAvatar()
+		local h = ch:WaitForChild("Humanoid", 6)
+		if h then track(h.Died:Connect(resetOnDeath)) end
+	end))
+	if LocalPlayer.Character then
+		local h = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+		if h then track(h.Died:Connect(resetOnDeath)) end
+	end
+	track(LocalPlayer.Idled:Connect(function()
+		if Cfg.AntiAFK and VirtualUser then
+			pcall(function() VirtualUser:CaptureController(); VirtualUser:ClickButton2(Vector2.new()) end)
+		end
+	end))
+	track(LocalPlayer.OnTeleport:Connect(function(state)
+		if Cfg.AutoRejoin and state == Enum.TeleportState.Failed then task.delay(2, triggerRejoin) end
+	end))
+end
+
+--// Mục AFK, OPT, CHR
+makeToggle(TabPages.AFK, "1. Anti-AFK chống kick + Giữ luôn bật", "1. Anti-AFK + Guarded ON", Cfg.AntiAFK, 1, function(v) Cfg.AntiAFK = v end, function() return Cfg.AntiAFK end)
+makeToggle(TabPages.AFK, "2. Nhảy nhẹ định kỳ chống AFK", "2. Periodic micro-jump AFK", Cfg.AntiAFKMove, 2, function(v) Cfg.AntiAFKMove = v; S.lastMove = nowClock() end, function() return Cfg.AntiAFKMove end)
+makeToggle(TabPages.AFK, "3. Tự xoay camera nhẹ định kỳ", "3. Gentle periodic camera spin", Cfg.AutoSpinCam, 3, function(v) Cfg.AutoSpinCam = v end, function() return Cfg.AutoSpinCam end)
+makeAction(TabPages.AFK, "4. Đặt lại bộ đếm thời gian AFK", "4. Reset AFK timer", "Đặt lại", "Reset", 4, function() S.afkSec = 0; AfkLbl.Text = "AFK 00:00:00" end)
+makeToggle(TabPages.AFK, "5. Tự gửi tin nhắn giữ kết nối (3p)", "5. Auto keep-alive chat (3m)", Cfg.KeepAliveChat, 5, function(v) Cfg.KeepAliveChat = v; S.lastChat = nowClock() end, function() return Cfg.KeepAliveChat end)
+makeToggle(TabPages.AFK, "6. Tự Rejoin khi lỗi dịch chuyển", "6. Auto-rejoin on failed teleport", Cfg.AutoRejoin, 6, function(v) Cfg.AutoRejoin = v end, function() return Cfg.AutoRejoin end)
+makeAction(TabPages.AFK, "7. Rejoin lại server hiện tại ngay", "7. Rejoin current server now", "Rejoin", "Rejoin", 7, triggerRejoin)
+makeToggle(TabPages.AFK, "8. Âm thanh thông báo sự kiện", "8. Event sound chime", Cfg.Chime, 8, function(v) Cfg.Chime = v end, function() return Cfg.Chime end)
+
+makeToggle(TabPages.OPT, "1. Đồ họa siêu nhẹ + Ẩn Decal/Texture", "1. Ultra-low GFX + Hide Decals", Cfg.UltraLowGFX, 1, function(v) Cfg.UltraLowGFX = v; applyUltraLow(v) end, function() return Cfg.UltraLowGFX end)
+makeToggle(TabPages.OPT, "2. Tắt hạt/lửa/hậu cảnh + Ẩn đồ người khác", "2. Off FX/Fire/Post + Hide gear", Cfg.CleanFXAndProps, 2, function(v) Cfg.CleanFXAndProps = v; applyCleanFX(v) end, function() return Cfg.CleanFXAndProps end)
+makeToggle(TabPages.OPT, "3. Giảm độ đậm bề mặt/ảnh map", "3. Soften surface decals/textures", Cfg.LiteTextures, 3, function(v) Cfg.LiteTextures = v; applyLiteTextures(v) end, function() return Cfg.LiteTextures end)
+makeToggle(TabPages.OPT, "4. Giảm địa hình + Tắt âm lặp + Eco thu nhỏ", "4. Lower terrain + Mute loop + Eco hide", Cfg.EcoAndSound, 4, function(v) Cfg.EcoAndSound = v; applyEcoAndSound(v) end, function() return Cfg.EcoAndSound end)
+makeToggle(TabPages.OPT, "5. Giới hạn FPS (60)", "5. Cap FPS (60)", Cfg.FpsCap, 5, function(v) Cfg.FpsCap = v; if type(setfpscap) == "function" then pcall(function() setfpscap(v and 60 or 240) end) end end, function() return Cfg.FpsCap end)
+makeToggle(TabPages.OPT, "6. Tự reset giảm đồ họa khi nhân vật chết", "6. Auto-reset GFX on death", Cfg.ResetOnDeath, 6, function(v) Cfg.ResetOnDeath = v end, function() return Cfg.ResetOnDeath end)
+
+makeToggle(TabPages.CHR, "1. Bật tùy chỉnh tốc độ chạy (WalkSpeed)", "1. Toggle custom WalkSpeed", Cfg.Speed, 1, function(v) Cfg.Speed = v; applyStats() end, function() return Cfg.Speed end)
+makeNumberInputRow(TabPages.CHR, "2. Nhập số WalkSpeed (1-500)", "2. Custom WalkSpeed (1-500)", Cfg.SpeedVal, 1, 500, 2, function(val) Cfg.SpeedVal = val; if Cfg.Speed then applyStats() end end)
+makeToggle(TabPages.CHR, "3. Bật tùy chỉnh lực nhảy (JumpPower)", "3. Toggle custom JumpPower", Cfg.Jump, 3, function(v) Cfg.Jump = v; applyStats() end, function() return Cfg.Jump end)
+makeNumberInputRow(TabPages.CHR, "4. Nhập số JumpPower (1-500)", "4. Custom JumpPower (1-500)", Cfg.JumpVal, 1, 500, 4, function(val) Cfg.JumpVal = val; if Cfg.Jump then applyStats() end end)
+makeToggle(TabPages.CHR, "5. Bay mượt (WASD/Touch + Space/Ctrl)", "5. Smooth Fly (WASD/Touch + Space/Ctrl)", Cfg.Fly, 5, function(v) setFly(v) end, function() return Cfg.Fly end)
+makeNumberInputRow(TabPages.CHR, "6. Nhập số FlySpeed (1-500)", "6. Custom FlySpeed (1-500)", Cfg.FlySpeed, 1, 500, 6, function(val) Cfg.FlySpeed = val end)
+makeToggle(TabPages.CHR, "7. Đi xuyên vật cản (Noclip)", "7. Noclip", Cfg.Noclip, 7, function(v) Cfg.Noclip = v end, function() return Cfg.Noclip end)
+makeToggle(TabPages.CHR, "8. Nhảy vô hạn trên không", "8. Infinite Jump", Cfg.InfJump, 8, function(v) Cfg.InfJump = v end, function() return Cfg.InfJump end)
+makeToggle(TabPages.CHR, "9. Chống ngồi ép + Giảm rơi + Tự đứng dậy", "9. Anti-Sit + Soft fall + Auto stand", Cfg.SafeBody, 9, function(v) Cfg.SafeBody = v end, function() return Cfg.SafeBody end)
+makeAction(TabPages.CHR, "10. Đẩy nhân vật lên cao (+35 studs)", "10. Boost upward (+35 studs)", "+35 Studs", "+35 Up", 10, function()
+	local r = getRoot()
+	if r then pcall(function() r.CFrame = r.CFrame + Vector3.new(0, 35, 0) end) end
+end)
+makeAction(TabPages.CHR, "11. Lưu vị trí hiện tại", "11. Save current position", "Lưu", "Save", 11, function() local r = getRoot(); if r then Cfg.TPPos = r.Position end end)
+makeAction(TabPages.CHR, "12. Dịch chuyển tới vị trí đã lưu", "12. Teleport to saved position", "Dịch chuyển", "TP", 12, function() local r = getRoot(); if r then pcall(function() r.CFrame = CFrame.new(Cfg.TPPos) end) end end)
+makeAction(TabPages.CHR, "13. Đặt lại chỉ số (Walk 16 / Jump 50)", "13. Reset stats (Walk 16 / Jump 50)", "Mặc định", "Reset", 13, function()
+	Cfg.Speed = false; Cfg.SpeedVal = 28
+	Cfg.Jump = false; Cfg.JumpVal = 65
+	Cfg.FlySpeed = 48
+	applyStats()
+	for _, fn in ipairs(S.syncers) do pcall(fn) end
+end)
+makeAction(TabPages.CHR, "14. Hồi sinh nhân vật ngay", "14. Instant respawn", "Hồi sinh", "Respawn", 14, function() local h = getHum(); if h then pcall(function() h.Health = 0 end) end end)
+
+--// Tab AVT: Danh sách người chơi trong server chọn nhanh + Tra cứu @name không chặn luồng chính
+local AvtServerCard = createInst("Frame", {
+	Name = "ServerPlayerPickerCard",
+	Size = UDim2.new(1, -4, 0, 56),
+	BackgroundColor3 = curTheme().Card,
+	LayoutOrder = 1,
+	ZIndex = 5
+}, TabPages.AVT)
+addCorner(AvtServerCard, 7)
+addStroke(AvtServerCard, curTheme().Stroke, 0.8)
+
+local AvtServerTitle = createInst("TextLabel", {
+	Name = "ServerListTitle",
+	Size = UDim2.new(1, -38, 0, 16),
+	Position = UDim2.new(0, 8, 0, 2),
+	BackgroundTransparency = 1,
+	Text = "Người chơi trong server (0)",
+	TextColor3 = curTheme().Stroke,
+	Font = Enum.Font.GothamBold,
+	TextSize = 9,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	ZIndex = 6
+}, AvtServerCard)
+
+local AvtServerRefreshBtn = createInst("TextButton", {
+	Name = "ServerListRefreshBtn",
+	Size = UDim2.new(0, 24, 0, 16),
+	Position = UDim2.new(1, -30, 0, 2),
+	BackgroundColor3 = vibrantAccent(curTheme(), 0.04),
+	Text = "↻",
+	TextColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.GothamBold,
+	TextSize = 10,
+	ZIndex = 6
+}, AvtServerCard)
+addCorner(AvtServerRefreshBtn, 4)
+
+local AvtServerScroll = createInst("ScrollingFrame", {
+	Name = "ServerPlayerChipsScroll",
+	Size = UDim2.new(1, -12, 0, 32),
+	Position = UDim2.new(0, 6, 0, 20),
+	BackgroundTransparency = 1,
+	ScrollBarThickness = 2,
+	ScrollingDirection = Enum.ScrollingDirection.X,
+	CanvasSize = UDim2.new(0, 0, 0, 0),
+	BorderSizePixel = 0,
+	ZIndex = 6
+}, AvtServerCard)
+
+local AvtServerLayout = createInst("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	VerticalAlignment = Enum.VerticalAlignment.Center,
+	Padding = UDim.new(0, 4)
+}, AvtServerScroll)
+
+if AvtServerLayout then
+	track(AvtServerLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		AvtServerScroll.CanvasSize = UDim2.new(0, AvtServerLayout.AbsoluteContentSize.X + 8, 0, 0)
+	end))
+end
+
+local AvtSearchCard = createInst("Frame", { Name = "PlayerLookupSearchCard", Size = UDim2.new(1, -4, 0, 32), BackgroundColor3 = curTheme().Card, LayoutOrder = 2, ZIndex = 5 }, TabPages.AVT)
+addCorner(AvtSearchCard, 7)
+addStroke(AvtSearchCard, curTheme().Stroke, 0.8)
+
+local AvtNameBox = createInst("TextBox", { Name = "LookupAtNameBox", Size = UDim2.new(1, -148, 0, 22), Position = UDim2.new(0, 6, 0, 5), BackgroundColor3 = curTheme().Bg, Text = "", PlaceholderText = "@username / DisplayName", TextColor3 = curTheme().Text, PlaceholderColor3 = Color3.fromRGB(150, 160, 185), Font = Enum.Font.Code, TextSize = 10, ClearTextOnFocus = false, ZIndex = 6 }, AvtSearchCard)
+addCorner(AvtNameBox, 5)
+addStroke(AvtNameBox, curTheme().Stroke, 1)
+
+local AvtFindBtn = createInst("TextButton", { Name = "LookupSearchBtn", Size = UDim2.new(0, 68, 0, 22), Position = UDim2.new(1, -138, 0, 5), BackgroundColor3 = vibrantAccent(curTheme(), 0.04), Text = "Tra cứu", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6 }, AvtSearchCard)
+addCorner(AvtFindBtn, 5)
+
+local AvtSelfBtn = createInst("TextButton", { Name = "LookupSelfBtn", Size = UDim2.new(0, 62, 0, 22), Position = UDim2.new(1, -66, 0, 5), BackgroundColor3 = Color3.fromRGB(64, 128, 175), Text = "Của tôi", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6 }, AvtSearchCard)
+addCorner(AvtSelfBtn, 5)
+
+local AvtProfileCard = createInst("Frame", { Name = "PlayerProfileSummaryCard", Size = UDim2.new(1, -4, 0, 106), BackgroundColor3 = curTheme().Card, LayoutOrder = 3, ZIndex = 5 }, TabPages.AVT)
+addCorner(AvtProfileCard, 8)
+addStroke(AvtProfileCard, vibrantAccent(curTheme(), 0.08), 1.2)
+
+local AvtPortrait = createInst("ImageLabel", { Name = "LookupPortrait", Size = UDim2.new(0, 68, 0, 68), Position = UDim2.new(0, 8, 0, 8), BackgroundColor3 = curTheme().Bg, Image = "", ScaleType = Enum.ScaleType.Crop, ZIndex = 6 }, AvtProfileCard)
+addCorner(AvtPortrait, 12)
+addStroke(AvtPortrait, curTheme().Stroke, 1.5)
+
+local AvtMetaLbl = createInst("TextLabel", { Name = "LookupProfileMeta", Size = UDim2.new(1, -86, 1, -8), Position = UDim2.new(0, 82, 0, 4), BackgroundTransparency = 1, Text = "Chọn nhanh từ danh sách server hoặc nhập @tên người chơi rồi bấm Tra cứu.", TextColor3 = curTheme().Text, Font = Enum.Font.GothamSemibold, TextSize = 9, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 6 }, AvtProfileCard)
+
+local AvtOutfitCard = createInst("Frame", { Name = "PlayerOutfitCard", Size = UDim2.new(1, -4, 0, 66), BackgroundColor3 = curTheme().Card, LayoutOrder = 4, ZIndex = 5 }, TabPages.AVT)
+addCorner(AvtOutfitCard, 8)
+addStroke(AvtOutfitCard, curTheme().Stroke, 0.8)
+
+local AvtOutfitLbl = createInst("TextLabel", { Name = "LookupOutfitList", Size = UDim2.new(1, -12, 1, -8), Position = UDim2.new(0, 6, 0, 4), BackgroundTransparency = 1, Text = "Đồ đang mặc: --", TextColor3 = curTheme().Stroke, Font = Enum.Font.Code, TextSize = 9, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 6 }, AvtOutfitCard)
+
+local AvtActivityCard = createInst("Frame", { Name = "PlayerActivityCard", Size = UDim2.new(1, -4, 0, 52), BackgroundColor3 = curTheme().Card, LayoutOrder = 5, ZIndex = 5 }, TabPages.AVT)
+addCorner(AvtActivityCard, 8)
+addStroke(AvtActivityCard, curTheme().Stroke, 0.8)
+
+local AvtActivityLbl = createInst("TextLabel", { Name = "LookupActivityStatus", Size = UDim2.new(1, -12, 1, -8), Position = UDim2.new(0, 6, 0, 4), BackgroundTransparency = 1, Text = "Hoạt động: --", TextColor3 = Color3.fromRGB(130, 235, 175), Font = Enum.Font.GothamBold, TextSize = 9, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 6 }, AvtActivityCard)
+
+local lookupState = { targetPlayer = nil, targetUserId = nil, rawInput = "", lastRefresh = 0 }
+
+local function normalizeAtName(raw)
+	local s = tostring(raw or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	return s:sub(1, 1) == "@" and s:sub(2) or s
+end
+
+local function fetchAvatarThumbnail(userId)
+	if not Players or not userId then return "" end
+	local ok, img = pcall(function()
+		return Players:GetUserThumbnailAsync(tonumber(userId), Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+	end)
+	return (ok and type(img) == "string") and img or ""
+end
+
+local function collectEquippedNames(char)
+	local names, seen = {}, {}
+	if not char then return names end
+	for _, obj in ipairs(char:GetChildren()) do
+		if (obj:IsA("Accessory") or obj:IsA("Shirt") or obj:IsA("Pants") or obj:IsA("ShirtGraphic") or obj:IsA("Tool")) and not seen[obj.Name] then
+			seen[obj.Name] = true
+			table.insert(names, obj.Name)
+		end
+	end
+	return names
+end
+
+local function describePlayerActivity(plr)
+	if not plr then return Cfg.Lang == "EN" and "Not in current server" or "Không có trong server hiện tại" end
+	local char = plr.Character
+	if not char then return Cfg.Lang == "EN" and "Respawning / No character" or "Đang hồi sinh / Chưa có nhân vật" end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local root = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
+
+	local stateStr = Cfg.Lang == "EN" and "Idle / Standing" or "Đang đứng yên / AFK"
+	if hum then
+		local st = hum:GetState()
+		if hum.Sit then
+			stateStr = Cfg.Lang == "EN" and "Sitting" or "Đang ngồi"
+		elseif st == Enum.HumanoidStateType.Jumping or st == Enum.HumanoidStateType.Freefall then
+			stateStr = Cfg.Lang == "EN" and "Jumping / Airborne" or "Đang nhảy / Trên không"
+		elseif hum.MoveDirection.Magnitude > 0.08 then
+			stateStr = Cfg.Lang == "EN" and (hum.WalkSpeed > 22 and "Running" or "Walking") or (hum.WalkSpeed > 22 and "Đang chạy" or "Đang đi bộ")
+		end
+	end
+
+	local posStr = root and string.format(" • Pos(%.0f, %.0f, %.0f)", root.Position.X, root.Position.Y, root.Position.Z) or ""
+	return stateStr .. posStr
+end
+
+local function renderPlayerLookup(forceThumb)
+	if not AvtMetaLbl or not AvtOutfitLbl or not AvtActivityLbl then return end
+	local isEn = (Cfg.Lang == "EN")
+	local clean = normalizeAtName(lookupState.rawInput)
+
+	if clean == "" and not lookupState.targetPlayer and not lookupState.targetUserId then
+		AvtMetaLbl.Text = isEn
+			and "Pick a player chip above or enter @username / DisplayName and tap Lookup."
+			or "Chọn nhanh người chơi ở danh sách trên hoặc nhập @tên rồi bấm Tra cứu."
+		AvtOutfitLbl.Text = isEn and "Equipped items: --" or "Đồ đang mặc: --"
+		AvtActivityLbl.Text = isEn and "Activity: --" or "Hoạt động: --"
+		return
+	end
+
+	local plr = lookupState.targetPlayer
+	if not plr and Players then
+		local low = string.lower(clean)
+		for _, p in ipairs(Players:GetPlayers()) do
+			if string.lower(p.Name) == low or string.lower(p.DisplayName) == low then
+				plr = p
+				lookupState.targetPlayer = p
+				lookupState.targetUserId = p.UserId
+				break
+			end
+		end
+	end
+
+	local uid = plr and plr.UserId or lookupState.targetUserId
+	if not uid then
+		AvtMetaLbl.Text = string.format(isEn and "Searching '@%s' or not in current server..." or "Đang tìm '@%s' hoặc không có trong server...", clean)
+		if clean ~= "" and Players then
+			task.spawn(function()
+				local okUid, resolvedUid = pcall(function() return Players:GetUserIdFromNameAsync(clean) end)
+				if okUid and tonumber(resolvedUid) and normalizeAtName(lookupState.rawInput) == clean then
+					lookupState.targetUserId = tonumber(resolvedUid)
+					renderPlayerLookup(true)
+				end
+			end)
+		end
+		return
+	end
+
+	if (forceThumb or (AvtPortrait and AvtPortrait.Image == "")) and uid then
+		task.spawn(function()
+			local img = fetchAvatarThumbnail(uid)
+			if img ~= "" and AvtPortrait and lookupState.targetUserId == uid then
+				pcall(function() AvtPortrait.Image = img end)
+			end
+		end)
+	end
+
+	local username = plr and plr.Name or clean
+	local displayName = plr and plr.DisplayName or clean
+	local accAge = plr and plr.AccountAge or nil
+	local createdStr = accAge and estimateCreatedDate(accAge) or (isEn and "In-server only" or "Cần ở chung server")
+	local items = collectEquippedNames(plr and plr.Character or nil)
+	local robuxNote = isEn and "Hidden/Client-limited" or "Bị ẩn/Giới hạn client"
+
+	AvtMetaLbl.Text = isEn
+		and string.format("@%s (%s) • ID: %d\nCreated: %s\nOutfit Robux: %s", username, displayName, uid, createdStr, robuxNote)
+		or string.format("@%s (%s) • ID: %d\nTạo acc: %s\nRobux đồ mặc: %s", username, displayName, uid, createdStr, robuxNote)
+
+	if #items > 0 then
+		AvtOutfitLbl.Text = (isEn and "Equipped (" .. tostring(#items) .. "): " or "Đồ đang mặc (" .. tostring(#items) .. "): ") .. table.concat(items, ", ")
+	else
+		AvtOutfitLbl.Text = plr
+			and (isEn and "Equipped: None or character not spawned" or "Đồ đang mặc: Không có hoặc chưa spawn")
+			or (isEn and "Equipped: Requires player in server" or "Đồ đang mặc: Chỉ xem khi người chơi ở chung server")
+	end
+
+	AvtActivityLbl.Text = (isEn and "Activity: " or "Hoạt động: ") .. describePlayerActivity(plr)
+end
+
+local function selectServerPlayer(plr)
+	if not plr then return end
+	if AvtNameBox then AvtNameBox.Text = "@" .. plr.Name end
+	lookupState.rawInput = plr.Name
+	lookupState.targetPlayer = plr
+	lookupState.targetUserId = plr.UserId
+	playChime()
+	renderPlayerLookup(true)
+end
+
+local function rebuildServerPlayerList()
+	if not Players or not AvtServerScroll then return end
+	local t = curTheme()
+	local acc = vibrantAccent(t, 0.04)
+	local list = Players:GetPlayers()
+	if AvtServerTitle then
+		AvtServerTitle.Text = (Cfg.Lang == "EN" and "Players in server (" or "Người chơi trong server (") .. tostring(#list) .. ")"
+		AvtServerTitle.TextColor3 = t.Stroke
+	end
+	for _, ch in ipairs(AvtServerScroll:GetChildren()) do
+		if ch:IsA("TextButton") then pcall(function() ch:Destroy() end) end
+	end
+	for _, p in ipairs(list) do
+		local isSelected = (lookupState.targetUserId == p.UserId) or (lookupState.targetPlayer == p)
+		local isSelf = (p == LocalPlayer)
+		local tag = isSelf and ("★ " .. p.Name) or (p.DisplayName ~= p.Name and (p.DisplayName .. " (@" .. p.Name .. ")") or p.Name)
+		local chip = createInst("TextButton", {
+			Name = "PlrChip_" .. tostring(p.UserId),
+			Size = UDim2.new(0, math.clamp(#tag * 6 + 18, 56, 148), 0, 24),
+			BackgroundColor3 = isSelected and acc or t.Bg,
+			Text = tag,
+			TextColor3 = isSelected and Color3.new(1, 1, 1) or t.Text,
+			Font = Enum.Font.GothamBold,
+			TextSize = 9,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 7
+		}, AvtServerScroll)
+		addCorner(chip, 6)
+		addStroke(chip, isSelected and t.Stroke or Color3.fromRGB(75, 82, 105), 1)
+		if chip then
+			track(chip.MouseButton1Click:Connect(function()
+				selectServerPlayer(p)
+				rebuildServerPlayerList()
+			end))
+		end
+	end
+end
+
+local function startPlayerLookup(inputText)
+	lookupState.rawInput = tostring(inputText or "")
+	lookupState.targetPlayer = nil
+	lookupState.targetUserId = nil
+	playChime()
+	renderPlayerLookup(true)
+	rebuildServerPlayerList()
+end
+
+track(AvtServerRefreshBtn.MouseButton1Click:Connect(function()
+	playChime()
+	rebuildServerPlayerList()
+end))
+track(AvtFindBtn.MouseButton1Click:Connect(function() startPlayerLookup(AvtNameBox.Text) end))
+track(AvtNameBox.FocusLost:Connect(function(enterPressed) if enterPressed then startPlayerLookup(AvtNameBox.Text) end end))
+track(AvtSelfBtn.MouseButton1Click:Connect(function()
+	if LocalPlayer then
+		selectServerPlayer(LocalPlayer)
+		rebuildServerPlayerList()
+	end
+end))
+
+if Players then
+	track(Players.PlayerAdded:Connect(function()
+		if S.alive then rebuildServerPlayerList() end
+	end))
+	track(Players.PlayerRemoving:Connect(function(p)
+		if lookupState.targetPlayer == p then lookupState.targetPlayer = nil end
+		if S.alive then rebuildServerPlayerList() end
+	end))
+end
+
+table.insert(S.updaters, function()
+	local t = curTheme()
+	local isEn = (Cfg.Lang == "EN")
+	if AvtServerCard then AvtServerCard.BackgroundColor3 = t.Card end
+	if AvtServerRefreshBtn then AvtServerRefreshBtn.BackgroundColor3 = vibrantAccent(t, 0.04) end
+	if AvtSearchCard then AvtSearchCard.BackgroundColor3 = t.Card end
+	if AvtProfileCard then AvtProfileCard.BackgroundColor3 = t.Card end
+	if AvtOutfitCard then AvtOutfitCard.BackgroundColor3 = t.Card end
+	if AvtActivityCard then AvtActivityCard.BackgroundColor3 = t.Card end
+	if AvtNameBox then
+		AvtNameBox.BackgroundColor3 = t.Bg
+		AvtNameBox.TextColor3 = t.Text
+		AvtNameBox.PlaceholderText = isEn and "@username / DisplayName" or "@tên người chơi / DisplayName"
+	end
+	if AvtFindBtn then
+		AvtFindBtn.Text = isEn and "Lookup" or "Tra cứu"
+		AvtFindBtn.BackgroundColor3 = vibrantAccent(t, 0.04)
+	end
+	if AvtSelfBtn then AvtSelfBtn.Text = isEn and "Myself" or "Của tôi" end
+	if AvtPortrait then AvtPortrait.BackgroundColor3 = t.Bg end
+	if AvtMetaLbl then AvtMetaLbl.TextColor3 = t.Text end
+	if AvtOutfitLbl then AvtOutfitLbl.TextColor3 = t.Stroke end
+	rebuildServerPlayerList()
+	renderPlayerLookup(false)
+end)
+
+--// Điều khiển Ngôn ngữ, Tháng, Hiệu Ứng & Thanh chọn 12 tháng
+local EnvCtrl = createInst("Frame", { Size = UDim2.new(1, -4, 0, 32), BackgroundColor3 = curTheme().Card, LayoutOrder = 0, ZIndex = 5 }, TabPages.ENV)
+addCorner(EnvCtrl, 7)
+
+local LangBtn = createInst("TextButton", { Size = UDim2.new(0, 52, 0, 22), Position = UDim2.new(0, 4, 0, 5), BackgroundColor3 = vibrantAccent(curTheme(), 0.04), Text = "VI / EN", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6 }, EnvCtrl)
+addCorner(LangBtn, 5)
+
+SeasonBtn = createInst("TextButton", { Size = UDim2.new(0, 124, 0, 22), Position = UDim2.new(0, 60, 0, 5), BackgroundColor3 = Color3.fromRGB(70, 76, 98), Text = "AUTO " .. monthStr(curMonth()), TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 6 }, EnvCtrl)
+addCorner(SeasonBtn, 5)
+
+NeonBtn = createInst("TextButton", { Size = UDim2.new(0, 56, 0, 22), Position = UDim2.new(1, -216, 0, 5), BackgroundColor3 = Color3.fromRGB(165, 65, 225), Text = "NEON", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6 }, EnvCtrl)
+addCorner(NeonBtn, 5)
+
+FxLevelBtn = createInst("TextButton", { Size = UDim2.new(0, 82, 0, 22), Position = UDim2.new(1, -156, 0, 5), BackgroundColor3 = Color3.fromRGB(58, 96, 168), Text = "MỨC: VỪA", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 6 }, EnvCtrl)
+addCorner(FxLevelBtn, 5)
+
+FxToggleBtn = createInst("TextButton", { Size = UDim2.new(0, 66, 0, 22), Position = UDim2.new(1, -70, 0, 5), BackgroundColor3 = Color3.fromRGB(46, 175, 110), Text = "FX: BẬT", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6 }, EnvCtrl)
+addCorner(FxToggleBtn, 5)
+
+MonthQuickBar = createInst("Frame", { Name = "MonthQuickPicker", Size = UDim2.new(1, -4, 0, 28), BackgroundColor3 = curTheme().Card, LayoutOrder = 0, ZIndex = 5 }, TabPages.ENV)
+addCorner(MonthQuickBar, 7)
+createInst("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 3) }, MonthQuickBar)
+createInst("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) }, MonthQuickBar)
+
+local function refreshThemeLang()
+	local t = curTheme()
+	local m = curMonth()
+	local isEn = (Cfg.Lang == "EN")
+	local fxSpec = curFxSpec()
+	local acc = vibrantAccent(t, 0.04)
+
+	Win.BackgroundColor3 = t.Bg
+	Header.BackgroundColor3 = t.Header
+	applySeasonalGradient(Header, t)
+	if SeasonRibbon then SeasonRibbon.BackgroundColor3 = t.Stroke end
+	StatsBar.BackgroundColor3 = t.Card
+
+	MiniBtn.BackgroundColor3 = t.Header
+	applySeasonalGradient(MiniBtn, t)
+	MiniAvatar.BackgroundColor3 = t.Card
+	if MiniGlyphBadge then MiniGlyphBadge.Text = t.Icon; MiniGlyphBadge.BackgroundColor3 = t.Card end
+	if MiniSeasonTag then MiniSeasonTag.Text = miniSeasonLabel(m); MiniSeasonTag.TextColor3 = t.Text end
+
+	if HeaderAvatarBtn then HeaderAvatarBtn.BackgroundColor3 = t.Card end
+	FootLbl.BackgroundColor3 = t.Header
+	applySeasonalGradient(FootLbl, t)
+	ApplySz.BackgroundColor3 = acc
+	LangBtn.BackgroundColor3 = acc
+	if EnvCtrl then EnvCtrl.BackgroundColor3 = t.Card end
+	if MonthQuickBar then MonthQuickBar.BackgroundColor3 = t.Card end
+
+	TitleLbl.Text = t.Icon .. " LNQHUB v7.8.1 • " .. monthStr(m)
+	DateClockLbl.Text = "📅 " .. formatRealDateTime()
+	DateClockLbl.TextColor3 = t.Stroke
+
+	if SplashTitle then SplashTitle.Text = t.Icon .. " LNQHUB v7.8.1 • " .. monthStr(m); SplashTitle.TextColor3 = t.Text end
+	if SplashSub then SplashSub.Text = seasonVibeText(m); SplashSub.TextColor3 = t.Stroke end
+	if SplashBarFill then SplashBarFill.BackgroundColor3 = vibrantAccent(t, 0.16) end
+	if SplashSkipBtn then SplashSkipBtn.Text = isEn and "SKIP" or "BỎ QUA"; SplashSkipBtn.BackgroundColor3 = t.Header end
+
+	if NeonBtn then
+		NeonBtn.Text = Cfg.NeonBoost and "NEON: ON" or "NEON: OFF"
+		NeonBtn.BackgroundColor3 = Cfg.NeonBoost and vibrantAccent(t, 0.22) or Color3.fromRGB(68, 72, 90)
+	end
+	if ApplySz then ApplySz.Text = isEn and "Apply" or "Áp dụng" end
+	if ResetSz then ResetSz.Text = isEn and "Default" or "Mặc định" end
+	if DbgCopyBtn then DbgCopyBtn.Text = isEn and "Copy Logs" or "Chép Log" end
+	if DbgHealBtn then DbgHealBtn.Text = isEn and "Fix Pos & Show UI" or "Sửa vị trí & Hiện" end
+	if DbgCloseBtn then DbgCloseBtn.Text = isEn and "Close" or "Đóng" end
+
+	SeasonBtn.Text = (Cfg.MonthMode == 0 and (isEn and "AUTO " or "TỰ ĐỘNG ") or "") .. monthStr(m)
+
+	if FxLevelBtn then
+		FxLevelBtn.Text = isEn and fxSpec.en or fxSpec.vi
+		FxLevelBtn.BackgroundColor3 = Cfg.MonthFxLevel == 1 and Color3.fromRGB(64, 128, 168)
+			or (Cfg.MonthFxLevel == 3 and Color3.fromRGB(186, 78, 52) or Color3.fromRGB(58, 96, 168))
+	end
+
+	if FxToggleBtn then
+		FxToggleBtn.Text = Cfg.MonthFX and (isEn and "FX: ON" or "FX: BẬT") or (isEn and "FX: OFF" or "FX: TẮT")
+		FxToggleBtn.BackgroundColor3 = Cfg.MonthFX and Color3.fromRGB(46, 175, 110) or Color3.fromRGB(75, 80, 98)
+	end
+
+	for idx = 1, 12 do
+		local b = MonthQuickBtns[idx]
+		if b then b.BackgroundColor3 = (Cfg.MonthMode == idx) and acc or Color3.fromRGB(58, 62, 78) end
+	end
+
+	LockBtn.Text = Cfg.Locked and (isEn and "🔒 Locked" or "🔒 Đã khóa") or (isEn and "🔓 Unlock" or "🔓 Mở khóa")
+	LockBtn.BackgroundColor3 = Cfg.Locked and Color3.fromRGB(158, 56, 68) or t.Card
+
+	for _, td in ipairs(TabDefs) do TabBtns[td.id].Text = isEn and td.en or td.vi end
+	for _, fn in ipairs(S.updaters) do pcall(fn) end
+end
+
+for mIdx = 1, 12 do
+	local mBtn = createInst("TextButton", { Name = "Month_" .. mIdx, Size = UDim2.new(0.078, 0, 0, 20), BackgroundColor3 = Color3.fromRGB(58, 62, 78), Text = string.format("%02d", mIdx), TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6 }, MonthQuickBar)
+	addCorner(mBtn, 5)
+	MonthQuickBtns[mIdx] = mBtn
+	track(mBtn.MouseButton1Click:Connect(function() Cfg.MonthMode = mIdx; playChime(); refreshThemeLang() end))
+end
+
+track(LangBtn.MouseButton1Click:Connect(function() Cfg.Lang = (Cfg.Lang == "VI") and "EN" or "VI"; playChime(); refreshThemeLang() end))
+track(SeasonBtn.MouseButton1Click:Connect(function() Cfg.MonthMode = (Cfg.MonthMode + 1) % 13; playChime(); refreshThemeLang() end))
+if NeonBtn then track(NeonBtn.MouseButton1Click:Connect(function() Cfg.NeonBoost = not Cfg.NeonBoost; playChime(); refreshThemeLang() end)) end
+track(FxLevelBtn.MouseButton1Click:Connect(function() Cfg.MonthFxLevel = (Cfg.MonthFxLevel % 3) + 1; clearFxItems(FxLayer); playChime(); refreshThemeLang() end))
+track(FxToggleBtn.MouseButton1Click:Connect(function() Cfg.MonthFX = not Cfg.MonthFX; if not Cfg.MonthFX then clearFxItems(FxLayer) end; playChime(); refreshThemeLang() end))
+
+makeToggle(TabPages.ENV, "1. Sáng map + Xóa sương + Khóa ban ngày", "1. FullBright + NoFog + Lock daytime", Cfg.BrightAndNoFog, 1, function(v) Cfg.BrightAndNoFog = v; applyEnvLighting() end, function() return Cfg.BrightAndNoFog end)
+makeToggle(TabPages.ENV, "2. Ẩn tên người khác", "2. Hide other nameplates", Cfg.HideNames, 2, function(v)
+	Cfg.HideNames = v
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= LocalPlayer and p.Character then
+			local h = p.Character:FindFirstChildOfClass("Humanoid")
+			if h then pcall(function() h.DisplayDistanceType = v and Enum.HumanoidDisplayDistanceType.None or Enum.HumanoidDisplayDistanceType.Viewer end) end
+		end
+	end
+end, function() return Cfg.HideNames end)
+makeToggle(TabPages.ENV, "3. Phóng xa Camera tối đa", "3. Max camera zoom", Cfg.MaxZoom, 3, function(v) Cfg.MaxZoom = v; applyStats() end, function() return Cfg.MaxZoom end)
+makeToggle(TabPages.ENV, "4. Hiện tọa độ ở thanh dưới", "4. Show live coords in footer", Cfg.ShowPos, 4, function(v) Cfg.ShowPos = v end, function() return Cfg.ShowPos end)
+makeToggle(TabPages.ENV, "5. Ẩn Atmosphere & Clouds", "5. Hide Atmosphere & Clouds", Cfg.ClearAtmo, 5, function(v)
+	Cfg.ClearAtmo = v
+	if Lighting then
+		for _, o in ipairs(Lighting:GetChildren()) do
+			if o:IsA("Atmosphere") or o:IsA("Clouds") then pcall(function() o.Parent = v and nil or Lighting end) end
+		end
+	end
+end, function() return Cfg.ClearAtmo end)
+makeAction(TabPages.ENV, "6. Sao chép tọa độ", "6. Copy coordinates", "Chép Pos", "Copy Pos", 6, function() local r = getRoot(); if r and setclipboard then pcall(setclipboard, string.format("%.1f, %.1f, %.1f", r.Position.X, r.Position.Y, r.Position.Z)) end end)
+makeAction(TabPages.ENV, "7. Sao chép PlaceId & JobId", "7. Copy PlaceId & JobId", "Chép ID", "Copy IDs", 7, function() if setclipboard then pcall(setclipboard, tostring(game.PlaceId) .. " | " .. tostring(game.JobId)) end end)
+
+--// Tự khắc phục & hiển thị UI
+local function selfHealGui()
+	runStep("SelfHealGUI", function()
+		if S.avatarImage == "" then loadPlayerAvatar() else applyAvatarToUI(S.avatarImage) end
+		if not MainGui or not MainGui.Parent then mountScreenGui(MainGui) end
+		if MainGui then MainGui.Enabled = true; MainGui.DisplayOrder = 2147483647 end
+		if Win then Win.Visible = Cfg.MenuOpen end
+		if MiniBtn then MiniBtn.Visible = not Cfg.MenuOpen end
+		if MountLbl then MountLbl.Text = "UI: " .. tostring(activeMountName) end
+		if FootLbl and not Cfg.ShowPos then
+			local errText = lastErrMsg == "None" and (Cfg.Lang == "EN" and "OK" or "ỔN") or lastErrMsg
+			FootLbl.Text = string.format("%s %s | Err: %s", curTheme().Icon, monthStr(curMonth()), errText)
+		end
+	end)
+end
+
+local function setMenuState(open)
+	Cfg.MenuOpen = open
+	if not open then Cfg.SizeOpen = false; if SizeBox then SizeBox.Visible = false end end
+	playChime()
+	selfHealGui()
+end
+
+local function dragFrame(handle, target, onShortTap)
+	if not handle or not target or not UserInputService then return end
+	local down, moved, sPos, sInp = false, false, nil, nil
+	track(handle.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			down, moved, sPos, sInp = true, false, target.Position, inp.Position
+		end
+	end))
+	track(UserInputService.InputChanged:Connect(function(inp)
+		if down and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+			local d = inp.Position - sInp
+			if d.Magnitude >= 5 then moved = true end
+			if moved and not Cfg.Locked then
+				target.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + d.X, sPos.Y.Scale, sPos.Y.Offset + d.Y)
+			end
+		end
+	end))
+	track(handle.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			if down and not moved and onShortTap then onShortTap() end
+			down = false
+		end
+	end))
+end
+
+dragFrame(Header, Win)
+dragFrame(MiniBtn, MiniBtn, function() setMenuState(true) end)
+dragFrame(DbgHeader, DebugFrame)
+dragFrame(SplashFrame, SplashFrame)
+
+if HeaderAvatarBtn then track(HeaderAvatarBtn.MouseButton1Click:Connect(function() setMenuState(false) end)) end
+track(LockBtn.MouseButton1Click:Connect(function() Cfg.Locked = not Cfg.Locked; refreshThemeLang() end))
+track(GearBtn.MouseButton1Click:Connect(function() Cfg.SizeOpen = not Cfg.SizeOpen; SizeBox.Visible = Cfg.SizeOpen end))
+track(BugBtn.MouseButton1Click:Connect(function() Cfg.DebugOpen = not Cfg.DebugOpen; DebugFrame.Visible = Cfg.DebugOpen; if Cfg.DebugOpen then refreshDebugText() end end))
+
+if DbgHealBtn then
+	track(DbgHealBtn.MouseButton1Click:Connect(function()
+		Cfg.MenuOpen = true
+		Cfg.W, Cfg.H = 680, 360
+		WInp.Text, HInp.Text = "680", "360"
+		Win.Size = UDim2.new(0, 680, 0, 360)
+		Win.AnchorPoint = Vector2.new(0.5, 0.5)
+		Win.Position = UDim2.new(0.5, 0, 0.5, 0)
+		selfHealGui()
+		refreshDebugText()
+	end))
+end
+
+track(ApplySz.MouseButton1Click:Connect(function()
+	Cfg.W = math.clamp(tonumber(WInp.Text) or 680, 1, 2000)
+	Cfg.H = math.clamp(tonumber(HInp.Text) or 360, 1, 2000)
+	Win.Size = UDim2.new(0, Cfg.W, 0, Cfg.H)
+	Cfg.SizeOpen = false; SizeBox.Visible = false
+end))
+
+track(ResetSz.MouseButton1Click:Connect(function()
+	Cfg.W, Cfg.H = 680, 360
+	WInp.Text, HInp.Text = "680", "360"
+	Win.Size = UDim2.new(0, 680, 0, 360)
+	Cfg.SizeOpen = false; SizeBox.Visible = false
+end))
+
+if UserInputService then
+	track(UserInputService.JumpRequest:Connect(function()
+		if Cfg.InfJump then local h = getHum(); if h then pcall(function() h:ChangeState(Enum.HumanoidStateType.Jumping) end) end end
+	end))
+end
+
+if RunService then
+	track(RunService.RenderStepped:Connect(function()
+		if not S.alive then return end
+		S.fpsFrames += 1
+		local t = nowClock()
+		if (t - S.fpsLast) >= 1 then
+			S.fps = math.floor(S.fpsFrames / (t - S.fpsLast))
+			S.fpsFrames = 0; S.fpsLast = t
+			if FpsLbl then FpsLbl.Text = "FPS " .. S.fps end
+		end
+		if Cfg.Fly and S.flyVel and S.flyGyro and UserInputService then
+			local r, h, cam = getRoot(), getHum(), Workspace.CurrentCamera
+			if r and h and h.Health > 0 and cam then
+				local dir = h.MoveDirection.Magnitude > 0.05 and h.MoveDirection or Vector3.zero
+				if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += cam.CFrame.LookVector end
+				if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= cam.CFrame.LookVector end
+				if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= cam.CFrame.RightVector end
+				if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += cam.CFrame.RightVector end
+				if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.yAxis end
+				if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir -= Vector3.yAxis end
+				S.flyVel.Velocity = dir.Magnitude > 0.01 and (dir.Unit * Cfg.FlySpeed) or Vector3.zero
+				S.flyGyro.CFrame = CFrame.lookAt(r.Position, r.Position + cam.CFrame.LookVector)
+			end
+		end
+	end))
+
+	track(RunService.Stepped:Connect(function()
+		if not S.alive then return end
+		local c, h, r = getChar(), getHum(), getRoot()
+		if Cfg.Noclip and c then
+			for _, p in ipairs(c:GetDescendants()) do
+				if p:IsA("BasePart") and p.CanCollide then pcall(function() p.CanCollide = false end) end
+			end
+		end
+		if Cfg.SafeBody and h and r then
+			if h.Sit then pcall(function() h.Sit = false end) end
+			local st = h:GetState()
+			if st == Enum.HumanoidStateType.FallingDown or st == Enum.HumanoidStateType.Ragdoll then
+				pcall(function() h:ChangeState(Enum.HumanoidStateType.GettingUp) end)
+			end
+			if not Cfg.Fly and r.AssemblyLinearVelocity.Y < -85 then
+				pcall(function() r.AssemblyLinearVelocity = Vector3.new(r.AssemblyLinearVelocity.X, -35, r.AssemblyLinearVelocity.Z) end)
+			end
+		end
+	end))
+end
+
+--// Splash progress & watchdog
+task.spawn(function()
+	for i = 1, 10 do
+		if not S.alive or Cfg.SplashDone then break end
+		if SplashBarFill and TweenService then
+			pcall(function()
+				TweenService:Create(SplashBarFill, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Size = UDim2.new(math.clamp(i / 10, 0.08, 1), 0, 1, 0)
+				}):Play()
+			end)
+		end
+		task.wait(0.1)
+	end
+	if S.alive and not Cfg.SplashDone then finishSplash() end
+end)
+
+task.delay(1.8, function()
+	if S.alive and not Cfg.SplashDone then finishSplash() end
+end)
+
+runStep("InitialLayout", function()
+	openTab(Cfg.Tab)
+	refreshThemeLang()
+	rebuildServerPlayerList()
+end)
+
+selfHealGui()
+if not mountedOk or hasFatalErr then
+	Cfg.DebugOpen = true
+	DebugFrame.Visible = true
+	refreshDebugText()
+end
+
+--// Vòng lặp hiệu ứng nhẹ (0.2s)
+task.spawn(function()
+	while S.alive do
+		task.wait(0.2)
+		if not S.alive then break end
+		local now = nowClock()
+		if not Cfg.SplashDone and SplashFxLayer and (now - S.lastSplashSpawn) >= 0.22 then
+			S.lastSplashSpawn = now
+			spawnFallingGlyph(SplashFxLayer, 14, 13, 20, 0.14, 81)
+		end
+		local fxSpec = curFxSpec()
+		if Cfg.MonthFX and (now - S.lastFxSpawn) >= fxSpec.interval then
+			S.lastFxSpawn = now
+			spawnMonthEffect()
+		end
+	end
+end)
+
+--// Vòng lặp thống kê & chống AFK (1s)
+task.spawn(function()
+	while S.alive do
+		task.wait(1)
+		if not S.alive then break end
+		S.afkSec += 1
+		if Cfg.DebugOpen then refreshDebugText() end
+
+		if DateClockLbl then DateClockLbl.Text = "📅 " .. formatRealDateTime() end
+		if Cfg.ShowPos and FootLbl then
+			local r = getRoot()
+			if r then FootLbl.Text = string.format("POS: %.1f, %.1f, %.1f", r.Position.X, r.Position.Y, r.Position.Z) end
+		end
+
+		if Cfg.Tab == "AVT" and (nowClock() - lookupState.lastRefresh) >= 1 then
+			lookupState.lastRefresh = nowClock()
+			renderPlayerLookup(false)
+		end
+
+		if AfkLbl then
+			AfkLbl.Text = string.format("AFK %02d:%02d:%02d", math.floor(S.afkSec / 3600), math.floor((S.afkSec % 3600) / 60), S.afkSec % 60)
+		end
+		if Stats and PingLbl then
+			pcall(function()
+				local net = Stats:FindFirstChild("Network")
+				local item = net and net:FindFirstChild("ServerStatsItem") and net.ServerStatsItem:FindFirstChild("Data Ping")
+				local ping = item and item:GetValue()
+				PingLbl.Text = "PING " .. math.floor(tonumber(ping) or 0) .. "ms"
+			end)
+		end
+
+		local now = nowClock()
+		if Cfg.AntiAFK and (now - S.lastMove) >= 110 then
+			S.lastMove = now
+			if Cfg.AntiAFKMove then
+				local h = getHum()
+				if h and h.Health > 0 then pcall(function() h.Jump = true end) end
+			end
+			if Cfg.AutoSpinCam and Workspace.CurrentCamera then
+				pcall(function()
+					local cam = Workspace.CurrentCamera
+					cam.CFrame = cam.CFrame * CFrame.Angles(0, math.rad(18), 0)
+				end)
+			end
+		end
+		if Cfg.KeepAliveChat and (now - S.lastChat) >= 180 then
+			S.lastChat = now
+			sendKeepAliveChat("LNQHUB AFK Active")
+		end
+	end
+end)
