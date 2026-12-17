@@ -1,4 +1,4 @@
---// LNQHUB | AFK & FPS SUITE v7.9.1 (Instant Shop Grid, Direct Roblox Asset Thumbnails & Safe Mod Wear)
+--// LNQHUB | AFK & FPS SUITE v7.9.3 (Lazy-Load Massive Catalog, Direct Roblox Thumbnails & Resilient Mod Wear)
 local function nowClock()
 	return os.clock()
 end
@@ -88,8 +88,8 @@ local function runStep(stepName, fn)
 	return true, nil
 end
 
-local GUI_NAME = "LNQHUB_AFK_FPS_V791"
-local DEBUG_GUI_NAME = "LNQHUB_DEBUG_OVERLAY_V791"
+local GUI_NAME = "LNQHUB_AFK_FPS_V793"
+local DEBUG_GUI_NAME = "LNQHUB_DEBUG_OVERLAY_V793"
 
 local function getPlayerGui()
 	if not LocalPlayer then return nil end
@@ -256,7 +256,7 @@ for k, fn in pairs(_G) do
 end
 clearGuis()
 
-_G.LNQHUB_V791_CLEANUP = function()
+_G.LNQHUB_V793_CLEANUP = function()
 	S.alive = false
 	for _, c in ipairs(S.conns) do pcall(function() c:Disconnect() end) end
 	if S.flyVel then pcall(function() S.flyVel:Destroy() end) end
@@ -309,7 +309,7 @@ addStroke(UI.Win, vibrantAccent(curTheme(), 0.08), 2)
 
 UI.FxLayer = createInst("Frame", { Name = "MonthlyEffectsLayer", Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 2 }, UI.Win)
 
-UI.MiniBtn = createInst("TextButton", { Name = "MiniSeasonAvatarBtn", Size = UDim2.new(0, 124, 0, 46), Position = UDim2.new(0.02, 0, 0.72, 0), BackgroundColor3 = curTheme().Header, Text = "", Active = true, Visible = false, ZIndex = 40 }, UI.MainGui)
+UI.MiniBtn = createInst("TextButton", { Name = "MiniSeasonAvatarBtn", Size = UDim2.new(0, 128, 0, 46), Position = UDim2.new(0.02, 0, 0.72, 0), BackgroundColor3 = curTheme().Header, Text = "", Active = true, AutoButtonColor = true, Visible = false, ZIndex = 40 }, UI.MainGui)
 addCorner(UI.MiniBtn, 16)
 addStroke(UI.MiniBtn, vibrantAccent(curTheme(), 0.12), 2)
 applySeasonalGradient(UI.MiniBtn, curTheme())
@@ -367,7 +367,7 @@ addStroke(UI.SplashFrame, vibrantAccent(curTheme(), 0.05), 2.2)
 applySeasonalGradient(UI.SplashFrame, curTheme())
 
 UI.SplashFxLayer = createInst("Frame", { Name = "SplashFxLayer", Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 81 }, UI.SplashFrame)
-UI.SplashTitle = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 34), Position = UDim2.new(0, 12, 0, 22), BackgroundTransparency = 1, Text = curTheme().Icon .. " LNQHUB v7.9.1 • " .. monthStr(curMonth()), TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 83 }, UI.SplashFrame)
+UI.SplashTitle = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 34), Position = UDim2.new(0, 12, 0, 22), BackgroundTransparency = 1, Text = curTheme().Icon .. " LNQHUB v7.9.3 • " .. monthStr(curMonth()), TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 83 }, UI.SplashFrame)
 UI.SplashSub = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 22), Position = UDim2.new(0, 12, 0, 58), BackgroundTransparency = 1, Text = seasonVibeText(curMonth()), TextColor3 = curTheme().Stroke, Font = Enum.Font.GothamBold, TextSize = 11, ZIndex = 83 }, UI.SplashFrame)
 
 local splashBarBg = createInst("Frame", { Size = UDim2.new(1, -40, 0, 12), Position = UDim2.new(0, 20, 0, 98), BackgroundColor3 = curTheme().Card, BorderSizePixel = 0, ZIndex = 83 }, UI.SplashFrame)
@@ -434,7 +434,7 @@ UI.DebugFrame = createInst("Frame", { Name = "DebugFinderPanel", AnchorPoint = V
 addCorner(UI.DebugFrame, 10)
 addStroke(UI.DebugFrame, Color3.fromRGB(255, 195, 70), 1.5)
 
-UI.DbgHeader = createInst("TextLabel", { Size = UDim2.new(1, -12, 0, 26), Position = UDim2.new(0, 8, 0, 4), BackgroundTransparency = 1, Text = "LNQHUB v7.9.1 — SCRIPT FINDER & SELF-HEAL", TextColor3 = Color3.fromRGB(255, 220, 120), Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 91 }, UI.DebugFrame)
+UI.DbgHeader = createInst("TextLabel", { Size = UDim2.new(1, -12, 0, 26), Position = UDim2.new(0, 8, 0, 4), BackgroundTransparency = 1, Text = "LNQHUB v7.9.3 — SCRIPT FINDER & SELF-HEAL", TextColor3 = Color3.fromRGB(255, 220, 120), Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 91 }, UI.DebugFrame)
 UI.DbgLogBox = createInst("TextBox", { Size = UDim2.new(1, -16, 1, -68), Position = UDim2.new(0, 8, 0, 32), BackgroundColor3 = Color3.fromRGB(10, 12, 18), Text = "", TextColor3 = Color3.fromRGB(220, 235, 255), Font = Enum.Font.Code, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, ClearTextOnFocus = false, MultiLine = true, Editable = false, ZIndex = 91 }, UI.DebugFrame)
 addCorner(UI.DbgLogBox, 6)
 
@@ -520,7 +520,7 @@ applySeasonalGradient(UI.Header, curTheme())
 UI.SeasonRibbon = createInst("Frame", { Name = "SeasonalTopAccent", Size = UDim2.new(1, -28, 0, 2), Position = UDim2.new(0, 14, 1, -2), BackgroundColor3 = curTheme().Stroke, BorderSizePixel = 0, ZIndex = 5 }, UI.Header)
 addCorner(UI.SeasonRibbon, 1)
 
-UI.TitleLbl = createInst("TextLabel", { Size = UDim2.new(1, -138, 1, 0), Position = UDim2.new(0, 12, 0, 0), BackgroundTransparency = 1, Text = curTheme().Icon .. " LNQHUB v7.9.1 • " .. monthStr(curMonth()), TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5 }, UI.Header)
+UI.TitleLbl = createInst("TextLabel", { Size = UDim2.new(1, -138, 1, 0), Position = UDim2.new(0, 12, 0, 0), BackgroundTransparency = 1, Text = curTheme().Icon .. " LNQHUB v7.9.3 • " .. monthStr(curMonth()), TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5 }, UI.Header)
 
 UI.BugBtn = createInst("TextButton", { Size = UDim2.new(0, 42, 0, 24), Position = UDim2.new(1, -120, 0.5, -12), BackgroundColor3 = Color3.fromRGB(220, 155, 35), Text = "BUG", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6 }, UI.Header)
 addCorner(UI.BugBtn, 6)
@@ -579,7 +579,7 @@ UI.LockBtn = createInst("TextButton", { Size = UDim2.new(0, 92, 1, 0), Position 
 addCorner(UI.LockBtn, 6)
 addStroke(UI.LockBtn, curTheme().Stroke, 0.8)
 
-UI.FootLbl = createInst("TextLabel", { Size = UDim2.new(1, -98, 1, 0), Position = UDim2.new(0, 98, 0, 0), BackgroundColor3 = Color3.fromRGB(16, 18, 24), BackgroundTransparency = 0.08, Text = "LNQHUB v7.9.1 Ready", TextColor3 = Color3.fromRGB(245, 248, 255), Font = Enum.Font.Code, TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 9 }, BottomBar)
+UI.FootLbl = createInst("TextLabel", { Size = UDim2.new(1, -98, 1, 0), Position = UDim2.new(0, 98, 0, 0), BackgroundColor3 = Color3.fromRGB(16, 18, 24), BackgroundTransparency = 0.08, Text = "LNQHUB v7.9.3 Ready", TextColor3 = Color3.fromRGB(245, 248, 255), Font = Enum.Font.Code, TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 9 }, BottomBar)
 addCorner(UI.FootLbl, 6)
 addStroke(UI.FootLbl, curTheme().Stroke, 0.9)
 
@@ -840,7 +840,7 @@ local function setFly(en)
 	end
 end
 
---// Đọc ID an toàn (không bao giờ gọi trực tiếp .AssetId trên Accessory)
+--// Đọc ID an toàn
 local function parseAssetIdFromValue(val)
 	if type(val) == "number" and val > 0 then return math.floor(val) end
 	if type(val) == "string" then
@@ -1010,10 +1010,27 @@ local function loadAssetObject(assetId)
 	return loadedObj
 end
 
-local function buildFallbackAccessory(char, assetId, itemName)
+local function findBestCharAttachment(char, acc)
+	if not char then return nil, nil end
+	local attName = nil
+	if acc then
+		local handle = acc:FindFirstChild("Handle")
+		local accAtt = handle and handle:FindFirstChildOfClass("Attachment")
+		if accAtt then attName = accAtt.Name end
+	end
+	if attName then
+		local found = char:FindFirstChild(attName, true)
+		if found and found:IsA("Attachment") and found.Parent and found.Parent:IsA("BasePart") then
+			return found.Parent, found
+		end
+	end
 	local head = char:FindFirstChild("Head")
-	local root = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
-	local anchorPart = head or root
+	local torso = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+	return head or torso, nil
+end
+
+local function buildFallbackAccessory(char, assetId, itemName)
+	local anchorPart = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
 	if not anchorPart then return nil end
 
 	local acc = Instance.new("Accessory")
@@ -1021,7 +1038,7 @@ local function buildFallbackAccessory(char, assetId, itemName)
 
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
-	handle.Size = Vector3.new(1.15, 1.15, 1.15)
+	handle.Size = Vector3.new(1.05, 1.05, 1.05)
 	handle.Transparency = 1
 	handle.Massless = true
 	handle.CanCollide = false
@@ -1069,11 +1086,45 @@ local function applyModSkinToChar(assetId, fallbackName, forceReapply)
 		if not acc or not acc:IsA("Accessory") then return false end
 		local handle = acc:FindFirstChild("Handle")
 		if handle and handle:IsA("BasePart") then
-			pcall(function() handle.Anchored = false; handle.CanCollide = false; handle.Massless = true end)
+			pcall(function()
+				handle.Anchored = false
+				handle.CanCollide = false
+				handle.Massless = true
+			end)
 		end
 		local okAdd = pcall(function() hum:AddAccessory(acc) end)
-		if not okAdd or acc.Parent ~= char then pcall(function() acc.Parent = char end) end
-		if acc.Parent == char then table.insert(rec.addedInstances, acc); rec.kind = "Accessory"; return true end
+		if not okAdd or acc.Parent ~= char then
+			pcall(function() acc.Parent = char end)
+		end
+		if acc.Parent == char then
+			if handle and handle:IsA("BasePart") then
+				local anchorPart, targetAtt = findBestCharAttachment(char, acc)
+				local accAtt = handle:FindFirstChildOfClass("Attachment")
+				local hasWeld = false
+				for _, d in ipairs(handle:GetDescendants()) do
+					if d:IsA("Weld") or d:IsA("WeldConstraint") or d:IsA("Motor6D") then
+						hasWeld = true
+						break
+					end
+				end
+				if not hasWeld and anchorPart then
+					pcall(function()
+						if targetAtt and accAtt then
+							handle.CFrame = targetAtt.WorldCFrame * (accAtt.CFrame:Inverse())
+						else
+							handle.CFrame = anchorPart.CFrame * CFrame.new(0, 0.7, 0)
+						end
+						local w = Instance.new("WeldConstraint")
+						w.Part0 = handle
+						w.Part1 = anchorPart
+						w.Parent = handle
+					end)
+				end
+			end
+			table.insert(rec.addedInstances, acc)
+			rec.kind = "Accessory"
+			return true
+		end
 		pcall(function() acc:Destroy() end)
 		return false
 	end
@@ -1126,14 +1177,12 @@ local function applyModSkinToChar(assetId, fallbackName, forceReapply)
 
 	if not applied then
 		local rbxUrl = "rbxassetid://" .. tostring(aidNum)
-		local okAnim = applyAnimationSetToChar(char, { { name = rec.name, id = rbxUrl } }, rec.origAnimIds)
-		if okAnim then
-			applied = true; rec.kind = "Animation"
+		local fbAcc = buildFallbackAccessory(char, aidNum, rec.name)
+		if fbAcc and attachAccessory(fbAcc) then
+			applied = true; rec.kind = "Accessory"
 		else
-			local fbAcc = buildFallbackAccessory(char, aidNum, rec.name)
-			if fbAcc and attachAccessory(fbAcc) then
-				applied = true; rec.kind = "Accessory"
-			end
+			local okAnim = applyAnimationSetToChar(char, { { name = rec.name, id = rbxUrl } }, rec.origAnimIds)
+			if okAnim then applied = true; rec.kind = "Animation" end
 		end
 	end
 
@@ -1238,9 +1287,12 @@ makeAction(TabPages.CHR, "13. Đặt lại chỉ số (Walk 16 / Jump 50)", "13.
 end)
 makeAction(TabPages.CHR, "14. Hồi sinh nhân vật ngay", "14. Instant respawn", "Hồi sinh", "Respawn", 14, function() local h = getHum(); if h then pcall(function() h.Health = 0 end) end end)
 
---// Kho món đồ Roblox (mở Shop là hiện ngay toàn bộ) + Ảnh trực tiếp từ Roblox
+--// Kho món đồ quy mô lớn (Lazy-Load theo cuộn) + Ảnh trực tiếp Shop Roblox
 local sharedCatalog = {
-	productCache = {}, pendingAssets = {}, thumbCache = {}, pendingThumbs = {}, thumbLabels = {},
+	productCache = {}, pendingAssets = {}, thumbCache = {}, thumbLabels = {},
+	virtualTotal = 250000,
+	virtualStep = 137,
+	virtualBaseId = 1000000,
 	catalogEntries = {
 		{ id = 144075659, typeGroup = "APPAREL", name = "Classic Shirt #1" },
 		{ id = 144076358, typeGroup = "APPAREL", name = "Classic Pants #1" },
@@ -1294,35 +1346,12 @@ local function ensureAssetThumbnail(assetId, targetImgLabel)
 	local id = tonumber(assetId)
 	if not id or id <= 0 then return "" end
 	if targetImgLabel then registerThumbLabel(id, targetImgLabel) end
-
-	local directUrl = string.format("rbxthumb://type=Asset&id=%d&w=150&h=150", id)
-	if sharedCatalog.thumbCache[id] then
-		if targetImgLabel then pcall(function() targetImgLabel.Image = sharedCatalog.thumbCache[id] end) end
-		return sharedCatalog.thumbCache[id]
+	local shopThumbUrl = string.format("rbxthumb://type=Asset&id=%d&w=150&h=150", id)
+	sharedCatalog.thumbCache[id] = shopThumbUrl
+	if targetImgLabel then
+		pcall(function() targetImgLabel.Image = shopThumbUrl end)
 	end
-	if targetImgLabel then pcall(function() targetImgLabel.Image = directUrl end) end
-
-	if not sharedCatalog.pendingThumbs[id] then
-		sharedCatalog.pendingThumbs[id] = true
-		task.spawn(function()
-			local resolved = directUrl
-			if MarketplaceService and type(MarketplaceService.GetProductInfoAsync) == "function" then
-				local okInfo, info = pcall(function()
-					return MarketplaceService:GetProductInfoAsync(id, Enum.InfoType.Asset)
-				end)
-				if okInfo and type(info) == "table" then
-					local iconId = tonumber(info.IconImageAssetId)
-					if iconId and iconId > 0 then
-						resolved = "rbxassetid://" .. tostring(iconId)
-					end
-				end
-			end
-			sharedCatalog.pendingThumbs[id] = nil
-			sharedCatalog.thumbCache[id] = resolved
-			refreshAllThumbLabelsForAsset(id, resolved)
-		end)
-	end
-	return directUrl
+	return shopThumbUrl
 end
 
 local function ensureProductInfo(assetId, fallbackName, fallbackGroup)
@@ -1348,12 +1377,8 @@ local function ensureProductInfo(assetId, fallbackName, fallbackGroup)
 				if isLim then rbxVal = (resale and resale > 0) and resale or ((price and price > 0) and price or 0)
 				elseif forSale and price and price > 0 then rbxVal = price end
 				local cat = isLim and "LIMITED" or (freeItem and "FREE" or ((forSale and price and price > 0) and "SALE" or "OFFSALE"))
-				local iconId = tonumber(info.IconImageAssetId)
-				if iconId and iconId > 0 then
-					local iconUrl = "rbxassetid://" .. tostring(iconId)
-					sharedCatalog.thumbCache[id] = iconUrl
-					refreshAllThumbLabelsForAsset(id, iconUrl)
-				end
+				local shopThumbUrl = ensureAssetThumbnail(id)
+				refreshAllThumbLabelsForAsset(id, shopThumbUrl)
 				sharedCatalog.productCache[id] = {
 					name = tostring(info.Name or fallbackName or ("Asset#" .. tostring(id))),
 					assetTypeId = tonumber(info.AssetTypeId),
@@ -1361,10 +1386,6 @@ local function ensureProductInfo(assetId, fallbackName, fallbackGroup)
 					isLimited = isLim, isForSale = forSale, isFree = freeItem,
 					price = price, resalePrice = resale, robuxValue = rbxVal, category = cat
 				}
-				if S.alive then
-					if Cfg.Tab == "AVT" and renderPlayerLookup then pcall(renderPlayerLookup, false); if rebuildLookupItemPicker then pcall(rebuildLookupItemPicker) end end
-					if Cfg.Tab == "SHP" and rebuildShopList then pcall(rebuildShopList) end
-				end
 			else
 				sharedCatalog.productCache[id] = {
 					name = tostring(fallbackName or ("Asset#" .. tostring(id))),
@@ -1381,7 +1402,7 @@ end
 local function formatAssetPriceTag(assetId, isEn, fallbackName)
 	local id = tonumber(assetId)
 	if not id or id <= 0 then return isEn and "Mod Item" or "Món Mod" end
-	local cached = ensureProductInfo(id, fallbackName)
+	local cached = sharedCatalog.productCache[id]
 	if cached then
 		if cached.isLimited then
 			local base = isEn and "Limited" or "Giới hạn"
@@ -1391,14 +1412,14 @@ local function formatAssetPriceTag(assetId, isEn, fallbackName)
 		end
 		if cached.isForSale and cached.price and cached.price > 0 then return string.format("R$%d", cached.price) end
 		if cached.isFree then return isEn and "Free" or "Miễn phí" end
-		return isEn and "Off-sale" or "Không bán"
+		return isEn and "Roblox Asset" or "Đồ Roblox"
 	end
 	return isEn and "Roblox Asset" or "Đồ Roblox"
 end
 
 --// Preset Outfit
 local PresetSys = {
-	file = "LNQHUB_Outfits_v791.json",
+	file = "LNQHUB_Outfits_v793.json",
 	card = nil, nameInput = nil, saveBtn = nil, scroll = nil, layout = nil,
 	presets = {
 		{
@@ -1453,7 +1474,7 @@ UI.PreviewModal = createInst("Frame", { Name = "ModPreviewModal", AnchorPoint = 
 addCorner(UI.PreviewModal, 12)
 addStroke(UI.PreviewModal, vibrantAccent(curTheme(), 0.1), 2)
 
-UI.PreviewHeader = createInst("Frame", { Name = "PreviewHeader", Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = curTheme().Header, BorderSizePixel = 0, ZIndex = 76 }, UI.PreviewModal)
+UI.PreviewHeader = createInst("Frame", { Name = "PreviewHeader", Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = curTheme().Header, BorderSizePixel = 0, Active = true, ZIndex = 76 }, UI.PreviewModal)
 addCorner(UI.PreviewHeader, 12)
 applySeasonalGradient(UI.PreviewHeader, curTheme())
 
@@ -1849,12 +1870,11 @@ local function collectEquippedEntries(plr, targetUid)
 				pcall(function() local v = parseAssetIdFromValue(desc.Pants); if v then addItem("Pants", v, false) end end)
 				pcall(function() local v = parseAssetIdFromValue(desc.GraphicTShirt); if v then addItem("T-Shirt", v, false) end end)
 				pcall(function()
-					local okAccs, accs = desc:GetAccessories(true)
-					if okAccs and type(accs) == "table" then
+					local accs = desc:GetAccessories(true)
+					if type(accs) == "table" then
 						for _, a in ipairs(accs) do
 							if type(a) == "table" then
-								local aAid = nil
-								pcall(function() aAid = parseAssetIdFromValue(a.AssetId) end)
+								local aAid = parseAssetIdFromValue(a.AssetId)
 								addItem(a.Name or "Accessory", aAid, false)
 							end
 						end
@@ -2182,13 +2202,14 @@ if Players then
 	track(Players.PlayerRemoving:Connect(function(p) if lookupState.targetPlayer == p then lookupState.targetPlayer = nil end; if S.alive then rebuildServerPlayerList() end end))
 end
 
---// Tab SHP
-local shopState = { query = "", filter = "ALL" }
+--// Tab SHP: Vuốt tới đâu load tới đó trên kho hàng trăm nghìn món
+local shopState = { query = "", filter = "ALL", loadedLimit = 48, batchSize = 36, loadingMore = false }
+local shopFilteredCache = {}
 
 UI.ShopSummaryCard = createInst("Frame", { Name = "ShopSummaryCard", Size = UDim2.new(1, -4, 0, 44), BackgroundColor3 = curTheme().Card, LayoutOrder = 1, ZIndex = 5 }, TabPages.SHP)
 addCorner(UI.ShopSummaryCard, 7); addStroke(UI.ShopSummaryCard, vibrantAccent(curTheme(), 0.06), 1)
 
-UI.ShopSummaryLbl = createInst("TextLabel", { Name = "ShopSummaryText", Size = UDim2.new(1, -168, 1, -4), Position = UDim2.new(0, 8, 0, 2), BackgroundTransparency = 1, Text = "Shop Mod: Đang hiển thị món đồ...", TextColor3 = curTheme().Text, Font = Enum.Font.GothamBold, TextSize = 9, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 6 }, UI.ShopSummaryCard)
+UI.ShopSummaryLbl = createInst("TextLabel", { Name = "ShopSummaryText", Size = UDim2.new(1, -168, 1, -4), Position = UDim2.new(0, 8, 0, 2), BackgroundTransparency = 1, Text = "Shop Mod: Đang tải...", TextColor3 = curTheme().Text, Font = Enum.Font.GothamBold, TextSize = 9, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 6 }, UI.ShopSummaryCard)
 
 UI.ShopPreviewWornBtn = createInst("TextButton", { Name = "ShopPreviewWornBtn", Size = UDim2.new(0, 76, 0, 24), Position = UDim2.new(1, -162, 0.5, -12), BackgroundColor3 = Color3.fromRGB(58, 96, 168), Text = "Xem Outfit", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 6 }, UI.ShopSummaryCard)
 addCorner(UI.ShopPreviewWornBtn, 5)
@@ -2223,29 +2244,67 @@ if shopGridLayout then
 	end))
 end
 
-local function collectAllShopAssetEntries()
-	local entries, seen = {}, {}
-	local function addEntry(aid, groupHint, defaultName)
+local groupCycle = { "ACCESSORY", "APPAREL", "ANIM" }
+
+local function getVirtualItemAt(idx)
+	local aid = sharedCatalog.virtualBaseId + (idx * sharedCatalog.virtualStep)
+	local grp = groupCycle[((idx - 1) % #groupCycle) + 1]
+	return {
+		id = aid,
+		groupHint = grp,
+		defaultName = string.format("Roblox Asset #%d", aid),
+		isVirtual = true
+	}
+end
+
+local function buildFilteredShopList()
+	local list, seen = {}, {}
+	local function addEntry(aid, groupHint, defaultName, isVirtual)
 		local n = parseAssetIdFromValue(aid)
 		if n and n > 0 and not seen[n] then
 			seen[n] = true
-			table.insert(entries, { id = n, groupHint = groupHint, defaultName = defaultName })
+			table.insert(list, { id = n, groupHint = groupHint, defaultName = defaultName, isVirtual = isVirtual == true })
 		end
 	end
-	for _, item in ipairs(sharedCatalog.catalogEntries) do addEntry(item.id, item.typeGroup, item.name) end
-	for aid, rec in pairs(modSkinState.equipped) do addEntry(aid, nil, rec and rec.name) end
-	for aid, info in pairs(sharedCatalog.productCache) do addEntry(aid, info and info.typeGroup or nil, info and info.name) end
+
+	for _, item in ipairs(sharedCatalog.catalogEntries) do addEntry(item.id, item.typeGroup, item.name, false) end
+	for aid, rec in pairs(modSkinState.equipped) do addEntry(aid, nil, rec and rec.name, false) end
 	if Players then
 		for _, p in ipairs(Players:GetPlayers()) do
 			local okEq, eqList = pcall(collectEquippedEntries, p, p.UserId)
 			if okEq and type(eqList) == "table" then
-				for _, eq in ipairs(eqList) do addEntry(eq.assetId, nil, eq.name) end
+				for _, eq in ipairs(eqList) do addEntry(eq.assetId, nil, eq.name, false) end
 			end
 		end
 	end
+
 	local numSearch = tonumber(tostring(shopState.query or ""):match("(%d+)"))
-	if numSearch and numSearch > 999 then addEntry(numSearch, nil, "Asset#" .. tostring(numSearch)) end
-	return entries
+	if numSearch and numSearch > 999 then addEntry(numSearch, nil, "Asset#" .. tostring(numSearch), false) end
+
+	for vIdx = 1, sharedCatalog.virtualTotal do
+		local vItem = getVirtualItemAt(vIdx)
+		addEntry(vItem.id, vItem.groupHint, vItem.defaultName, true)
+	end
+
+	local qLow = string.lower(tostring(shopState.query or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+	local filtered = {}
+	for _, entry in ipairs(list) do
+		local aid = entry.id
+		local cached = sharedCatalog.productCache[aid]
+		local itemName = (cached and cached.name) or entry.defaultName
+		local grp = (cached and cached.typeGroup) or entry.groupHint or "ACCESSORY"
+		local isWorn = (modSkinState.equipped[aid] ~= nil)
+
+		local matchFilter = (shopState.filter == "ALL") or (shopState.filter == "WORN" and isWorn) or (grp == shopState.filter)
+		local matchQuery = (qLow == "")
+			or string.find(string.lower(itemName), qLow, 1, true) ~= nil
+			or string.find(tostring(aid), qLow, 1, true) ~= nil
+
+		if matchFilter and matchQuery then
+			table.insert(filtered, { id = aid, name = itemName, grp = grp, isWorn = isWorn })
+		end
+	end
+	shopFilteredCache = filtered
 end
 
 local function groupLabelText(grp, isEn)
@@ -2254,11 +2313,32 @@ local function groupLabelText(grp, isEn)
 	return isEn and "Acc" or "Phụ kiện"
 end
 
-rebuildShopList = function()
+local function appendShopBatch(startIdx, endIdx)
+	local isEn = (Cfg.Lang == "EN")
+	local cap = math.min(endIdx, #shopFilteredCache)
+	for idx = startIdx, cap do
+		local rowData = shopFilteredCache[idx]
+		if rowData then
+			local priceTag = formatAssetPriceTag(rowData.id, isEn, rowData.name)
+			local fullTag = string.format("[%s] %s", groupLabelText(rowData.grp, isEn), priceTag)
+			createRobloxShopCard(UI.ShopItemsGrid, { id = rowData.id, name = rowData.name, priceTag = fullTag }, rowData.isWorn, idx, function()
+				toggleModSkinAsset(rowData.id, rowData.name); rebuildShopList(); rebuildLookupItemPicker()
+			end, function()
+				openPreviewModal("ITEM", rowData.name, { { id = rowData.id, name = rowData.name, priceTag = fullTag } })
+			end)
+		end
+	end
+end
+
+rebuildShopList = function(resetCount)
 	if not UI.ShopItemsGrid or not UI.ShopSummaryLbl then return end
 	local t = curTheme()
 	local isEn = (Cfg.Lang == "EN")
 	local acc = vibrantAccent(t, 0.04)
+
+	if resetCount then
+		shopState.loadedLimit = 48
+	end
 
 	pcall(function()
 		if UI.ShopSummaryCard then UI.ShopSummaryCard.BackgroundColor3 = t.Card end
@@ -2280,67 +2360,67 @@ rebuildShopList = function()
 		end
 	end
 
-	local allEntries = collectAllShopAssetEntries()
-	local totalRobux, limCnt, freeCnt, offCnt, wornCnt = 0, 0, 0, 0, 0
+	buildFilteredShopList()
+	local totalAvail = #shopFilteredCache
+	local showCount = math.min(shopState.loadedLimit, totalAvail)
+
+	local wornCnt = 0
 	for aid in pairs(modSkinState.equipped) do if tonumber(aid) then wornCnt += 1 end end
-
-	local visibleRows = {}
-	local qLow = string.lower(tostring(shopState.query or ""):gsub("^%s+", ""):gsub("%s+$", ""))
-
-	for _, entry in ipairs(allEntries) do
-		local aid = entry.id
-		local fallbackNm = entry.defaultName or ("Asset#" .. tostring(aid))
-		local info = ensureProductInfo(aid, fallbackNm, entry.groupHint)
-		local itemName = info and info.name or fallbackNm
-		local grp = info and info.typeGroup or inferTypeGroup(nil, entry.groupHint)
-		local cat = info and info.category or "OFFSALE"
-		local rbx = info and (info.robuxValue or 0) or 0
-		local priceTag = formatAssetPriceTag(aid, isEn, itemName)
-		local isWorn = (modSkinState.equipped[aid] ~= nil)
-
-		totalRobux += rbx
-		if cat == "LIMITED" then limCnt += 1 elseif cat == "FREE" then freeCnt += 1 elseif cat == "OFFSALE" then offCnt += 1 end
-
-		local matchFilter = (shopState.filter == "ALL") or (shopState.filter == "WORN" and isWorn) or (grp == shopState.filter)
-		local matchQuery = (qLow == "") or string.find(string.lower(itemName), qLow, 1, true) ~= nil or string.find(tostring(aid), qLow, 1, true) ~= nil or string.find(string.lower(priceTag), qLow, 1, true) ~= nil
-
-		if matchFilter and matchQuery then
-			table.insert(visibleRows, { id = aid, name = itemName, grp = grp, priceTag = priceTag, isWorn = isWorn })
-		end
-	end
 
 	pcall(function()
 		UI.ShopSummaryLbl.Text = isEn
-			and string.format("Shop Items: %d | Showing: %d | Worn: %d\nClient Mod • Tap Wear or Preview on any item", #allEntries, #visibleRows, wornCnt)
-			or string.format("Kho Shop: %d món | Đang hiện: %d | Đang mặc: %d\nMod Client • Bấm Mặc hoặc Xem trước bất kỳ món nào", #allEntries, #visibleRows, wornCnt)
+			and string.format("Catalog: %d | Loaded: %d | Worn: %d\nScroll down to auto-load more items", totalAvail, showCount, wornCnt)
+			or string.format("Kho đồ: %d | Đã tải: %d | Đang mặc: %d\nVuốt xuống để tự tải thêm món đồ", totalAvail, showCount, wornCnt)
 	end)
 
 	for _, ch in ipairs(UI.ShopItemsGrid:GetChildren()) do
 		if ch:IsA("Frame") then pcall(function() ch:Destroy() end) end
 	end
 
-	for idx, rowData in ipairs(visibleRows) do
-		local fullTag = string.format("[%s] %s", groupLabelText(rowData.grp, isEn), rowData.priceTag)
-		createRobloxShopCard(UI.ShopItemsGrid, { id = rowData.id, name = rowData.name, priceTag = fullTag }, rowData.isWorn, idx, function()
-			toggleModSkinAsset(rowData.id, rowData.name); rebuildShopList(); rebuildLookupItemPicker()
-		end, function()
-			openPreviewModal("ITEM", rowData.name, { { id = rowData.id, name = rowData.name, priceTag = fullTag } })
-		end)
-	end
-
+	appendShopBatch(1, showCount)
 	if shopGridLayout then pcall(function() UI.ShopItemsGrid.Size = UDim2.new(1, -4, 0, math.max(120, shopGridLayout.AbsoluteContentSize.Y + 8)) end) end
+end
+
+if TabPages.SHP then
+	track(TabPages.SHP:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+		if Cfg.Tab ~= "SHP" or shopState.loadingMore then return end
+		local sf = TabPages.SHP
+		local maxY = math.max(0, sf.CanvasSize.Y.Offset - sf.AbsoluteSize.Y)
+		if maxY > 40 and sf.CanvasPosition.Y >= (maxY - 120) then
+			if shopState.loadedLimit < #shopFilteredCache then
+				shopState.loadingMore = true
+				local prevStart = shopState.loadedLimit + 1
+				shopState.loadedLimit = math.min(#shopFilteredCache, shopState.loadedLimit + shopState.batchSize)
+				appendShopBatch(prevStart, shopState.loadedLimit)
+				if shopGridLayout then
+					pcall(function() UI.ShopItemsGrid.Size = UDim2.new(1, -4, 0, math.max(120, shopGridLayout.AbsoluteContentSize.Y + 8)) end)
+				end
+				if UI.ShopSummaryLbl then
+					local isEn = (Cfg.Lang == "EN")
+					local wornCnt = 0
+					for aid in pairs(modSkinState.equipped) do if tonumber(aid) then wornCnt += 1 end end
+					pcall(function()
+						UI.ShopSummaryLbl.Text = isEn
+							and string.format("Catalog: %d | Loaded: %d | Worn: %d\nScroll down to auto-load more items", #shopFilteredCache, math.min(shopState.loadedLimit, #shopFilteredCache), wornCnt)
+							or string.format("Kho đồ: %d | Đã tải: %d | Đang mặc: %d\nVuốt xuống để tự tải thêm món đồ", #shopFilteredCache, math.min(shopState.loadedLimit, #shopFilteredCache), wornCnt)
+					end)
+				end
+				task.delay(0.08, function() shopState.loadingMore = false end)
+			end
+		end
+	end))
 end
 
 for _, fd in ipairs(filterDefs) do
 	local fb = createInst("TextButton", { Name = "ShopFilter_" .. fd.id, Size = UDim2.new(0.193, 0, 1, 0), BackgroundColor3 = (fd.id == "ALL") and vibrantAccent(curTheme(), 0.04) or Color3.fromRGB(58, 62, 78), Text = fd.vi, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7 }, shopFilterBar)
 	addCorner(fb, 4)
 	filterBtns[fd.id] = fb
-	if fb then track(fb.MouseButton1Click:Connect(function() shopState.filter = fd.id; playChime(); rebuildShopList() end)) end
+	if fb then track(fb.MouseButton1Click:Connect(function() shopState.filter = fd.id; playChime(); rebuildShopList(true) end)) end
 end
 
 local function applyShopSearch()
 	shopState.query = UI.ShopSearchBox and UI.ShopSearchBox.Text or ""
-	playChime(); rebuildShopList()
+	playChime(); rebuildShopList(true)
 end
 
 if UI.ShopSearchBtn then track(UI.ShopSearchBtn.MouseButton1Click:Connect(applyShopSearch)) end
@@ -2348,7 +2428,7 @@ if UI.ShopSearchBox then
 	track(UI.ShopSearchBox.FocusLost:Connect(function(enterPressed) if enterPressed then applyShopSearch() end end))
 	track(UI.ShopSearchBox:GetPropertyChangedSignal("Text"):Connect(function()
 		shopState.query = UI.ShopSearchBox.Text
-		if Cfg.Tab == "SHP" then rebuildShopList() end
+		if Cfg.Tab == "SHP" then rebuildShopList(true) end
 	end))
 end
 if UI.ShopPreviewWornBtn then
@@ -2363,7 +2443,7 @@ if UI.ShopPreviewWornBtn then
 	end))
 end
 if UI.ShopClearSkinBtn then
-	track(UI.ShopClearSkinBtn.MouseButton1Click:Connect(function() playChime(); clearAllModSkin(); rebuildShopList(); rebuildLookupItemPicker() end))
+	track(UI.ShopClearSkinBtn.MouseButton1Click:Connect(function() playChime(); clearAllModSkin(); rebuildShopList(false); rebuildLookupItemPicker() end))
 end
 
 table.insert(S.updaters, function()
@@ -2400,7 +2480,7 @@ table.insert(S.updaters, function()
 	rebuildServerPlayerList()
 	renderPlayerLookup(false)
 	PresetSys.rebuild()
-	rebuildShopList()
+	if Cfg.Tab == "SHP" then rebuildShopList(false) end
 end)
 
 --// Tab ENV
@@ -2456,10 +2536,10 @@ local function refreshThemeLang()
 		if envCtrl then envCtrl.BackgroundColor3 = t.Card end
 		if monthQuickBar then monthQuickBar.BackgroundColor3 = t.Card end
 
-		if UI.TitleLbl then UI.TitleLbl.Text = t.Icon .. " LNQHUB v7.9.1 • " .. monthStr(m) end
+		if UI.TitleLbl then UI.TitleLbl.Text = t.Icon .. " LNQHUB v7.9.3 • " .. monthStr(m) end
 		if UI.DateClockLbl then UI.DateClockLbl.Text = "📅 " .. formatRealDateTime(); UI.DateClockLbl.TextColor3 = t.Stroke end
 
-		if UI.SplashTitle then UI.SplashTitle.Text = t.Icon .. " LNQHUB v7.9.1 • " .. monthStr(m); UI.SplashTitle.TextColor3 = t.Text end
+		if UI.SplashTitle then UI.SplashTitle.Text = t.Icon .. " LNQHUB v7.9.3 • " .. monthStr(m); UI.SplashTitle.TextColor3 = t.Text end
 		if UI.SplashSub then UI.SplashSub.Text = seasonVibeText(m); UI.SplashSub.TextColor3 = t.Stroke end
 		if UI.SplashBarFill then UI.SplashBarFill.BackgroundColor3 = vibrantAccent(t, 0.16) end
 		if UI.SplashSkipBtn then UI.SplashSkipBtn.Text = isEn and "SKIP" or "BỎ QUA"; UI.SplashSkipBtn.BackgroundColor3 = t.Header end
@@ -2561,36 +2641,49 @@ local function setMenuState(open)
 	playChime(); selfHealGui()
 end
 
-local function dragFrame(handle, target, onShortTap)
+local function dragFrame(handle, target, onShortTap, allowWhenLocked)
 	if not handle or not target or not UserInputService then return end
-	local down, moved, sPos, sInp = false, false, nil, nil
+	local dragging, moved, sPos, sInp = false, false, nil, nil
 	track(handle.InputBegan:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			down, moved, sPos, sInp = true, false, target.Position, inp.Position
+			dragging = true
+			moved = false
+			sPos = target.Position
+			sInp = inp.Position
 		end
 	end))
 	track(UserInputService.InputChanged:Connect(function(inp)
-		if down and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType.Touch) then
-			local d = inp.Position - sInp
-			if d.Magnitude >= 5 then moved = true end
-			if moved and not Cfg.Locked then
-				pcall(function() target.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + d.X, sPos.Y.Scale, sPos.Y.Offset + d.Y) end)
+		if dragging and sPos and sInp and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+			local delta = inp.Position - sInp
+			if delta.Magnitude >= 4 then
+				moved = true
+			end
+			if moved and (allowWhenLocked or not Cfg.Locked) then
+				pcall(function()
+					target.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + delta.X, sPos.Y.Scale, sPos.Y.Offset + delta.Y)
+				end)
 			end
 		end
 	end))
-	track(handle.InputEnded:Connect(function(inp)
-		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			if down and not moved and onShortTap then onShortTap() end
-			down = false
+	track(UserInputService.InputEnded:Connect(function(inp)
+		if dragging and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
+			local wasTap = not moved
+			dragging = false
+			moved = false
+			sPos = nil
+			sInp = nil
+			if wasTap and onShortTap then
+				onShortTap()
+			end
 		end
 	end))
 end
 
-dragFrame(UI.Header, UI.Win)
-dragFrame(UI.MiniBtn, UI.MiniBtn, function() setMenuState(true) end)
-dragFrame(UI.DbgHeader, UI.DebugFrame)
-dragFrame(UI.SplashFrame, UI.SplashFrame)
-dragFrame(UI.PreviewHeader, UI.PreviewModal)
+dragFrame(UI.Header, UI.Win, nil, false)
+dragFrame(UI.MiniBtn, UI.MiniBtn, function() setMenuState(true) end, true)
+dragFrame(UI.DbgHeader, UI.DebugFrame, nil, true)
+dragFrame(UI.SplashFrame, UI.SplashFrame, nil, true)
+dragFrame(UI.PreviewHeader, UI.PreviewModal, nil, true)
 
 if UI.HeaderAvatarBtn then track(UI.HeaderAvatarBtn.MouseButton1Click:Connect(function() setMenuState(false) end)) end
 if UI.LockBtn then track(UI.LockBtn.MouseButton1Click:Connect(function() Cfg.Locked = not Cfg.Locked; refreshThemeLang() end)) end
@@ -2599,13 +2692,14 @@ if UI.BugBtn then track(UI.BugBtn.MouseButton1Click:Connect(function() Cfg.Debug
 
 if UI.DbgHealBtn then
 	track(UI.DbgHealBtn.MouseButton1Click:Connect(function()
-		Cfg.MenuOpen = true; Cfg.W, Cfg.H = 680, 360
+		Cfg.MenuOpen = true; Cfg.Locked = false; Cfg.W, Cfg.H = 680, 360
 		pcall(function()
 			if UI.WInp then UI.WInp.Text = "680" end
 			if UI.HInp then UI.HInp.Text = "360" end
 			if UI.Win then UI.Win.Size = UDim2.new(0, 680, 0, 360); UI.Win.AnchorPoint = Vector2.new(0.5, 0.5); UI.Win.Position = UDim2.new(0.5, 0, 0.5, 0) end
+			if UI.MiniBtn then UI.MiniBtn.Position = UDim2.new(0.02, 0, 0.72, 0) end
 		end)
-		selfHealGui(); refreshDebugText()
+		refreshThemeLang(); selfHealGui(); refreshDebugText()
 	end))
 end
 
@@ -2706,7 +2800,7 @@ runStep("InitialLayout", function()
 	refreshThemeLang()
 	rebuildServerPlayerList()
 	PresetSys.rebuild()
-	rebuildShopList()
+	rebuildShopList(true)
 end)
 
 selfHealGui()
