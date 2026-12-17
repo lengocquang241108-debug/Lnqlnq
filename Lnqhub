@@ -1,4 +1,4 @@
---// LNQHUB | v8.1.4 (KEY -> LOAD -> LNQHUB | GAME NAME + BUG FIXES + SOFT KEY CLICK + NO MUSIC)
+--// LNQHUB | GAME NAME (AUTO SAVE KEY + EXTENDED UTILITIES + MINI AVATAR MINIMIZE)
 local function nowClock()
 	return os.clock()
 end
@@ -40,6 +40,39 @@ end
 local UI = {}
 local TabBtns, TabPages = {}, {}
 local currentGameName = "Roblox Game"
+local playerHeadshotUrl = ""
+local KEY_SAVE_FILE = "LNQHUB_SavedKey_v1.txt"
+
+local function formatBrandTitle()
+	return "LNQHUB | " .. tostring(currentGameName or "Roblox Game")
+end
+
+local function refreshAllBrandTitles()
+	local brand = formatBrandTitle()
+	pcall(function()
+		if UI.TitleLbl then UI.TitleLbl.Text = brand end
+		if UI.KeyTitle then UI.KeyTitle.Text = brand end
+		if UI.SplashTitle then UI.SplashTitle.Text = brand end
+		if UI.DbgHeader then UI.DbgHeader.Text = brand .. " — DEBUG & SELF-HEAL" end
+	end)
+end
+
+local function getPlayerHeadshot(userId)
+	if not Players or not userId then return "" end
+	local ok, url = pcall(function()
+		return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
+	end)
+	return (ok and type(url) == "string") and url or ""
+end
+
+local function applyPlayerHeadshotToUI()
+	if playerHeadshotUrl == "" then return end
+	pcall(function()
+		if UI.HeaderAvt then UI.HeaderAvt.Image = playerHeadshotUrl end
+		if UI.HeaderMinAvtImg then UI.HeaderMinAvtImg.Image = playerHeadshotUrl end
+		if UI.MiniAvtBtn then UI.MiniAvtBtn.Image = playerHeadshotUrl end
+	end)
+end
 
 local function fetchGameName()
 	local fallback = "Roblox Game"
@@ -49,6 +82,7 @@ local function fetchGameName()
 		end
 	end)
 	currentGameName = fallback
+	refreshAllBrandTitles()
 
 	if MarketplaceService and game.PlaceId then
 		task.spawn(function()
@@ -57,16 +91,7 @@ local function fetchGameName()
 			end)
 			if ok and type(info) == "table" and type(info.Name) == "string" and info.Name ~= "" then
 				currentGameName = info.Name
-				if UI.TitleLbl then
-					pcall(function()
-						UI.TitleLbl.Text = "LNQHUB | " .. currentGameName
-					end)
-				end
-				if UI.SplashTitle then
-					pcall(function()
-						UI.SplashTitle.Text = "LNQHUB | " .. currentGameName
-					end)
-				end
+				refreshAllBrandTitles()
 			end
 		end)
 	end
@@ -78,9 +103,9 @@ local function refreshDebugText()
 	if not UI.DbgLogBox then return end
 	pcall(function()
 		UI.DbgLogBox.Text = string.format(
-			"Mount: %s | Game: %s | LastErr: %s\n----------------------------------------\n%s",
+			"Brand: %s | Mount: %s | LastErr: %s\n----------------------------------------\n%s",
+			tostring(formatBrandTitle()),
 			tostring(activeMountName),
-			tostring(currentGameName),
 			tostring(lastErrMsg),
 			table.concat(debugLogs, "\n")
 		)
@@ -121,8 +146,8 @@ local function runStep(stepName, fn)
 	return true, nil
 end
 
-local GUI_NAME = "LNQHUB_CORE_V814"
-local DEBUG_GUI_NAME = "LNQHUB_DEBUG_V814"
+local GUI_NAME = "LNQHUB_CORE_GAME"
+local DEBUG_GUI_NAME = "LNQHUB_DEBUG_GAME"
 local OWNER_HANDLE = "lnq008"
 
 local function getPlayerGui()
@@ -199,7 +224,7 @@ local function clearGuis()
 	end
 end
 
---// Cấu hình Key: lnq123, hết hạn 00:00:00 ngày 19/12/2026
+--// Cấu hình Key: lnq123, hết hạn 00:00:00 ngày 19/12/2026 + Lưu key trên thiết bị
 local KEY_CODE = "lnq123"
 local KEY_EXPIRY_TS = os.time({ year = 2026, month = 12, day = 19, hour = 0, min = 0, sec = 0 })
 
@@ -218,6 +243,55 @@ local function formatRemainHMS(sec)
 	local m = math.floor((s % 3600) / 60)
 	local r = s % 60
 	return string.format("%02d:%02d:%02d", h, m, r)
+end
+
+local function saveKeyToDevice(keyStr)
+	local clean = tostring(keyStr or ""):match("^%s*(.-)%s*$")
+	if clean == "" then return false end
+	_G.LNQHUB_PERSIST_KEY = clean
+	if type(writefile) == "function" then
+		local ok = pcall(function()
+			writefile(KEY_SAVE_FILE, clean)
+		end)
+		if ok then return true end
+	end
+	return true
+end
+
+local function loadKeyFromDevice()
+	if type(isfile) == "function" and type(readfile) == "function" then
+		local okExists, exists = pcall(isfile, KEY_SAVE_FILE)
+		if okExists and exists then
+			local okRead, content = pcall(readfile, KEY_SAVE_FILE)
+			if okRead and type(content) == "string" then
+				local trimmed = content:match("^%s*(.-)%s*$")
+				if trimmed ~= "" then return trimmed end
+			end
+		end
+	elseif type(readfile) == "function" then
+		local okRead, content = pcall(readfile, KEY_SAVE_FILE)
+		if okRead and type(content) == "string" then
+			local trimmed = content:match("^%s*(.-)%s*$")
+			if trimmed ~= "" then return trimmed end
+		end
+	end
+	if type(_G.LNQHUB_PERSIST_KEY) == "string" and _G.LNQHUB_PERSIST_KEY ~= "" then
+		return _G.LNQHUB_PERSIST_KEY
+	end
+	return ""
+end
+
+local function clearSavedKeyOnDevice()
+	_G.LNQHUB_PERSIST_KEY = nil
+	if type(delfile) == "function" then
+		pcall(function()
+			if type(isfile) ~= "function" or isfile(KEY_SAVE_FILE) then
+				delfile(KEY_SAVE_FILE)
+			end
+		end)
+	elseif type(writefile) == "function" then
+		pcall(function() writefile(KEY_SAVE_FILE, "") end)
+	end
 end
 
 --// 12 Gói Animation chi tiết từng trạng thái
@@ -277,7 +351,7 @@ local FxLevels = {
 
 local function realDateTable()
 	local ok, t = pcall(function() return os.date("*t") end)
-	return (ok and type(t) == "table") and t or { year = 2026, month = 12, day = 18, hour = 4, min = 9, sec = 0 }
+	return (ok and type(t) == "table") and t or { year = 2026, month = 12, day = 18, hour = 4, min = 18, sec = 0 }
 end
 
 local function realMonth()
@@ -294,7 +368,8 @@ local Cfg = {
 	UltraLowGFX = false, CleanFXAndProps = false, EcoAndSound = false, LiteTextures = false, FpsCap = false, FpsCapVal = 60,
 	Speed = false, SpeedVal = 28, Jump = false, JumpVal = 65, LockStats = false,
 	Fly = false, FlySpeed = 48, Noclip = false, InfJump = false, SafeBody = false,
-	TPPos = Vector3.new(0, 10, 0), TpIndex = 1,
+	BodyGlow = false, ShiftSprint = false, ReturnOnDeath = false, AutoFollowOwner = false,
+	TPPos = Vector3.new(0, 10, 0), LastDeathPos = nil, TpIndex = 1,
 	AnimMod = false,
 	SelectedPackKey = "Ninja",
 	AnimActiveLabel = "🥷 Ninja — Lướt nhẹ & Tàng hình",
@@ -337,14 +412,6 @@ end
 local function curMonth() return (Cfg.MonthMode >= 1 and Cfg.MonthMode <= 12) and Cfg.MonthMode or realMonth() end
 local function curTheme() return Themes[curMonth()] or Themes[12] end
 
-local function getPlayerHeadshot(userId)
-	if not Players or not userId then return "" end
-	local ok, url = pcall(function()
-		return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
-	end)
-	return (ok and type(url) == "string") and url or ""
-end
-
 local function vibrantAccent(t, hueShift)
 	local h, s, v = t.Accent:ToHSV()
 	if Cfg.NeonBoost then
@@ -355,7 +422,6 @@ local function vibrantAccent(t, hueShift)
 end
 
 local function curFxSpec() return FxLevels[Cfg.MonthFxLevel] or FxLevels[2] end
-local function monthStr(m) local t = Themes[m] or Themes[12]; return string.format("T%02d • %s", m, Cfg.Lang == "EN" and t.EN or t.VI) end
 local function seasonVibeText(m) local t = Themes[m] or Themes[12]; return Cfg.Lang == "EN" and t.VibeEN or t.VibeVI end
 
 local function formatRealDateTime()
@@ -364,11 +430,11 @@ local function formatRealDateTime()
 end
 
 local S = {
-	alive = true, afkSec = 0, lastMove = nowClock(), lastChat = nowClock(),
+	alive = true, afkSec = 0, lastMove = nowClock(), lastChat = nowClock(), lastFollowStep = 0,
 	lastFxSpawn = 0, lastSplashSpawn = 0, lastKeyFxSpawn = 0, lastClickSound = 0,
 	fpsFrames = 0, fpsLast = nowClock(), fps = 60,
 	conns = {}, syncers = {}, updaters = {}, detailUpdaters = {}, hubUpdaters = {},
-	flyVel = nil, flyGyro = nil, litSaved = nil, partBackup = {}, texBackup = {}, animBackup = {},
+	flyVel = nil, flyGyro = nil, charLight = nil, litSaved = nil, partBackup = {}, texBackup = {}, animBackup = {},
 	activeEmoteTrack = nil, lastEmoteKey = nil
 }
 
@@ -381,11 +447,12 @@ clearGuis()
 
 local wipeAllMenuAndScript
 
-_G.LNQHUB_V814_CLEANUP = function()
+_G.LNQHUB_GAME_CLEANUP = function()
 	S.alive = false
 	for _, c in ipairs(S.conns) do pcall(function() c:Disconnect() end) end
 	if S.flyVel then pcall(function() S.flyVel:Destroy() end) end
 	if S.flyGyro then pcall(function() S.flyGyro:Destroy() end) end
+	if S.charLight then pcall(function() S.charLight:Destroy() end) end
 	if S.activeEmoteTrack then pcall(function() S.activeEmoteTrack:Stop(0); S.activeEmoteTrack:Destroy() end) end
 	clearGuis()
 end
@@ -399,8 +466,10 @@ wipeAllMenuAndScript = function()
 		Cfg.InfJump = false
 		Cfg.LockStats = false
 		Cfg.AnimMod = false
+		Cfg.BodyGlow = false
 		if S.flyVel then S.flyVel:Destroy(); S.flyVel = nil end
 		if S.flyGyro then S.flyGyro:Destroy(); S.flyGyro = nil end
+		if S.charLight then S.charLight:Destroy(); S.charLight = nil end
 		if S.activeEmoteTrack then S.activeEmoteTrack:Stop(0); S.activeEmoteTrack:Destroy(); S.activeEmoteTrack = nil end
 		local h = LocalPlayer and LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
 		if h then
@@ -409,11 +478,11 @@ wipeAllMenuAndScript = function()
 			h.JumpPower = 50
 		end
 	end)
-	if _G.LNQHUB_V814_CLEANUP then
-		pcall(_G.LNQHUB_V814_CLEANUP)
+	if _G.LNQHUB_GAME_CLEANUP then
+		pcall(_G.LNQHUB_GAME_CLEANUP)
 	end
 	for k, fn in pairs(_G) do
-		if type(k) == "string" and string.find(k, "^LNQHUB_") then
+		if type(k) == "string" and string.find(k, "^LNQHUB_") and k ~= "LNQHUB_PERSIST_KEY" then
 			if type(fn) == "function" then pcall(fn) end
 			_G[k] = nil
 		end
@@ -480,28 +549,31 @@ UI.MiniAvtTag = createInst("TextLabel", { Size = UDim2.new(1, 4, 0, 14), AnchorP
 addCorner(UI.MiniAvtTag, 6)
 addStroke(UI.MiniAvtTag, curTheme().Stroke, 1)
 
---// Cửa sổ nhập Key
-UI.KeyFrame = createInst("Frame", { Name = "KeyGatePanel", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(0, 390, 0, 212), Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundColor3 = curTheme().Bg, BorderSizePixel = 0, ClipsDescendants = true, Active = true, Visible = true, ZIndex = 70 }, UI.MainGui)
+--// Cửa sổ nhập Key + Tự lưu key trên thiết bị
+UI.KeyFrame = createInst("Frame", { Name = "KeyGatePanel", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(0, 404, 0, 224), Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundColor3 = curTheme().Bg, BorderSizePixel = 0, ClipsDescendants = true, Active = true, Visible = true, ZIndex = 70 }, UI.MainGui)
 addCorner(UI.KeyFrame, 15)
 addStroke(UI.KeyFrame, vibrantAccent(curTheme(), 0.08), 2.2)
 applySeasonalGradient(UI.KeyFrame, curTheme())
 
 UI.KeyFxLayer = createInst("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 71 }, UI.KeyFrame)
-UI.KeyTitle = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 28), Position = UDim2.new(0, 12, 0, 12), BackgroundTransparency = 1, Text = "LNQHUB | " .. currentGameName, TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 73 }, UI.KeyFrame)
-UI.KeySub = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.new(0, 12, 0, 40), BackgroundTransparency = 1, Text = "Nhập key để tải menu • Hết hạn 00:00:00 (19/12/2026)", TextColor3 = curTheme().Stroke, Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 73 }, UI.KeyFrame)
-UI.KeyTimerLbl = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 18), Position = UDim2.new(0, 12, 0, 60), BackgroundTransparency = 1, Text = "Còn lại: --:--:--", TextColor3 = Color3.fromRGB(115, 230, 165), Font = Enum.Font.Code, TextSize = 10, ZIndex = 73 }, UI.KeyFrame)
+UI.KeyTitle = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 26), Position = UDim2.new(0, 12, 0, 10), BackgroundTransparency = 1, Text = formatBrandTitle(), TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 73 }, UI.KeyFrame)
+UI.KeySub = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 18), Position = UDim2.new(0, 12, 0, 36), BackgroundTransparency = 1, Text = "Nhập key để lưu trên thiết bị & mở menu • Hết hạn 19/12/2026", TextColor3 = curTheme().Stroke, Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 73 }, UI.KeyFrame)
+UI.KeyTimerLbl = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 18), Position = UDim2.new(0, 12, 0, 54), BackgroundTransparency = 1, Text = "Còn lại: --:--:--", TextColor3 = Color3.fromRGB(115, 230, 165), Font = Enum.Font.Code, TextSize = 10, ZIndex = 73 }, UI.KeyFrame)
 
-UI.KeyInput = createInst("TextBox", { Size = UDim2.new(1, -36, 0, 32), Position = UDim2.new(0, 18, 0, 86), BackgroundColor3 = curTheme().Card, Text = "", PlaceholderText = "Nhập key hôm nay (vd: lnq123)...", TextColor3 = curTheme().Text, PlaceholderColor3 = Color3.fromRGB(175, 182, 204), Font = Enum.Font.Code, TextSize = 12, ClearTextOnFocus = false, ZIndex = 74 }, UI.KeyFrame)
+UI.KeyInput = createInst("TextBox", { Size = UDim2.new(1, -36, 0, 32), Position = UDim2.new(0, 18, 0, 78), BackgroundColor3 = curTheme().Card, Text = "", PlaceholderText = "Nhập key hôm nay (vd: lnq123)...", TextColor3 = curTheme().Text, PlaceholderColor3 = Color3.fromRGB(175, 182, 204), Font = Enum.Font.Code, TextSize = 12, ClearTextOnFocus = false, ZIndex = 74 }, UI.KeyFrame)
 addCorner(UI.KeyInput, 8)
 addStroke(UI.KeyInput, curTheme().Stroke, 1.2)
 
-UI.KeySubmitBtn = createInst("TextButton", { Size = UDim2.new(0, 166, 0, 30), Position = UDim2.new(0, 18, 0, 128), BackgroundColor3 = Color3.fromRGB(46, 175, 110), Text = "XÁC NHẬN KEY", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBlack, TextSize = 11, ZIndex = 74 }, UI.KeyFrame)
+UI.KeySubmitBtn = createInst("TextButton", { Size = UDim2.new(0, 122, 0, 30), Position = UDim2.new(0, 18, 0, 120), BackgroundColor3 = Color3.fromRGB(46, 175, 110), Text = "LƯU & MỞ MENU", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBlack, TextSize = 10, ZIndex = 74 }, UI.KeyFrame)
 addCorner(UI.KeySubmitBtn, 8)
 
-UI.KeyWipeBtn = createInst("TextButton", { Size = UDim2.new(0, 166, 0, 30), Position = UDim2.new(1, -184, 0, 128), BackgroundColor3 = Color3.fromRGB(165, 55, 65), Text = "ĐÓNG HẲN MENU", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBlack, TextSize = 10, ZIndex = 74 }, UI.KeyFrame)
+UI.KeyClearSavedBtn = createInst("TextButton", { Size = UDim2.new(0, 116, 0, 30), Position = UDim2.new(0.5, -58, 0, 120), BackgroundColor3 = Color3.fromRGB(64, 108, 178), Text = "XÓA KEY LƯU", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBlack, TextSize = 10, ZIndex = 74 }, UI.KeyFrame)
+addCorner(UI.KeyClearSavedBtn, 8)
+
+UI.KeyWipeBtn = createInst("TextButton", { Size = UDim2.new(0, 116, 0, 30), Position = UDim2.new(1, -134, 0, 120), BackgroundColor3 = Color3.fromRGB(165, 55, 65), Text = "ĐÓNG HẲN MENU", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBlack, TextSize = 9, ZIndex = 74 }, UI.KeyFrame)
 addCorner(UI.KeyWipeBtn, 8)
 
-UI.KeyStatusLbl = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.new(0, 12, 1, -26), BackgroundTransparency = 1, Text = "Key hiện tại: " .. KEY_CODE, TextColor3 = Color3.fromRGB(250, 210, 110), Font = Enum.Font.Code, TextSize = 10, ZIndex = 74 }, UI.KeyFrame)
+UI.KeyStatusLbl = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 22), Position = UDim2.new(0, 12, 1, -28), BackgroundTransparency = 1, Text = "Key hiện tại: " .. KEY_CODE .. " • Tự lưu khi xác nhận", TextColor3 = Color3.fromRGB(250, 210, 110), Font = Enum.Font.Code, TextSize = 9, ZIndex = 74 }, UI.KeyFrame)
 
 --// Màn hình Load sau khi nhập key
 UI.SplashFrame = createInst("Frame", { Name = "BootSplashOverlay", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(0, 420, 0, 210), Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundColor3 = curTheme().Bg, BorderSizePixel = 0, ClipsDescendants = true, Active = true, Visible = false, ZIndex = 80 }, UI.MainGui)
@@ -511,7 +583,7 @@ applySeasonalGradient(UI.SplashFrame, curTheme())
 
 UI.SplashFxLayer = createInst("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 81 }, UI.SplashFrame)
 UI.SplashBadge = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 26), Position = UDim2.new(0, 12, 0, 16), BackgroundTransparency = 1, Text = "✦ ĐANG TẢI DỮ LIỆU MENU ✦", TextColor3 = vibrantAccent(curTheme(), 0.14), Font = Enum.Font.GothamBlack, TextSize = 12, ZIndex = 83 }, UI.SplashFrame)
-UI.SplashTitle = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 32), Position = UDim2.new(0, 12, 0, 42), BackgroundTransparency = 1, Text = "LNQHUB | " .. currentGameName, TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 83 }, UI.SplashFrame)
+UI.SplashTitle = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 32), Position = UDim2.new(0, 12, 0, 42), BackgroundTransparency = 1, Text = formatBrandTitle(), TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 83 }, UI.SplashFrame)
 UI.SplashSub = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 22), Position = UDim2.new(0, 12, 0, 74), BackgroundTransparency = 1, Text = seasonVibeText(curMonth()), TextColor3 = curTheme().Stroke, Font = Enum.Font.GothamBold, TextSize = 11, ZIndex = 83 }, UI.SplashFrame)
 
 local splashBarBg = createInst("Frame", { Size = UDim2.new(1, -48, 0, 14), Position = UDim2.new(0, 24, 0, 110), BackgroundColor3 = curTheme().Card, BorderSizePixel = 0, ZIndex = 83 }, UI.SplashFrame)
@@ -538,10 +610,8 @@ if LocalPlayer then
 	task.spawn(function()
 		local thumb = getPlayerHeadshot(LocalPlayer.UserId)
 		if thumb ~= "" then
-			pcall(function()
-				if UI.HeaderAvt then UI.HeaderAvt.Image = thumb end
-				if UI.MiniAvtBtn then UI.MiniAvtBtn.Image = thumb end
-			end)
+			playerHeadshotUrl = thumb
+			applyPlayerHeadshotToUI()
 		end
 	end)
 elseif Players then
@@ -551,10 +621,8 @@ elseif Players then
 			LocalPlayer = p
 			local thumb = getPlayerHeadshot(p.UserId)
 			if thumb ~= "" then
-				pcall(function()
-					if UI.HeaderAvt then UI.HeaderAvt.Image = thumb end
-					if UI.MiniAvtBtn then UI.MiniAvtBtn.Image = thumb end
-				end)
+				playerHeadshotUrl = thumb
+				applyPlayerHeadshotToUI()
 			end
 			if UI.MainGui and not UI.MainGui.Parent then mountScreenGui(UI.MainGui) end
 		end
@@ -594,7 +662,7 @@ UI.DebugFrame = createInst("Frame", { Name = "DebugFinderPanel", AnchorPoint = V
 addCorner(UI.DebugFrame, 10)
 addStroke(UI.DebugFrame, Color3.fromRGB(255, 195, 70), 1.5)
 
-UI.DbgHeader = createInst("TextLabel", { Size = UDim2.new(1, -12, 0, 26), Position = UDim2.new(0, 8, 0, 4), BackgroundTransparency = 1, Text = "LNQHUB v8.1.4 — SCRIPT FINDER & SELF-HEAL", TextColor3 = Color3.fromRGB(255, 220, 120), Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 91 }, UI.DebugFrame)
+UI.DbgHeader = createInst("TextLabel", { Size = UDim2.new(1, -12, 0, 26), Position = UDim2.new(0, 8, 0, 4), BackgroundTransparency = 1, Text = formatBrandTitle() .. " — DEBUG & SELF-HEAL", TextColor3 = Color3.fromRGB(255, 220, 120), Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 91 }, UI.DebugFrame)
 UI.DbgLogBox = createInst("TextBox", { Size = UDim2.new(1, -16, 1, -68), Position = UDim2.new(0, 8, 0, 32), BackgroundColor3 = Color3.fromRGB(10, 12, 18), Text = "", TextColor3 = Color3.fromRGB(220, 235, 255), Font = Enum.Font.Code, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, ClearTextOnFocus = false, MultiLine = true, Editable = false, ZIndex = 91 }, UI.DebugFrame)
 addCorner(UI.DbgLogBox, 6)
 
@@ -627,7 +695,6 @@ end
 
 local mountedOk = mountScreenGui(UI.MainGui)
 
---// Tiếng cạch cạch bàn phím êm dịu (không chói, có chống dội nhịp khi bấm nhanh)
 local function playChime()
 	if not Cfg.Chime then return end
 	local tNow = nowClock()
@@ -702,7 +769,7 @@ local function getRoot()
 	return c:FindFirstChild("HumanoidRootPart") or c:FindFirstChild("Torso") or c:FindFirstChild("UpperTorso")
 end
 
---// Header: LNQHUB | Tên trò chơi
+--// Header: LNQHUB | Tên game + Avatar mini thu nhỏ ở góc trên bên phải
 UI.Header = createInst("Frame", { Name = "Header", Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = curTheme().Header, BorderSizePixel = 0, Active = true, ZIndex = 4 }, UI.Win)
 addCorner(UI.Header, 14)
 applySeasonalGradient(UI.Header, curTheme())
@@ -718,20 +785,40 @@ addStroke(UI.HeaderAvtBadge, curTheme().Stroke, 0.8)
 UI.SeasonRibbon = createInst("Frame", { Name = "SeasonalTopAccent", Size = UDim2.new(1, -28, 0, 2), Position = UDim2.new(0, 14, 1, -2), BackgroundColor3 = curTheme().Stroke, BorderSizePixel = 0, ZIndex = 5 }, UI.Header)
 addCorner(UI.SeasonRibbon, 1)
 
-UI.TitleLbl = createInst("TextLabel", { Size = UDim2.new(1, -206, 1, 0), Position = UDim2.new(0, 58, 0, 0), BackgroundTransparency = 1, Text = "LNQHUB | " .. currentGameName, TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5 }, UI.Header)
+UI.TitleLbl = createInst("TextLabel", { Size = UDim2.new(1, -176, 1, 0), Position = UDim2.new(0, 58, 0, 0), BackgroundTransparency = 1, Text = formatBrandTitle(), TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5 }, UI.Header)
 
-UI.BugBtn = createInst("TextButton", { Size = UDim2.new(0, 38, 0, 24), Position = UDim2.new(1, -144, 0.5, -12), BackgroundColor3 = Color3.fromRGB(220, 155, 35), Text = "BUG", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6 }, UI.Header)
+UI.BugBtn = createInst("TextButton", { Size = UDim2.new(0, 38, 0, 24), Position = UDim2.new(1, -112, 0.5, -12), BackgroundColor3 = Color3.fromRGB(220, 155, 35), Text = "BUG", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6 }, UI.Header)
 addCorner(UI.BugBtn, 6)
 
-UI.GearBtn = createInst("TextButton", { Size = UDim2.new(0, 26, 0, 26), Position = UDim2.new(1, -102, 0.5, -13), BackgroundColor3 = curTheme().Card, Text = "⚙", TextColor3 = curTheme().Text, Font = Enum.Font.GothamBold, TextSize = 13, ZIndex = 6 }, UI.Header)
+UI.GearBtn = createInst("TextButton", { Size = UDim2.new(0, 26, 0, 26), Position = UDim2.new(1, -70, 0.5, -13), BackgroundColor3 = curTheme().Card, Text = "⚙", TextColor3 = curTheme().Text, Font = Enum.Font.GothamBold, TextSize = 13, ZIndex = 6 }, UI.Header)
 addCorner(UI.GearBtn, 13)
 
-UI.HeaderMinBtn = createInst("TextButton", { Name = "HeaderMinimizeBtn", Size = UDim2.new(0, 32, 0, 26), Position = UDim2.new(1, -72, 0.5, -13), BackgroundColor3 = curTheme().Card, Text = curTheme().AvtBadge, TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 8, TextTruncate = Enum.TextTruncate.AtEnd, AutoButtonColor = true, ZIndex = 6 }, UI.Header)
-addCorner(UI.HeaderMinBtn, 8)
-addStroke(UI.HeaderMinBtn, vibrantAccent(curTheme(), 0.15), 1.4)
+UI.HeaderMinAvtBtn = createInst("ImageButton", {
+	Name = "HeaderMiniAvatarMinimizeBtn",
+	Size = UDim2.new(0, 30, 0, 30),
+	Position = UDim2.new(1, -38, 0.5, -15),
+	BackgroundColor3 = curTheme().Card,
+	Image = "",
+	ScaleType = Enum.ScaleType.Crop,
+	Active = true,
+	AutoButtonColor = true,
+	ZIndex = 7
+}, UI.Header)
+addCorner(UI.HeaderMinAvtBtn, 15)
+addStroke(UI.HeaderMinAvtBtn, vibrantAccent(curTheme(), 0.14), 1.8)
 
-UI.HeaderWipeBtn = createInst("TextButton", { Name = "HeaderWipeAllBtn", Size = UDim2.new(0, 30, 0, 26), Position = UDim2.new(1, -36, 0.5, -13), BackgroundColor3 = Color3.fromRGB(165, 55, 65), Text = "✕", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBlack, TextSize = 11, AutoButtonColor = true, ZIndex = 6 }, UI.Header)
-addCorner(UI.HeaderWipeBtn, 8)
+UI.HeaderMinAvtImg = UI.HeaderMinAvtBtn
+UI.HeaderMinAvtFallback = createInst("TextLabel", {
+	Size = UDim2.new(1, 0, 1, 0),
+	BackgroundTransparency = 1,
+	Text = curTheme().Icon,
+	TextColor3 = curTheme().Text,
+	TextSize = 14,
+	Font = Enum.Font.GothamBlack,
+	ZIndex = 8
+}, UI.HeaderMinAvtBtn)
+
+applyPlayerHeadshotToUI()
 
 --// SizeBox
 UI.SizeBox = createInst("Frame", { Size = UDim2.new(0, 212, 0, 110), Position = UDim2.new(1, -220, 0, 42), BackgroundColor3 = curTheme().Header, Visible = false, ZIndex = 30 }, UI.Win)
@@ -781,7 +868,7 @@ UI.LockBtn = createInst("TextButton", { Size = UDim2.new(0, 92, 1, 0), Position 
 addCorner(UI.LockBtn, 6)
 addStroke(UI.LockBtn, curTheme().Stroke, 0.8)
 
-UI.FootLbl = createInst("TextLabel", { Size = UDim2.new(1, -98, 1, 0), Position = UDim2.new(0, 98, 0, 0), BackgroundColor3 = Color3.fromRGB(16, 18, 24), BackgroundTransparency = 0.08, Text = "LNQHUB | " .. currentGameName, TextColor3 = Color3.fromRGB(245, 248, 255), Font = Enum.Font.Code, TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 9 }, BottomBar)
+UI.FootLbl = createInst("TextLabel", { Size = UDim2.new(1, -98, 1, 0), Position = UDim2.new(0, 98, 0, 0), BackgroundColor3 = Color3.fromRGB(16, 18, 24), BackgroundTransparency = 0.08, Text = formatBrandTitle(), TextColor3 = Color3.fromRGB(245, 248, 255), Font = Enum.Font.Code, TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 9 }, BottomBar)
 addCorner(UI.FootLbl, 6)
 addStroke(UI.FootLbl, curTheme().Stroke, 0.9)
 
@@ -930,6 +1017,25 @@ local function restoreLit()
 	end
 end
 
+local function applyBodyGlow(en)
+	if S.charLight then
+		pcall(function() S.charLight:Destroy() end)
+		S.charLight = nil
+	end
+	if not en then return end
+	local r = getRoot()
+	if r then
+		local t = curTheme()
+		S.charLight = createInst("PointLight", {
+			Name = "LNQHUB_BodyGlow",
+			Color = vibrantAccent(t, 0.08),
+			Brightness = 3,
+			Range = 28,
+			Shadows = false
+		}, r)
+	end
+end
+
 local function applyWorldGfxPass()
 	if Cfg.UltraLowGFX then
 		saveLit()
@@ -1029,26 +1135,12 @@ local function applyFpsCap()
 	end
 end
 
-local function applyEnvLighting()
-	if not Lighting then return end
-	if Cfg.BrightAndNoFog then
-		saveLit()
-		pcall(function()
-			Lighting.GlobalShadows = false
-			Lighting.Brightness = 2
-			Lighting.ClockTime = 14
-			Lighting.FogEnd = 1e6
-			Lighting.FogStart = 1e5
-		end)
-	else
-		restoreLit()
-	end
-end
-
 local function applyStats()
 	local h = getHum()
 	if not h then return end
-	pcall(function() h.WalkSpeed = Cfg.Speed and Cfg.SpeedVal or 16 end)
+	local sprinting = Cfg.ShiftSprint and UserInputService and UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+	local targetSpeed = Cfg.Speed and Cfg.SpeedVal or (sprinting and math.max(Cfg.SpeedVal, 42) or 16)
+	pcall(function() h.WalkSpeed = targetSpeed end)
 	pcall(function()
 		h.UseJumpPower = true
 		h.JumpPower = Cfg.Jump and Cfg.JumpVal or 50
@@ -1224,6 +1316,18 @@ local function teleportToTargetPlayer(targetPlayer)
 	return false
 end
 
+local function findOwnerPlayerInServer()
+	if not Players then return nil end
+	for _, plr in ipairs(Players:GetPlayers()) do
+		local nLow = string.lower(tostring(plr.Name or ""))
+		local dLow = string.lower(tostring(plr.DisplayName or ""))
+		if (nLow == OWNER_HANDLE or dLow == OWNER_HANDLE) and plr ~= LocalPlayer then
+			return plr
+		end
+	end
+	return nil
+end
+
 local function teleportToNextPlayer()
 	if not Players then return end
 	local list = {}
@@ -1274,21 +1378,31 @@ local function setFly(en)
 end
 
 local function resetOnDeath()
+	local r = getRoot()
+	if r then
+		Cfg.LastDeathPos = r.Position
+	end
 	setFly(false)
 	stopCurrentEmote()
 	Cfg.Noclip = false
 	if Cfg.ResetOnDeath then
 		Cfg.UltraLowGFX = false; Cfg.CleanFXAndProps = false; Cfg.EcoAndSound = false
-		Cfg.LiteTextures = false; Cfg.BrightAndNoFog = false; Cfg.ClearAtmo = false
+		Cfg.LiteTextures = false
 		applyUltraLow(false); applyCleanFX(false); applyEcoAndSound(false)
-		applyLiteTextures(false); applyEnvLighting()
+		applyLiteTextures(false)
 		for _, fn in ipairs(S.syncers) do pcall(fn) end
 	end
-	if Cfg.AnimMod then
-		task.delay(0.3, function()
-			if S.alive and Cfg.AnimMod then applyFullAnimationMod(true) end
-		end)
-	end
+	task.delay(0.35, function()
+		if not S.alive then return end
+		if Cfg.BodyGlow then applyBodyGlow(true) end
+		if Cfg.AnimMod then applyFullAnimationMod(true) end
+		if Cfg.ReturnOnDeath and Cfg.LastDeathPos then
+			local newRoot = getRoot()
+			if newRoot then
+				pcall(function() newRoot.CFrame = CFrame.new(Cfg.LastDeathPos + Vector3.new(0, 3, 0)) end)
+			end
+		end
+	end)
 end
 
 --// Tab Hub: @lnq008 Hub
@@ -1424,7 +1538,7 @@ if hubPingBtn then
 		refreshHubTabUI()
 		if UI.FootLbl then
 			pcall(function()
-				UI.FootLbl.Text = string.format("👑 @%s Hub Active • %s", OWNER_HANDLE, currentGameName)
+				UI.FootLbl.Text = string.format("👑 @%s • %s", OWNER_HANDLE, formatBrandTitle())
 			end)
 		end
 	end))
@@ -1459,13 +1573,9 @@ if hubSyncBtn then
 	track(hubSyncBtn.MouseButton1Click:Connect(function()
 		playChime()
 		Cfg.AutoSyncWithOwner = not Cfg.AutoSyncWithOwner
-		if Cfg.AutoSyncWithOwner and Players then
-			for _, plr in ipairs(Players:GetPlayers()) do
-				if string.lower(tostring(plr.Name or "")) == OWNER_HANDLE or string.lower(tostring(plr.DisplayName or "")) == OWNER_HANDLE then
-					teleportToTargetPlayer(plr)
-					break
-				end
-			end
+		if Cfg.AutoSyncWithOwner then
+			local ownerPlr = findOwnerPlayerInServer()
+			if ownerPlr then teleportToTargetPlayer(ownerPlr) end
 		end
 		refreshHubTabUI()
 	end))
@@ -1486,7 +1596,7 @@ if LocalPlayer then
 		local h = LocalPlayer.Character and LocalPlayer.Character:WaitForChild("Humanoid", 6)
 		if h then
 			track(h.Died:Connect(resetOnDeath))
-			if Cfg.LockStats or Cfg.Speed or Cfg.Jump then
+			if Cfg.LockStats or Cfg.Speed or Cfg.Jump or Cfg.ShiftSprint then
 				task.delay(0.25, applyStats)
 			end
 		end
@@ -1537,29 +1647,39 @@ makeNumberInputRow(TabPages.CHR, "7. Nhập số FlySpeed (1-500)", "7. Custom F
 makeToggle(TabPages.CHR, "8. Đi xuyên vật cản (Noclip)", "8. Noclip", Cfg.Noclip, 8, function(v) Cfg.Noclip = v end, function() return Cfg.Noclip end)
 makeToggle(TabPages.CHR, "9. Nhảy vô hạn trên không", "9. Infinite Jump", Cfg.InfJump, 9, function(v) Cfg.InfJump = v end, function() return Cfg.InfJump end)
 makeToggle(TabPages.CHR, "10. Chống ngồi ép + Giảm rơi + Tự đứng dậy", "10. Anti-Sit + Soft fall + Auto stand", Cfg.SafeBody, 10, function(v) Cfg.SafeBody = v end, function() return Cfg.SafeBody end)
-makeAction(TabPages.CHR, "11. Đẩy nhân vật lên cao (+35 studs)", "11. Boost upward (+35 studs)", "+35 Studs", "+35 Up", 11, function()
+makeToggle(TabPages.CHR, "11. Đèn soi quanh nhân vật (Body Glow)", "11. Character aura light", Cfg.BodyGlow, 11, function(v) Cfg.BodyGlow = v; applyBodyGlow(v) end, function() return Cfg.BodyGlow end)
+makeToggle(TabPages.CHR, "12. Tăng tốc khi giữ phím Shift", "12. Hold Shift sprint boost", Cfg.ShiftSprint, 12, function(v) Cfg.ShiftSprint = v; applyStats() end, function() return Cfg.ShiftSprint end)
+makeToggle(TabPages.CHR, "13. Tự quay lại vị trí cũ sau khi chết", "13. Return to death spot on respawn", Cfg.ReturnOnDeath, 13, function(v) Cfg.ReturnOnDeath = v end, function() return Cfg.ReturnOnDeath end)
+makeToggle(TabPages.CHR, "14. Tự bám theo @lnq008 trong server", "14. Auto-follow @lnq008 in server", Cfg.AutoFollowOwner, 14, function(v) Cfg.AutoFollowOwner = v end, function() return Cfg.AutoFollowOwner end)
+makeAction(TabPages.CHR, "15. Đẩy nhân vật lên cao (+35 studs)", "15. Boost upward (+35 studs)", "+35 Studs", "+35 Up", 15, function()
 	local r = getRoot()
 	if r then pcall(function() r.CFrame = r.CFrame + Vector3.new(0, 35, 0) end) end
 end)
-makeAction(TabPages.CHR, "12. Dịch chuyển tới người chơi kế tiếp", "12. TP to next player", "TP Player", "TP Player", 12, teleportToNextPlayer)
-makeAction(TabPages.CHR, "13. Lưu vị trí hiện tại", "13. Save current position", "Lưu", "Save", 13, function() local r = getRoot(); if r then Cfg.TPPos = r.Position end end)
-makeAction(TabPages.CHR, "14. Dịch chuyển tới vị trí đã lưu", "14. Teleport to saved position", "Dịch chuyển", "TP", 14, function() local r = getRoot(); if r then pcall(function() r.CFrame = CFrame.new(Cfg.TPPos) end) end end)
-makeAction(TabPages.CHR, "15. Đặt lại chỉ số (Walk 16 / Jump 50)", "15. Reset stats (Walk 16 / Jump 50)", "Mặc định", "Reset", 15, function()
-	Cfg.Speed = false; Cfg.SpeedVal = 28; Cfg.Jump = false; Cfg.JumpVal = 65; Cfg.FlySpeed = 48; Cfg.LockStats = false
+makeAction(TabPages.CHR, "16. Dịch chuyển tới người chơi kế tiếp", "16. TP to next player", "TP Player", "TP Player", 16, teleportToNextPlayer)
+makeAction(TabPages.CHR, "17. Lưu vị trí hiện tại", "17. Save current position", "Lưu", "Save", 17, function() local r = getRoot(); if r then Cfg.TPPos = r.Position end end)
+makeAction(TabPages.CHR, "18. Dịch chuyển tới vị trí đã lưu", "18. Teleport to saved position", "Dịch chuyển", "TP", 18, function() local r = getRoot(); if r then pcall(function() r.CFrame = CFrame.new(Cfg.TPPos) end) end end)
+makeAction(TabPages.CHR, "19. Dịch chuyển về điểm chết gần nhất", "19. TP to last death position", "Về chỗ chết", "Death TP", 19, function()
+	local r = getRoot()
+	if r and Cfg.LastDeathPos then
+		pcall(function() r.CFrame = CFrame.new(Cfg.LastDeathPos + Vector3.new(0, 3, 0)) end)
+	end
+end)
+makeAction(TabPages.CHR, "20. Đặt lại chỉ số (Walk 16 / Jump 50)", "20. Reset stats (Walk 16 / Jump 50)", "Mặc định", "Reset", 20, function()
+	Cfg.Speed = false; Cfg.SpeedVal = 28; Cfg.Jump = false; Cfg.JumpVal = 65; Cfg.FlySpeed = 48; Cfg.LockStats = false; Cfg.ShiftSprint = false
 	applyStats()
 	for _, fn in ipairs(S.syncers) do pcall(fn) end
 end)
-makeAction(TabPages.CHR, "16. Hồi sinh nhân vật ngay", "16. Instant respawn", "Hồi sinh", "Respawn", 16, function() local h = getHum(); if h then pcall(function() h.Health = 0 end) end end)
-makeAction(TabPages.CHR, "17. Mở nhanh Tag ANIM & Menu chi tiết", "17. Open ANIM tab & detail menu", "Mở ANIM", "Open ANIM", 17, function()
+makeAction(TabPages.CHR, "21. Hồi sinh nhân vật ngay", "21. Instant respawn", "Hồi sinh", "Respawn", 21, function() local h = getHum(); if h then pcall(function() h.Health = 0 end) end end)
+makeAction(TabPages.CHR, "22. Mở nhanh Tag ANIM & Menu chi tiết", "22. Open ANIM tab & detail menu", "Mở ANIM", "Open ANIM", 22, function()
 	openTab("ANIM")
 	Cfg.AnimDetailOpen = true
 	if UI.AnimDetailPanel then pcall(function() UI.AnimDetailPanel.Visible = true end) end
 	for _, fn in ipairs(S.detailUpdaters) do pcall(fn) end
 end)
-makeAction(TabPages.CHR, "18. Dừng Emote / Dance đang chạy", "18. Stop running Emote / Dance", "Dừng", "Stop", 18, stopCurrentEmote)
+makeAction(TabPages.CHR, "23. Dừng Emote / Dance đang chạy", "23. Stop running Emote / Dance", "Dừng", "Stop", 23, stopCurrentEmote)
 
 for eIdx, em in ipairs(EmoteLibrary) do
-	makeAction(TabPages.CHR, em.viName, em.enName, "Chạy ngay", "Play Now", 18 + eIdx, function()
+	makeAction(TabPages.CHR, em.viName, em.enName, "Chạy ngay", "Play Now", 23 + eIdx, function()
 		playQuickEmote(em)
 	end)
 end
@@ -1748,11 +1868,16 @@ local function refreshThemeLang()
 			end
 		end
 
-		if UI.HeaderMinBtn then
-			UI.HeaderMinBtn.BackgroundColor3 = t.Card
-			UI.HeaderMinBtn.TextColor3 = t.Text
-			UI.HeaderMinBtn.Text = t.AvtBadge
+		if UI.HeaderMinAvtBtn then
+			UI.HeaderMinAvtBtn.BackgroundColor3 = t.Card
 		end
+		if UI.HeaderMinAvtFallback then
+			UI.HeaderMinAvtFallback.Text = t.Icon
+			UI.HeaderMinAvtFallback.TextColor3 = t.Text
+			UI.HeaderMinAvtFallback.Visible = (playerHeadshotUrl == "")
+		end
+		applyPlayerHeadshotToUI()
+
 		if UI.FootLbl then
 			UI.FootLbl.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
 			UI.FootLbl.TextColor3 = Color3.fromRGB(245, 248, 255)
@@ -1761,19 +1886,15 @@ local function refreshThemeLang()
 		if UI.ResetSz then UI.ResetSz.Text = isEn and "Default" or "Mặc định" end
 		if UI.GearWipeBtn then UI.GearWipeBtn.Text = isEn and "Wipe & Close Menu" or "Đóng hoàn toàn & Xóa menu" end
 
-		if UI.TitleLbl then
-			UI.TitleLbl.Text = "LNQHUB | " .. currentGameName
-		end
+		refreshAllBrandTitles()
 		if UI.DateClockLbl then UI.DateClockLbl.Text = "📅 " .. formatRealDateTime(); UI.DateClockLbl.TextColor3 = t.Stroke end
 
 		if UI.KeyFrame then UI.KeyFrame.BackgroundColor3 = t.Bg; applySeasonalGradient(UI.KeyFrame, t) end
-		if UI.KeyTitle then UI.KeyTitle.Text = "LNQHUB | " .. currentGameName; UI.KeyTitle.TextColor3 = t.Text end
 		if UI.KeySub then UI.KeySub.TextColor3 = t.Stroke end
 		if UI.KeyInput then UI.KeyInput.BackgroundColor3 = t.Card; UI.KeyInput.TextColor3 = t.Text end
 
 		if UI.SplashFrame then UI.SplashFrame.BackgroundColor3 = t.Bg; applySeasonalGradient(UI.SplashFrame, t) end
 		if UI.SplashBadge then UI.SplashBadge.TextColor3 = vibrantAccent(t, 0.14) end
-		if UI.SplashTitle then UI.SplashTitle.Text = "LNQHUB | " .. currentGameName; UI.SplashTitle.TextColor3 = t.Text end
 		if UI.SplashSub then UI.SplashSub.Text = seasonVibeText(curMonth()); UI.SplashSub.TextColor3 = t.Stroke end
 		if UI.SplashBarFill then UI.SplashBarFill.BackgroundColor3 = vibrantAccent(t, 0.16) end
 		if UI.SplashSkipBtn then UI.SplashSkipBtn.Text = isEn and "SKIP" or "VÀO NGAY"; UI.SplashSkipBtn.BackgroundColor3 = t.Header end
@@ -1789,6 +1910,7 @@ local function refreshThemeLang()
 
 		for _, td in ipairs(TabDefs) do TabBtns[td.id].Text = isEn and td.en or td.vi end
 	end)
+	if Cfg.BodyGlow then applyBodyGlow(true) end
 	for _, fn in ipairs(S.updaters) do pcall(fn) end
 	for _, fn in ipairs(S.detailUpdaters) do pcall(fn) end
 	for _, fn in ipairs(S.hubUpdaters) do pcall(fn) end
@@ -1808,7 +1930,7 @@ local function selfHealGui()
 			local showMain = (Cfg.KeyUnlocked and Cfg.SplashDone and Cfg.MenuOpen)
 			if UI.Win then UI.Win.Visible = showMain end
 			if UI.MiniAvtBtn then UI.MiniAvtBtn.Visible = (Cfg.KeyUnlocked and Cfg.SplashDone and not Cfg.MenuOpen) end
-			if UI.TitleLbl then UI.TitleLbl.Text = "LNQHUB | " .. currentGameName end
+			refreshAllBrandTitles()
 			if UI.MountLbl then
 				UI.MountLbl.Text = isCurrentPlayerOwner() and ("👑 @" .. OWNER_HANDLE) or ("UI: " .. tostring(activeMountName))
 			end
@@ -1816,7 +1938,7 @@ local function selfHealGui()
 				local statusNote = lastErrMsg == "None"
 					and ("Key còn " .. formatRemainHMS(remainSec))
 					or lastErrMsg
-				UI.FootLbl.Text = string.format("LNQHUB | %s • %s", currentGameName, statusNote)
+				UI.FootLbl.Text = string.format("%s • %s", formatBrandTitle(), statusNote)
 			end
 		end)
 	end)
@@ -1851,7 +1973,7 @@ local function finishLoadToMenu()
 			UI.Win.Visible = true
 		end
 		if UI.MiniAvtBtn then UI.MiniAvtBtn.Visible = false end
-		if UI.TitleLbl then UI.TitleLbl.Text = "LNQHUB | " .. currentGameName end
+		refreshAllBrandTitles()
 	end)
 	openTab(Cfg.Tab or "HUB")
 	refreshThemeLang()
@@ -1873,14 +1995,14 @@ local function startSplashSequence()
 			UI.SplashFrame.Visible = true
 			UI.SplashFrame.BackgroundTransparency = 0
 		end
-		if UI.SplashTitle then UI.SplashTitle.Text = "LNQHUB | " .. currentGameName end
+		refreshAllBrandTitles()
 	end)
 
 	task.spawn(function()
 		local stages = {
 			{ p = 0.35, txt = "35% • Đang tải dữ liệu cho " .. currentGameName .. "..." },
-			{ p = 0.70, txt = "70% • Đồng bộ nhân vật, tối ưu FPS & animation..." },
-			{ p = 1.00, txt = "100% • Đã tải xong! Mở LNQHUB | " .. currentGameName }
+			{ p = 0.70, txt = "70% • Đồng bộ nhân vật, tối ưu FPS & tiện ích..." },
+			{ p = 1.00, txt = "100% • Đã tải xong! Mở " .. formatBrandTitle() }
 		}
 		for _, st in ipairs(stages) do
 			if not S.alive or Cfg.SplashDone then break end
@@ -1899,7 +2021,7 @@ local function startSplashSequence()
 	end)
 end
 
-local function verifyKeyInput()
+local function verifyKeyInput(rawOverride, silentAuto)
 	local keyValid, _, remainSec = getKeyStatus()
 	if not keyValid then
 		if UI.KeyStatusLbl then
@@ -1910,18 +2032,20 @@ local function verifyKeyInput()
 		end
 		return
 	end
-	local typed = string.lower(tostring(UI.KeyInput and UI.KeyInput.Text or ""):match("^%s*(.-)%s*$"))
+	local srcText = rawOverride ~= nil and tostring(rawOverride) or tostring(UI.KeyInput and UI.KeyInput.Text or "")
+	local typed = string.lower(srcText:match("^%s*(.-)%s*$"))
 	if typed == string.lower(KEY_CODE) then
+		saveKeyToDevice(KEY_CODE)
 		Cfg.KeyUnlocked = true
-		playChime()
+		if not silentAuto then playChime() end
 		if UI.KeyStatusLbl then
 			pcall(function()
-				UI.KeyStatusLbl.Text = "Key hợp lệ! Đang tải menu... (" .. formatRemainHMS(remainSec) .. ")"
+				UI.KeyStatusLbl.Text = "Key đã lưu trên thiết bị! Đang mở " .. formatBrandTitle() .. "..."
 				UI.KeyStatusLbl.TextColor3 = Color3.fromRGB(115, 230, 165)
 			end)
 		end
 		startSplashSequence()
-	else
+	elseif not silentAuto then
 		if UI.KeyStatusLbl then
 			pcall(function()
 				UI.KeyStatusLbl.Text = "Sai key! Hãy nhập đúng key: " .. KEY_CODE
@@ -1931,8 +2055,21 @@ local function verifyKeyInput()
 	end
 end
 
-if UI.KeySubmitBtn then track(UI.KeySubmitBtn.MouseButton1Click:Connect(verifyKeyInput)) end
-if UI.KeyInput then track(UI.KeyInput.FocusLost:Connect(function(enterPressed) if enterPressed then verifyKeyInput() end end)) end
+if UI.KeySubmitBtn then track(UI.KeySubmitBtn.MouseButton1Click:Connect(function() verifyKeyInput(nil, false) end)) end
+if UI.KeyInput then track(UI.KeyInput.FocusLost:Connect(function(enterPressed) if enterPressed then verifyKeyInput(nil, false) end end)) end
+if UI.KeyClearSavedBtn then
+	track(UI.KeyClearSavedBtn.MouseButton1Click:Connect(function()
+		playChime()
+		clearSavedKeyOnDevice()
+		if UI.KeyInput then pcall(function() UI.KeyInput.Text = "" end) end
+		if UI.KeyStatusLbl then
+			pcall(function()
+				UI.KeyStatusLbl.Text = "Đã xóa key lưu trên thiết bị."
+				UI.KeyStatusLbl.TextColor3 = Color3.fromRGB(250, 210, 110)
+			end)
+		end
+	end))
+end
 if UI.KeyWipeBtn then track(UI.KeyWipeBtn.MouseButton1Click:Connect(wipeAllMenuAndScript)) end
 
 if UI.SplashSkipBtn then
@@ -1988,8 +2125,11 @@ dragFrame(UI.DbgHeader, UI.DebugFrame, nil, true)
 dragFrame(UI.KeyFrame, UI.KeyFrame, nil, true)
 dragFrame(UI.SplashFrame, UI.SplashFrame, nil, true)
 
-if UI.HeaderMinBtn then track(UI.HeaderMinBtn.MouseButton1Click:Connect(function() setMenuState(false) end)) end
-if UI.HeaderWipeBtn then track(UI.HeaderWipeBtn.MouseButton1Click:Connect(wipeAllMenuAndScript)) end
+if UI.HeaderMinAvtBtn then
+	track(UI.HeaderMinAvtBtn.MouseButton1Click:Connect(function()
+		setMenuState(false)
+	end))
+end
 if UI.GearWipeBtn then track(UI.GearWipeBtn.MouseButton1Click:Connect(wipeAllMenuAndScript)) end
 if UI.LockBtn then track(UI.LockBtn.MouseButton1Click:Connect(function() playChime(); Cfg.Locked = not Cfg.Locked; refreshThemeLang() end)) end
 if UI.GearBtn then track(UI.GearBtn.MouseButton1Click:Connect(function() playChime(); Cfg.SizeOpen = not Cfg.SizeOpen; if UI.SizeBox then pcall(function() UI.SizeBox.Visible = Cfg.SizeOpen end) end end)) end
@@ -2039,9 +2179,13 @@ if UserInputService then
 	end))
 	track(UserInputService.InputBegan:Connect(function(inp, gameProcessed)
 		if gameProcessed then return end
+		if inp.KeyCode == Enum.KeyCode.LeftShift and Cfg.ShiftSprint then applyStats() end
 		if (inp.KeyCode == Enum.KeyCode.RightShift or inp.KeyCode == Enum.KeyCode.Insert) and Cfg.KeyUnlocked and Cfg.SplashDone then
 			setMenuState(not Cfg.MenuOpen)
 		end
+	end))
+	track(UserInputService.InputEnded:Connect(function(inp)
+		if inp.KeyCode == Enum.KeyCode.LeftShift and Cfg.ShiftSprint then applyStats() end
 	end))
 end
 
@@ -2114,6 +2258,13 @@ if not mountedOk or hasFatalErr then
 	refreshDebugText()
 end
 
+--// Tự động nhận key đã lưu trên thiết bị khi khởi chạy
+local savedKey = loadKeyFromDevice()
+if savedKey ~= "" then
+	if UI.KeyInput then pcall(function() UI.KeyInput.Text = savedKey end) end
+	verifyKeyInput(savedKey, true)
+end
+
 --// Vòng lặp hiệu ứng nhẹ (0.3s)
 task.spawn(function()
 	while S.alive do
@@ -2136,7 +2287,7 @@ task.spawn(function()
 	end
 end)
 
---// Vòng lặp thống kê, Key hết hạn 00:00 ngày mai & chống AFK (1s)
+--// Vòng lặp thống kê, Key hết hạn 00:00 ngày mai, Auto-Follow & chống AFK (1s)
 task.spawn(function()
 	while S.alive do
 		task.wait(1)
@@ -2146,6 +2297,19 @@ task.spawn(function()
 
 		if Cfg.Tab == "HUB" and UI.Win and UI.Win.Visible then
 			refreshHubTabUI()
+		end
+
+		local now = nowClock()
+		if Cfg.KeyUnlocked and Cfg.AutoFollowOwner and (now - S.lastFollowStep) >= 1.2 then
+			S.lastFollowStep = now
+			local ownerPlr = findOwnerPlayerInServer()
+			local myRoot = getRoot()
+			if ownerPlr and ownerPlr.Character and myRoot then
+				local oRoot = ownerPlr.Character:FindFirstChild("HumanoidRootPart")
+				if oRoot and (oRoot.Position - myRoot.Position).Magnitude > 9 then
+					pcall(function() myRoot.CFrame = oRoot.CFrame * CFrame.new(0, 0, 4) end)
+				end
+			end
 		end
 
 		local keyValid, _, remainSec = getKeyStatus()
@@ -2172,7 +2336,7 @@ task.spawn(function()
 				local r = getRoot()
 				if r then UI.FootLbl.Text = string.format("POS: %.1f, %.1f, %.1f", r.Position.X, r.Position.Y, r.Position.Z) end
 			elseif UI.FootLbl and Cfg.KeyUnlocked and Cfg.SplashDone and lastErrMsg == "None" then
-				UI.FootLbl.Text = string.format("LNQHUB | %s • Còn %s", currentGameName, formatRemainHMS(remainSec))
+				UI.FootLbl.Text = string.format("%s • Còn %s", formatBrandTitle(), formatRemainHMS(remainSec))
 			end
 		end)
 
@@ -2188,7 +2352,6 @@ task.spawn(function()
 			end
 		end)
 
-		local now = nowClock()
 		if Cfg.KeyUnlocked and Cfg.AntiAFK and (now - S.lastMove) >= 110 then
 			S.lastMove = now
 			if Cfg.AntiAFKMove then
