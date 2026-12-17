@@ -1,4 +1,4 @@
---// LNQHUB | FULL SCRIPT + 12 ANIM PACKS + INSTANT EMOTE/DANCE v7.9.8 (No Avatar, No Shop, Low-Lag Core)
+--// LNQHUB | DEDICATED ANIM TAB + DETAIL SUBMENU (WALK, RUN, SWIM, JUMP...) v7.9.9
 local function nowClock()
 	return os.clock()
 end
@@ -85,8 +85,8 @@ local function runStep(stepName, fn)
 	return true, nil
 end
 
-local GUI_NAME = "LNQHUB_CORE_V798"
-local DEBUG_GUI_NAME = "LNQHUB_DEBUG_V798"
+local GUI_NAME = "LNQHUB_CORE_V799"
+local DEBUG_GUI_NAME = "LNQHUB_DEBUG_V799"
 
 local function getPlayerGui()
 	if not LocalPlayer then return nil end
@@ -162,7 +162,7 @@ local function clearGuis()
 	end
 end
 
---// 12 Gói Animation có tên hình ảnh/phong cách animation + nút bấm đổi ngay
+--// 12 Gói Animation chi tiết từng trạng thái (Idle, Walk, Run, Jump, Fall, Climb, Swim)
 local AnimPackLibrary = {
 	{
 		key = "Ninja",
@@ -322,43 +322,24 @@ local AnimPackLibrary = {
 	}
 }
 
+--// Danh sách trạng thái chi tiết để chọn riêng từng cái trong menu phụ
+local AnimSlotDefs = {
+	{ field = "idle", cfgKey = "AnimIdleId", labelKey = "AnimIdleLabel", vi = "🧍 Đứng yên (Idle)", en = "🧍 Idle" },
+	{ field = "walk", cfgKey = "AnimWalkId", labelKey = "AnimWalkLabel", vi = "🚶 Đi bộ (Walk)", en = "🚶 Walk" },
+	{ field = "run", cfgKey = "AnimRunId", labelKey = "AnimRunLabel", vi = "🏃 Chạy nhanh (Run)", en = "🏃 Run" },
+	{ field = "jump", cfgKey = "AnimJumpId", labelKey = "AnimJumpLabel", vi = "🦘 Nhảy lên (Jump)", en = "🦘 Jump" },
+	{ field = "fall", cfgKey = "AnimFallId", labelKey = "AnimFallLabel", vi = "🪂 Rơi xuống (Fall)", en = "🪂 Fall" },
+	{ field = "climb", cfgKey = "AnimClimbId", labelKey = "AnimClimbLabel", vi = "🧗 Leo trèo (Climb)", en = "🧗 Climb" },
+	{ field = "swim", cfgKey = "AnimSwimId", labelKey = "AnimSwimLabel", vi = "🏊 Bơi lội (Swim)", en = "🏊 Swim" }
+}
+
 --// Danh sách Emote / Dance: Vẫy tay, Cười, Nhảy múa — bấm phát chạy ngay
 local EmoteLibrary = {
-	{
-		key = "Wave",
-		viName = "👋 Vẫy tay chào (Wave)",
-		enName = "👋 Wave hello",
-		animId = "rbxassetid://507770239",
-		looped = false
-	},
-	{
-		key = "Cheer",
-		viName = "😄 Cười reo hò (Cheer)",
-		enName = "😄 Cheer & laugh",
-		animId = "rbxassetid://507770677",
-		looped = false
-	},
-	{
-		key = "Dance1",
-		viName = "💃 Nhảy múa nhịp 1 (Dance 1)",
-		enName = "💃 Dance groove 1",
-		animId = "rbxassetid://507771019",
-		looped = true
-	},
-	{
-		key = "Dance2",
-		viName = "🕺 Nhảy múa nhịp 2 (Dance 2)",
-		enName = "🕺 Dance groove 2",
-		animId = "rbxassetid://507776043",
-		looped = true
-	},
-	{
-		key = "Dance3",
-		viName = "✨ Nhảy múa nhịp 3 (Dance 3)",
-		enName = "✨ Dance groove 3",
-		animId = "rbxassetid://507777268",
-		looped = true
-	}
+	{ key = "Wave", viName = "👋 Vẫy tay chào (Wave)", enName = "👋 Wave hello", animId = "rbxassetid://507770239", looped = false },
+	{ key = "Cheer", viName = "😄 Cười reo hò (Cheer)", enName = "😄 Cheer & laugh", animId = "rbxassetid://507770677", looped = false },
+	{ key = "Dance1", viName = "💃 Nhảy múa nhịp 1 (Dance 1)", enName = "💃 Dance groove 1", animId = "rbxassetid://507771019", looped = true },
+	{ key = "Dance2", viName = "🕺 Nhảy múa nhịp 2 (Dance 2)", enName = "🕺 Dance groove 2", animId = "rbxassetid://507776043", looped = true },
+	{ key = "Dance3", viName = "✨ Nhảy múa nhịp 3 (Dance 3)", enName = "✨ Dance groove 3", animId = "rbxassetid://507777268", looped = true }
 }
 
 --// Chủ đề 12 tháng
@@ -385,7 +366,7 @@ local FxLevels = {
 
 local function realDateTable()
 	local ok, t = pcall(function() return os.date("*t") end)
-	return (ok and type(t) == "table") and t or { year = 2026, month = 12, day = 18, hour = 2, min = 41, sec = 0 }
+	return (ok and type(t) == "table") and t or { year = 2026, month = 12, day = 18, hour = 2, min = 48, sec = 0 }
 end
 
 local function realMonth()
@@ -394,22 +375,24 @@ local function realMonth()
 end
 
 local Cfg = {
-	MenuOpen = true, DebugOpen = false, SizeOpen = false, Locked = false,
-	Tab = "AFK", Lang = "VI", MonthMode = 0, MonthFX = true, MonthFxLevel = 2,
+	MenuOpen = true, DebugOpen = false, SizeOpen = false, AnimDetailOpen = false, Locked = false,
+	Tab = "ANIM", Lang = "VI", MonthMode = 0, MonthFX = true, MonthFxLevel = 2,
 	NeonBoost = true, SplashDone = false, W = 680, H = 360, ResetOnDeath = true,
 	AntiAFK = true, AntiAFKMove = true, AutoSpinCam = true, KeepAliveChat = false, AutoRejoin = false, Chime = true,
 	UltraLowGFX = false, CleanFXAndProps = false, EcoAndSound = false, LiteTextures = false, FpsCap = false, FpsCapVal = 60,
 	Speed = false, SpeedVal = 28, Jump = false, JumpVal = 65, LockStats = false,
 	Fly = false, FlySpeed = 48, Noclip = false, InfJump = false, SafeBody = false,
 	TPPos = Vector3.new(0, 10, 0), TpIndex = 1,
-	AnimMod = false, AnimActiveLabel = "🥷 Ninja — Lướt nhẹ & Tàng hình",
-	AnimIdleId = "rbxassetid://656117400",
-	AnimWalkId = "rbxassetid://656121766",
-	AnimRunId = "rbxassetid://656118852",
-	AnimJumpId = "rbxassetid://656117878",
-	AnimFallId = "rbxassetid://656115606",
-	AnimClimbId = "rbxassetid://656114359",
-	AnimSwimId = "rbxassetid://656119721",
+	AnimMod = false,
+	SelectedPackKey = "Ninja",
+	AnimActiveLabel = "🥷 Ninja — Lướt nhẹ & Tàng hình",
+	AnimIdleId = "rbxassetid://656117400", AnimIdleLabel = "Ninja",
+	AnimWalkId = "rbxassetid://656121766", AnimWalkLabel = "Ninja",
+	AnimRunId = "rbxassetid://656118852", AnimRunLabel = "Ninja",
+	AnimJumpId = "rbxassetid://656117878", AnimJumpLabel = "Ninja",
+	AnimFallId = "rbxassetid://656115606", AnimFallLabel = "Ninja",
+	AnimClimbId = "rbxassetid://656114359", AnimClimbLabel = "Ninja",
+	AnimSwimId = "rbxassetid://656119721", AnimSwimLabel = "Ninja",
 	BrightAndNoFog = false, HideNames = false, MaxZoom = false, ShowPos = false, ClearAtmo = false
 }
 
@@ -438,7 +421,7 @@ end
 local S = {
 	alive = true, afkSec = 0, lastMove = nowClock(), lastChat = nowClock(),
 	lastFxSpawn = 0, lastSplashSpawn = 0, fpsFrames = 0, fpsLast = nowClock(), fps = 60,
-	conns = {}, syncers = {}, updaters = {},
+	conns = {}, syncers = {}, updaters = {}, detailUpdaters = {},
 	flyVel = nil, flyGyro = nil, litSaved = nil, partBackup = {}, texBackup = {}, animBackup = {},
 	activeEmoteTrack = nil, lastEmoteKey = nil
 }
@@ -450,7 +433,7 @@ for k, fn in pairs(_G) do
 end
 clearGuis()
 
-_G.LNQHUB_V798_CLEANUP = function()
+_G.LNQHUB_V799_CLEANUP = function()
 	S.alive = false
 	for _, c in ipairs(S.conns) do pcall(function() c:Disconnect() end) end
 	if S.flyVel then pcall(function() S.flyVel:Destroy() end) end
@@ -526,7 +509,7 @@ addStroke(UI.SplashFrame, vibrantAccent(curTheme(), 0.05), 2.2)
 applySeasonalGradient(UI.SplashFrame, curTheme())
 
 UI.SplashFxLayer = createInst("Frame", { Name = "SplashFxLayer", Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 81 }, UI.SplashFrame)
-UI.SplashTitle = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 34), Position = UDim2.new(0, 12, 0, 22), BackgroundTransparency = 1, Text = curTheme().Icon .. " LNQHUB v7.9.8 • " .. monthStr(curMonth()), TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 83 }, UI.SplashFrame)
+UI.SplashTitle = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 34), Position = UDim2.new(0, 12, 0, 22), BackgroundTransparency = 1, Text = curTheme().Icon .. " LNQHUB v7.9.9 • " .. monthStr(curMonth()), TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 83 }, UI.SplashFrame)
 UI.SplashSub = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 22), Position = UDim2.new(0, 12, 0, 58), BackgroundTransparency = 1, Text = seasonVibeText(curMonth()), TextColor3 = curTheme().Stroke, Font = Enum.Font.GothamBold, TextSize = 11, ZIndex = 83 }, UI.SplashFrame)
 
 local splashBarBg = createInst("Frame", { Size = UDim2.new(1, -40, 0, 12), Position = UDim2.new(0, 20, 0, 98), BackgroundColor3 = curTheme().Card, BorderSizePixel = 0, ZIndex = 83 }, UI.SplashFrame)
@@ -593,7 +576,7 @@ UI.DebugFrame = createInst("Frame", { Name = "DebugFinderPanel", AnchorPoint = V
 addCorner(UI.DebugFrame, 10)
 addStroke(UI.DebugFrame, Color3.fromRGB(255, 195, 70), 1.5)
 
-UI.DbgHeader = createInst("TextLabel", { Size = UDim2.new(1, -12, 0, 26), Position = UDim2.new(0, 8, 0, 4), BackgroundTransparency = 1, Text = "LNQHUB v7.9.8 — SCRIPT FINDER & SELF-HEAL", TextColor3 = Color3.fromRGB(255, 220, 120), Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 91 }, UI.DebugFrame)
+UI.DbgHeader = createInst("TextLabel", { Size = UDim2.new(1, -12, 0, 26), Position = UDim2.new(0, 8, 0, 4), BackgroundTransparency = 1, Text = "LNQHUB v7.9.9 — SCRIPT FINDER & SELF-HEAL", TextColor3 = Color3.fromRGB(255, 220, 120), Font = Enum.Font.GothamBold, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 91 }, UI.DebugFrame)
 UI.DbgLogBox = createInst("TextBox", { Size = UDim2.new(1, -16, 1, -68), Position = UDim2.new(0, 8, 0, 32), BackgroundColor3 = Color3.fromRGB(10, 12, 18), Text = "", TextColor3 = Color3.fromRGB(220, 235, 255), Font = Enum.Font.Code, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, ClearTextOnFocus = false, MultiLine = true, Editable = false, ZIndex = 91 }, UI.DebugFrame)
 addCorner(UI.DbgLogBox, 6)
 
@@ -679,7 +662,7 @@ applySeasonalGradient(UI.Header, curTheme())
 UI.SeasonRibbon = createInst("Frame", { Name = "SeasonalTopAccent", Size = UDim2.new(1, -28, 0, 2), Position = UDim2.new(0, 14, 1, -2), BackgroundColor3 = curTheme().Stroke, BorderSizePixel = 0, ZIndex = 5 }, UI.Header)
 addCorner(UI.SeasonRibbon, 1)
 
-UI.TitleLbl = createInst("TextLabel", { Size = UDim2.new(1, -138, 1, 0), Position = UDim2.new(0, 12, 0, 0), BackgroundTransparency = 1, Text = curTheme().Icon .. " LNQHUB v7.9.8 • " .. monthStr(curMonth()), TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5 }, UI.Header)
+UI.TitleLbl = createInst("TextLabel", { Size = UDim2.new(1, -138, 1, 0), Position = UDim2.new(0, 12, 0, 0), BackgroundTransparency = 1, Text = curTheme().Icon .. " LNQHUB v7.9.9 • " .. monthStr(curMonth()), TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5 }, UI.Header)
 
 UI.BugBtn = createInst("TextButton", { Size = UDim2.new(0, 42, 0, 24), Position = UDim2.new(1, -120, 0.5, -12), BackgroundColor3 = Color3.fromRGB(220, 155, 35), Text = "BUG", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6 }, UI.Header)
 addCorner(UI.BugBtn, 6)
@@ -718,12 +701,14 @@ UI.FpsLbl = createInst("TextLabel", { Size = UDim2.new(0.12, 0, 1, 0), Position 
 UI.MountLbl = createInst("TextLabel", { Size = UDim2.new(0.15, 0, 1, 0), Position = UDim2.new(0.84, 0, 0, 0), BackgroundTransparency = 1, Text = "UI: " .. tostring(activeMountName), TextColor3 = curTheme().Text, Font = Enum.Font.Code, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4 }, UI.StatsBar)
 
 local TabBar = createInst("Frame", { Size = UDim2.new(1, -16, 0, 24), Position = UDim2.new(0, 8, 0, 78), BackgroundTransparency = 1, ZIndex = 3 }, UI.Win)
-createInst("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4) }, TabBar)
+createInst("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 3) }, TabBar)
 
+--// Tag riêng ANIM nằm ngay trên thanh tab
 local TabDefs = {
 	{ id = "AFK", vi = "AFK", en = "AFK" },
 	{ id = "OPT", vi = "Tối ưu FPS", en = "FPS Boost" },
 	{ id = "CHR", vi = "Nhân vật", en = "Character" },
+	{ id = "ANIM", vi = "ANIM", en = "ANIM" },
 	{ id = "ENV", vi = "Môi trường & UI", en = "World & UI" }
 }
 
@@ -734,12 +719,16 @@ UI.LockBtn = createInst("TextButton", { Size = UDim2.new(0, 92, 1, 0), Position 
 addCorner(UI.LockBtn, 6)
 addStroke(UI.LockBtn, curTheme().Stroke, 0.8)
 
-UI.FootLbl = createInst("TextLabel", { Size = UDim2.new(1, -98, 1, 0), Position = UDim2.new(0, 98, 0, 0), BackgroundColor3 = Color3.fromRGB(16, 18, 24), BackgroundTransparency = 0.08, Text = "LNQHUB v7.9.8 Ready", TextColor3 = Color3.fromRGB(245, 248, 255), Font = Enum.Font.Code, TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 9 }, BottomBar)
+UI.FootLbl = createInst("TextLabel", { Size = UDim2.new(1, -98, 1, 0), Position = UDim2.new(0, 98, 0, 0), BackgroundColor3 = Color3.fromRGB(16, 18, 24), BackgroundTransparency = 0.08, Text = "LNQHUB v7.9.9 Ready", TextColor3 = Color3.fromRGB(245, 248, 255), Font = Enum.Font.Code, TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 9 }, BottomBar)
 addCorner(UI.FootLbl, 6)
 addStroke(UI.FootLbl, curTheme().Stroke, 0.9)
 
 local function openTab(id)
 	Cfg.Tab = id
+	if id ~= "ANIM" then
+		Cfg.AnimDetailOpen = false
+		if UI.AnimDetailPanel then pcall(function() UI.AnimDetailPanel.Visible = false end) end
+	end
 	local t = curTheme()
 	local acc = vibrantAccent(t, 0.04)
 	for k, b in pairs(TabBtns) do
@@ -755,7 +744,7 @@ local function openTab(id)
 end
 
 for _, td in ipairs(TabDefs) do
-	local b = createInst("TextButton", { Size = UDim2.new(0.244, 0, 1, 0), BackgroundColor3 = curTheme().Card, Text = Cfg.Lang == "EN" and td.en or td.vi, TextColor3 = Color3.fromRGB(190, 198, 218), Font = Enum.Font.GothamBold, TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4 }, TabBar)
+	local b = createInst("TextButton", { Size = UDim2.new(0.194, 0, 1, 0), BackgroundColor3 = curTheme().Card, Text = Cfg.Lang == "EN" and td.en or td.vi, TextColor3 = Color3.fromRGB(190, 198, 218), Font = Enum.Font.GothamBold, TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4 }, TabBar)
 	addCorner(b, 7)
 	addStroke(b, curTheme().Stroke, 0.7)
 	TabBtns[td.id] = b
@@ -860,7 +849,7 @@ local function makeNumberInputRow(page, viText, enText, initVal, minVal, maxVal,
 	end)
 end
 
---// Tối ưu, Nhân vật, 12 Gói Animation & Emote/Dance (Không Avatar, Không Shop)
+--// Tối ưu, Nhân vật, Mod Animation & Emote/Dance
 local function saveLit()
 	if not S.litSaved and Lighting then
 		pcall(function()
@@ -1065,21 +1054,39 @@ local function applyFullAnimationMod(en)
 	end
 end
 
+local function applySingleAnimSlot(pack, slotDef)
+	if not pack or not slotDef then return end
+	local animId = pack[slotDef.field]
+	if not animId or animId == "" then return end
+	Cfg[slotDef.cfgKey] = animId
+	Cfg[slotDef.labelKey] = pack.key
+	Cfg.AnimMod = true
+	applyFullAnimationMod(true)
+	if UI.FootLbl then
+		pcall(function()
+			UI.FootLbl.Text = string.format("%s -> %s", slotDef.field:upper(), pack.key)
+		end)
+	end
+	for _, fn in ipairs(S.detailUpdaters) do pcall(fn) end
+end
+
 local function applyAnimPackCard(card)
 	if not card then return end
+	Cfg.SelectedPackKey = card.key
 	Cfg.AnimActiveLabel = Cfg.Lang == "EN" and card.enName or card.viName
-	Cfg.AnimIdleId = card.idle
-	Cfg.AnimWalkId = card.walk
-	Cfg.AnimRunId = card.run
-	Cfg.AnimJumpId = card.jump
-	Cfg.AnimFallId = card.fall
-	Cfg.AnimClimbId = card.climb
-	Cfg.AnimSwimId = card.swim
+	Cfg.AnimIdleId = card.idle; Cfg.AnimIdleLabel = card.key
+	Cfg.AnimWalkId = card.walk; Cfg.AnimWalkLabel = card.key
+	Cfg.AnimRunId = card.run; Cfg.AnimRunLabel = card.key
+	Cfg.AnimJumpId = card.jump; Cfg.AnimJumpLabel = card.key
+	Cfg.AnimFallId = card.fall; Cfg.AnimFallLabel = card.key
+	Cfg.AnimClimbId = card.climb; Cfg.AnimClimbLabel = card.key
+	Cfg.AnimSwimId = card.swim; Cfg.AnimSwimLabel = card.key
 	Cfg.AnimMod = true
 	applyFullAnimationMod(true)
 	if UI.FootLbl then
 		pcall(function() UI.FootLbl.Text = "Anim: " .. tostring(Cfg.AnimActiveLabel) end)
 	end
+	for _, fn in ipairs(S.detailUpdaters) do pcall(fn) end
 end
 
 local function stopCurrentEmote()
@@ -1210,7 +1217,7 @@ if LocalPlayer then
 	end))
 end
 
---// Mục AFK, OPT, CHR (Kèm Emote/Dance Bấm Phát Chạy Ngay + 12 Gói Animation)
+--// Tab AFK, OPT, CHR (Emote/Dance + phím tắt mở tag ANIM)
 makeToggle(TabPages.AFK, "1. Anti-AFK chống kick + Giữ luôn bật", "1. Anti-AFK + Guarded ON", Cfg.AntiAFK, 1, function(v) Cfg.AntiAFK = v end, function() return Cfg.AntiAFK end)
 makeToggle(TabPages.AFK, "2. Nhảy nhẹ định kỳ chống AFK", "2. Periodic micro-jump AFK", Cfg.AntiAFKMove, 2, function(v) Cfg.AntiAFKMove = v; S.lastMove = nowClock() end, function() return Cfg.AntiAFKMove end)
 makeToggle(TabPages.AFK, "3. Tự xoay camera nhẹ định kỳ", "3. Gentle periodic camera spin", Cfg.AutoSpinCam, 3, function(v) Cfg.AutoSpinCam = v end, function() return Cfg.AutoSpinCam end)
@@ -1256,25 +1263,253 @@ makeAction(TabPages.CHR, "15. Đặt lại chỉ số (Walk 16 / Jump 50)", "15.
 	for _, fn in ipairs(S.syncers) do pcall(fn) end
 end)
 makeAction(TabPages.CHR, "16. Hồi sinh nhân vật ngay", "16. Instant respawn", "Hồi sinh", "Respawn", 16, function() local h = getHum(); if h then pcall(function() h.Health = 0 end) end end)
-
---// Cụm nút Emote / Dance (nhảy múa, vẫy tay, cười) bấm phát chạy ngay
-makeAction(TabPages.CHR, "17. Dừng Emote / Dance đang chạy", "17. Stop running Emote / Dance", "Dừng", "Stop", 17, stopCurrentEmote)
+makeAction(TabPages.CHR, "17. Mở nhanh Tag ANIM & Menu chi tiết", "17. Open ANIM tab & detail menu", "Mở ANIM", "Open ANIM", 17, function()
+	openTab("ANIM")
+	Cfg.AnimDetailOpen = true
+	if UI.AnimDetailPanel then pcall(function() UI.AnimDetailPanel.Visible = true end) end
+	for _, fn in ipairs(S.detailUpdaters) do pcall(fn) end
+end)
+makeAction(TabPages.CHR, "18. Dừng Emote / Dance đang chạy", "18. Stop running Emote / Dance", "Dừng", "Stop", 18, stopCurrentEmote)
 
 for eIdx, em in ipairs(EmoteLibrary) do
-	makeAction(TabPages.CHR, em.viName, em.enName, "Chạy ngay", "Play Now", 17 + eIdx, function()
+	makeAction(TabPages.CHR, em.viName, em.enName, "Chạy ngay", "Play Now", 18 + eIdx, function()
 		playQuickEmote(em)
 	end)
 end
 
-local emoteOffset = 17 + #EmoteLibrary
-
-makeToggle(TabPages.CHR, tostring(emoteOffset + 1) .. ". Bật / Tắt Mod toàn bộ Animation", tostring(emoteOffset + 1) .. ". Toggle Full Animation Mod", Cfg.AnimMod, emoteOffset + 1, function(v)
+--// Tag ANIM riêng + Menu phụ chi tiết từng trạng thái (Walk, Run, Jump, Fall, Climb, Swim, Idle)
+makeToggle(TabPages.ANIM, "Bật / Tắt Mod Animation hiện tại", "Toggle Current Animation Mod", Cfg.AnimMod, 1, function(v)
 	Cfg.AnimMod = v
 	applyFullAnimationMod(v)
 end, function() return Cfg.AnimMod end)
 
+local activeMixRow = createInst("Frame", { Size = UDim2.new(1, -4, 0, 26), BackgroundColor3 = curTheme().Card, LayoutOrder = 2, ZIndex = 5 }, TabPages.ANIM)
+addCorner(activeMixRow, 7)
+addStroke(activeMixRow, curTheme().Stroke, 0.8)
+
+local activeMixLbl = createInst("TextLabel", {
+	Size = UDim2.new(1, -12, 1, 0),
+	Position = UDim2.new(0, 8, 0, 0),
+	BackgroundTransparency = 1,
+	Text = "",
+	TextColor3 = curTheme().Stroke,
+	Font = Enum.Font.Code,
+	TextSize = 8,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	ZIndex = 6
+}, activeMixRow)
+
+local function refreshMixSummary()
+	pcall(function()
+		activeMixRow.BackgroundColor3 = curTheme().Card
+		activeMixLbl.TextColor3 = curTheme().Stroke
+		activeMixLbl.Text = string.format(
+			"Walk:%s | Run:%s | Swim:%s | Jump:%s | Climb:%s",
+			Cfg.AnimWalkLabel, Cfg.AnimRunLabel, Cfg.AnimSwimLabel, Cfg.AnimJumpLabel, Cfg.AnimClimbLabel
+		)
+	end)
+end
+table.insert(S.detailUpdaters, refreshMixSummary)
+
+--// Menu phụ chi tiết khi ấn bật vào animation nào đó
+UI.AnimDetailPanel = createInst("Frame", {
+	Name = "AnimDetailSubmenu",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Size = UDim2.new(0, 440, 0, 272),
+	Position = UDim2.new(0.5, 0, 0.54, 0),
+	BackgroundColor3 = curTheme().Bg,
+	BorderSizePixel = 0,
+	Active = true,
+	Visible = false,
+	ZIndex = 50
+}, UI.Win)
+addCorner(UI.AnimDetailPanel, 12)
+addStroke(UI.AnimDetailPanel, vibrantAccent(curTheme(), 0.12), 2)
+
+local detailHeader = createInst("Frame", {
+	Size = UDim2.new(1, 0, 0, 34),
+	BackgroundColor3 = curTheme().Header,
+	BorderSizePixel = 0,
+	ZIndex = 51
+}, UI.AnimDetailPanel)
+addCorner(detailHeader, 12)
+applySeasonalGradient(detailHeader, curTheme())
+
+local detailTitle = createInst("TextLabel", {
+	Size = UDim2.new(1, -135, 1, 0),
+	Position = UDim2.new(0, 10, 0, 0),
+	BackgroundTransparency = 1,
+	Text = "",
+	TextColor3 = curTheme().Text,
+	Font = Enum.Font.GothamBlack,
+	TextSize = 10,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	ZIndex = 52
+}, detailHeader)
+
+local detailApplyAllBtn = createInst("TextButton", {
+	Size = UDim2.new(0, 68, 0, 22),
+	Position = UDim2.new(1, -104, 0.5, -11),
+	BackgroundColor3 = Color3.fromRGB(46, 175, 110),
+	Text = "Đổi cả bộ",
+	TextColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.GothamBold,
+	TextSize = 9,
+	ZIndex = 52
+}, detailHeader)
+addCorner(detailApplyAllBtn, 6)
+
+local detailCloseBtn = createInst("TextButton", {
+	Size = UDim2.new(0, 26, 0, 22),
+	Position = UDim2.new(1, -32, 0.5, -11),
+	BackgroundColor3 = Color3.fromRGB(165, 55, 65),
+	Text = "✕",
+	TextColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.GothamBold,
+	TextSize = 10,
+	ZIndex = 52
+}, detailHeader)
+addCorner(detailCloseBtn, 6)
+
+local detailScroll = createInst("ScrollingFrame", {
+	Size = UDim2.new(1, -12, 1, -44),
+	Position = UDim2.new(0, 6, 0, 38),
+	BackgroundTransparency = 1,
+	ScrollBarThickness = 3,
+	CanvasSize = UDim2.new(0, 0, 0, 0),
+	BorderSizePixel = 0,
+	ZIndex = 51
+}, UI.AnimDetailPanel)
+
+local detailLayout = createInst("UIListLayout", {
+	Padding = UDim.new(0, 4),
+	SortOrder = Enum.SortOrder.LayoutOrder
+}, detailScroll)
+
+if detailLayout then
+	track(detailLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		pcall(function() detailScroll.CanvasSize = UDim2.new(0, 0, 0, detailLayout.AbsoluteContentSize.Y + 8) end)
+	end))
+end
+
+local function getPackByKey(key)
+	for _, p in ipairs(AnimPackLibrary) do
+		if p.key == key then return p end
+	end
+	return AnimPackLibrary[1]
+end
+
+local detailSlotRows = {}
+for sIdx, slotDef in ipairs(AnimSlotDefs) do
+	local sRow = createInst("Frame", {
+		Size = UDim2.new(1, -4, 0, 30),
+		BackgroundColor3 = curTheme().Card,
+		LayoutOrder = sIdx,
+		ZIndex = 52
+	}, detailScroll)
+	addCorner(sRow, 7)
+	addStroke(sRow, curTheme().Stroke, 0.7)
+
+	local sLbl = createInst("TextLabel", {
+		Size = UDim2.new(1, -148, 1, 0),
+		Position = UDim2.new(0, 8, 0, 0),
+		BackgroundTransparency = 1,
+		Text = "",
+		TextColor3 = curTheme().Text,
+		Font = Enum.Font.GothamSemibold,
+		TextSize = 9,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 53
+	}, sRow)
+
+	local sCurTag = createInst("TextLabel", {
+		Size = UDim2.new(0, 64, 1, 0),
+		Position = UDim2.new(1, -138, 0, 0),
+		BackgroundTransparency = 1,
+		Text = "",
+		TextColor3 = Color3.fromRGB(115, 230, 165),
+		Font = Enum.Font.Code,
+		TextSize = 8,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 53
+	}, sRow)
+
+	local sPickBtn = createInst("TextButton", {
+		Size = UDim2.new(0, 62, 0, 20),
+		Position = UDim2.new(1, -68, 0.5, -10),
+		BackgroundColor3 = vibrantAccent(curTheme(), 0.05),
+		Text = "Chọn",
+		TextColor3 = Color3.new(1, 1, 1),
+		Font = Enum.Font.GothamBold,
+		TextSize = 9,
+		ZIndex = 53
+	}, sRow)
+	addCorner(sPickBtn, 5)
+
+	track(sPickBtn.MouseButton1Click:Connect(function()
+		playChime()
+		applySingleAnimSlot(getPackByKey(Cfg.SelectedPackKey), slotDef)
+	end))
+
+	table.insert(detailSlotRows, { row = sRow, lbl = sLbl, curTag = sCurTag, pickBtn = sPickBtn, slotDef = slotDef })
+end
+
+local function refreshDetailMenu()
+	local pack = getPackByKey(Cfg.SelectedPackKey)
+	local t = curTheme()
+	local acc = vibrantAccent(t, 0.05)
+	pcall(function()
+		UI.AnimDetailPanel.BackgroundColor3 = t.Bg
+		detailHeader.BackgroundColor3 = t.Header
+		applySeasonalGradient(detailHeader, t)
+		detailTitle.Text = (Cfg.Lang == "EN" and "Detail: " or "Chi tiết: ") .. (Cfg.Lang == "EN" and pack.enName or pack.viName)
+		detailApplyAllBtn.Text = Cfg.Lang == "EN" and "Apply All" or "Đổi cả bộ"
+		for _, item in ipairs(detailSlotRows) do
+			item.row.BackgroundColor3 = t.Card
+			item.lbl.Text = Cfg.Lang == "EN" and item.slotDef.en or item.slotDef.vi
+			item.lbl.TextColor3 = t.Text
+			item.curTag.Text = "[" .. tostring(Cfg[item.slotDef.labelKey]) .. "]"
+			item.pickBtn.Text = Cfg.Lang == "EN" and "Pick" or "Chọn"
+			item.pickBtn.BackgroundColor3 = acc
+		end
+	end)
+	refreshMixSummary()
+end
+
+table.insert(S.detailUpdaters, refreshDetailMenu)
+
+local function openAnimDetailForPack(card)
+	if not card then return end
+	Cfg.SelectedPackKey = card.key
+	Cfg.AnimDetailOpen = true
+	if UI.AnimDetailPanel then
+		pcall(function() UI.AnimDetailPanel.Visible = true end)
+	end
+	refreshDetailMenu()
+end
+
+if detailApplyAllBtn then
+	track(detailApplyAllBtn.MouseButton1Click:Connect(function()
+		playChime()
+		applyAnimPackCard(getPackByKey(Cfg.SelectedPackKey))
+		for _, fn in ipairs(S.syncers) do pcall(fn) end
+	end))
+end
+
+if detailCloseBtn then
+	track(detailCloseBtn.MouseButton1Click:Connect(function()
+		playChime()
+		Cfg.AnimDetailOpen = false
+		if UI.AnimDetailPanel then pcall(function() UI.AnimDetailPanel.Visible = false end) end
+	end))
+end
+
 for idx, card in ipairs(AnimPackLibrary) do
-	local row = createInst("Frame", { Size = UDim2.new(1, -4, 0, 36), BackgroundColor3 = curTheme().Card, LayoutOrder = emoteOffset + 1 + idx, ZIndex = 5 }, TabPages.CHR)
+	local row = createInst("Frame", { Size = UDim2.new(1, -4, 0, 36), BackgroundColor3 = curTheme().Card, LayoutOrder = 2 + idx, ZIndex = 5 }, TabPages.ANIM)
 	addCorner(row, 8)
 	addStroke(row, curTheme().Stroke, 0.8)
 
@@ -1289,7 +1524,7 @@ for idx, card in ipairs(AnimPackLibrary) do
 	addCorner(thumb, 6)
 
 	local lbl = createInst("TextLabel", {
-		Size = UDim2.new(1, -108, 1, 0),
+		Size = UDim2.new(1, -162, 1, 0),
 		Position = UDim2.new(0, 40, 0, 0),
 		BackgroundTransparency = 1,
 		Text = Cfg.Lang == "EN" and card.enName or card.viName,
@@ -1301,20 +1536,38 @@ for idx, card in ipairs(AnimPackLibrary) do
 		ZIndex = 6
 	}, row)
 
-	local btn = createInst("TextButton", {
-		Size = UDim2.new(0, 60, 0, 22),
-		Position = UDim2.new(1, -66, 0.5, -11),
-		BackgroundColor3 = vibrantAccent(curTheme(), 0.05),
-		Text = Cfg.Lang == "EN" and "Apply" or "Đổi ngay",
+	local detailBtn = createInst("TextButton", {
+		Size = UDim2.new(0, 56, 0, 22),
+		Position = UDim2.new(1, -122, 0.5, -11),
+		BackgroundColor3 = Color3.fromRGB(58, 96, 168),
+		Text = Cfg.Lang == "EN" and "Detail" or "Chi tiết",
 		TextColor3 = Color3.new(1, 1, 1),
 		Font = Enum.Font.GothamBold,
 		TextSize = 9,
 		ZIndex = 6
 	}, row)
-	addCorner(btn, 6)
+	addCorner(detailBtn, 6)
 
-	track(btn.MouseButton1Click:Connect(function()
+	local applyBtn = createInst("TextButton", {
+		Size = UDim2.new(0, 52, 0, 22),
+		Position = UDim2.new(1, -60, 0.5, -11),
+		BackgroundColor3 = vibrantAccent(curTheme(), 0.05),
+		Text = Cfg.Lang == "EN" and "All" or "Đổi hết",
+		TextColor3 = Color3.new(1, 1, 1),
+		Font = Enum.Font.GothamBold,
+		TextSize = 9,
+		ZIndex = 6
+	}, row)
+	addCorner(applyBtn, 6)
+
+	track(detailBtn.MouseButton1Click:Connect(function()
 		playChime()
+		openAnimDetailForPack(card)
+	end))
+
+	track(applyBtn.MouseButton1Click:Connect(function()
+		playChime()
+		Cfg.SelectedPackKey = card.key
 		applyAnimPackCard(card)
 		for _, fn in ipairs(S.syncers) do pcall(fn) end
 	end))
@@ -1325,8 +1578,9 @@ for idx, card in ipairs(AnimPackLibrary) do
 			thumb.BackgroundColor3 = curTheme().Bg
 			lbl.Text = Cfg.Lang == "EN" and card.enName or card.viName
 			lbl.TextColor3 = curTheme().Text
-			btn.Text = Cfg.Lang == "EN" and "Apply" or "Đổi ngay"
-			btn.BackgroundColor3 = vibrantAccent(curTheme(), 0.05)
+			detailBtn.Text = Cfg.Lang == "EN" and "Detail" or "Chi tiết"
+			applyBtn.Text = Cfg.Lang == "EN" and "All" or "Đổi hết"
+			applyBtn.BackgroundColor3 = vibrantAccent(curTheme(), 0.05)
 		end)
 	end)
 end
@@ -1386,10 +1640,10 @@ local function refreshThemeLang()
 		if envCtrl then envCtrl.BackgroundColor3 = t.Card end
 		if monthQuickBar then monthQuickBar.BackgroundColor3 = t.Card end
 
-		if UI.TitleLbl then UI.TitleLbl.Text = t.Icon .. " LNQHUB v7.9.8 • " .. monthStr(m) end
+		if UI.TitleLbl then UI.TitleLbl.Text = t.Icon .. " LNQHUB v7.9.9 • " .. monthStr(m) end
 		if UI.DateClockLbl then UI.DateClockLbl.Text = "📅 " .. formatRealDateTime(); UI.DateClockLbl.TextColor3 = t.Stroke end
 
-		if UI.SplashTitle then UI.SplashTitle.Text = t.Icon .. " LNQHUB v7.9.8 • " .. monthStr(m); UI.SplashTitle.TextColor3 = t.Text end
+		if UI.SplashTitle then UI.SplashTitle.Text = t.Icon .. " LNQHUB v7.9.9 • " .. monthStr(m); UI.SplashTitle.TextColor3 = t.Text end
 		if UI.SplashSub then UI.SplashSub.Text = seasonVibeText(m); UI.SplashSub.TextColor3 = t.Stroke end
 		if UI.SplashBarFill then UI.SplashBarFill.BackgroundColor3 = vibrantAccent(t, 0.16) end
 		if UI.SplashSkipBtn then UI.SplashSkipBtn.Text = isEn and "SKIP" or "BỎ QUA"; UI.SplashSkipBtn.BackgroundColor3 = t.Header end
@@ -1425,6 +1679,7 @@ local function refreshThemeLang()
 		for _, td in ipairs(TabDefs) do TabBtns[td.id].Text = isEn and td.en or td.vi end
 	end)
 	for _, fn in ipairs(S.updaters) do pcall(fn) end
+	for _, fn in ipairs(S.detailUpdaters) do pcall(fn) end
 end
 
 for mIdx = 1, 12 do
@@ -1474,7 +1729,7 @@ local function selfHealGui()
 			if UI.MountLbl then UI.MountLbl.Text = "UI: " .. tostring(activeMountName) end
 			if UI.FootLbl and not Cfg.ShowPos then
 				local statusNote = lastErrMsg == "None"
-					and (Cfg.Lang == "EN" and "Emote & Anim Ready" or "Emote & Anim sẵn sàng")
+					and (Cfg.Lang == "EN" and "ANIM Tag & Detail Ready" or "Tag ANIM & Chi tiết sẵn sàng")
 					or lastErrMsg
 				UI.FootLbl.Text = string.format("%s %s | %s", curTheme().Icon, monthStr(curMonth()), statusNote)
 			end
@@ -1486,7 +1741,9 @@ local function setMenuState(open)
 	Cfg.MenuOpen = open
 	if not open then
 		Cfg.SizeOpen = false
+		Cfg.AnimDetailOpen = false
 		if UI.SizeBox then pcall(function() UI.SizeBox.Visible = false end) end
+		if UI.AnimDetailPanel then pcall(function() UI.AnimDetailPanel.Visible = false end) end
 		clearFxItems(UI.FxLayer)
 	end
 	playChime(); selfHealGui()
@@ -1531,6 +1788,7 @@ local function dragFrame(handle, target, onShortTap, allowWhenLocked)
 end
 
 dragFrame(UI.Header, UI.Win, nil, false)
+dragFrame(detailHeader, UI.AnimDetailPanel, nil, true)
 dragFrame(UI.MiniBtn, UI.MiniBtn, function() setMenuState(true) end, true)
 dragFrame(UI.DbgHeader, UI.DebugFrame, nil, true)
 dragFrame(UI.SplashFrame, UI.SplashFrame, nil, true)
@@ -1547,6 +1805,7 @@ if UI.DbgHealBtn then
 			if UI.WInp then UI.WInp.Text = "680" end
 			if UI.HInp then UI.HInp.Text = "360" end
 			if UI.Win then UI.Win.Size = UDim2.new(0, 680, 0, 360); UI.Win.AnchorPoint = Vector2.new(0.5, 0.5); UI.Win.Position = UDim2.new(0.5, 0, 0.5, 0) end
+			if UI.AnimDetailPanel then UI.AnimDetailPanel.AnchorPoint = Vector2.new(0.5, 0.5); UI.AnimDetailPanel.Position = UDim2.new(0.5, 0, 0.54, 0) end
 			if UI.MiniBtn then UI.MiniBtn.Position = UDim2.new(0.02, 0, 0.72, 0) end
 		end)
 		refreshThemeLang(); selfHealGui(); refreshDebugText()
