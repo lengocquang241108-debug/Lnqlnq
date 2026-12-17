@@ -1,4 +1,4 @@
---// LNQHUB | MUSIC (52 TRACKS + SEARCH + MINI PLAYER) + AVATAR TOGGLE + SETTINGS v8.1.2
+--// LNQHUB v8.1.4 | FULL INTEGRATED + NHẠC VIỆT (52 TRACKS) + NO AUTO-PLAY + AVATAR TOGGLE + SETTINGS
 local function nowClock()
 	return os.clock()
 end
@@ -85,8 +85,8 @@ local function runStep(stepName, fn)
 	return true, nil
 end
 
-local GUI_NAME = "LNQHUB_CORE_V812"
-local DEBUG_GUI_NAME = "LNQHUB_DEBUG_V812"
+local GUI_NAME = "LNQHUB_CORE_V814"
+local DEBUG_GUI_NAME = "LNQHUB_DEBUG_V814"
 
 local function getPlayerGui()
 	if not LocalPlayer then return nil end
@@ -188,60 +188,94 @@ local function formatTrackClock(sec)
 	return string.format("%02d:%02d", math.floor(n / 60), n % 60)
 end
 
---// 52 ID nhạc có sẵn
+--// 52 ID nhạc Việt có sẵn
 local MusicLibrary = {
-	{ id = "1843497734", title = "01. Chill Synthwave Night" },
-	{ id = "1837879082", title = "02. Lo-Fi Rainy Window" },
-	{ id = "1846458016", title = "03. Midnight Neon Drive" },
-	{ id = "1836009840", title = "04. Sunny Beach Breeze" },
-	{ id = "1845554017", title = "05. Future Bass Pulse" },
-	{ id = "1837467692", title = "06. Acoustic Morning Coffee" },
-	{ id = "1842241975", title = "07. Cybernetic Rush" },
-	{ id = "1838649040", title = "08. Golden Hour Groove" },
-	{ id = "1846088029", title = "09. Deep Space Drift" },
-	{ id = "1836823421", title = "10. Tropical Paradise Beat" },
-	{ id = "1841459028", title = "11. Urban Street Bounce" },
-	{ id = "1844890123", title = "12. Velvet Lounge Jazz" },
-	{ id = "1839120456", title = "13. Festival Mainstage Drop" },
-	{ id = "1842987654", title = "14. Dreamy Pastel Cloud" },
-	{ id = "1837771234", title = "15. Retro Arcade Fever" },
-	{ id = "1845123789", title = "16. Dark Trap Bassline" },
-	{ id = "1836543210", title = "17. Spring Blossom Waltz" },
-	{ id = "1843987123", title = "18. Tokyo Rooftop Lights" },
-	{ id = "1838234567", title = "19. Funky Disco Strut" },
-	{ id = "1846789012", title = "20. Ambient Starlight" },
-	{ id = "1835987654", title = "21. Summer Poolside Vibe" },
-	{ id = "1841890234", title = "22. Hyperpop Sparkle" },
-	{ id = "1844321987", title = "23. Smooth R&B Late Night" },
-	{ id = "1839456789", title = "24. Epic Adventure Horizon" },
-	{ id = "1842654321", title = "25. Minimal Tech Beat" },
-	{ id = "1837123987", title = "26. Cozy Fireplace Piano" },
-	{ id = "1845789321", title = "27. Electro Club Anthem" },
-	{ id = "1836234890", title = "28. Ocean Waves Chill" },
-	{ id = "1843210987", title = "29. Drift King Phonk" },
-	{ id = "1838901234", title = "30. Happy Pop Sunshine" },
-	{ id = "1846321456", title = "31. Shadow Stealth Pulse" },
-	{ id = "1835678901", title = "32. Autumn Leaf Melody" },
-	{ id = "1841123456", title = "33. Bass Boosted Boombox" },
-	{ id = "1844678123", title = "34. Neon Skyline Pop" },
-	{ id = "1839789456", title = "35. Guitar Sunset Road" },
-	{ id = "1842111222", title = "36. House Party Groove" },
-	{ id = "1837333444", title = "37. Peaceful Zen Garden" },
-	{ id = "1845555666", title = "38. Glitch Future Wave" },
-	{ id = "1836777888", title = "39. Carnival Joy Ride" },
-	{ id = "1843888999", title = "40. Midnight City Echo" },
-	{ id = "1838555111", title = "41. Reggae Island Sun" },
-	{ id = "1846999000", title = "42. Dark Synth Horror" },
-	{ id = "1835444222", title = "43. Classical Piano Dream" },
-	{ id = "1841666333", title = "44. Turbo Racing Beat" },
-	{ id = "1844999777", title = "45. Soft Soul Ballad" },
-	{ id = "1839222888", title = "46. Galaxy Cruiser EDM" },
-	{ id = "1842444666", title = "47. Street HipHop Flow" },
-	{ id = "1837999111", title = "48. Christmas Noel Bells" },
-	{ id = "1845222444", title = "49. Lunar New Year Fest" },
-	{ id = "1836111555", title = "50. Morning Bird & Breeze" },
-	{ id = "1843555777", title = "51. Neon Arcade Remix" },
-	{ id = "1846111999", title = "52. Final Boss Synth" }
+	{ id = "1843497734", title = "01. Chiều Thu Nhạc Việt Lofi" },
+	{ id = "1837879082", title = "02. Mưa Rơi Bên Hiền Nhà Việt" },
+	{ id = "1846458016", title = "03. Đêm Phố Sài Gòn Chill" },
+	{ id = "1836009840", title = "04. Nắng Vàng Biển Miền Trung" },
+	{ id = "1845554017", title = "05. Nhịp Đập Điện Tử Việt Remix" },
+	{ id = "1837467692", title = "06. Cà Phê Sáng Quê Nhà" },
+	{ id = "1842241975", title = "07. Lướt Phố Đêm Tương Lai" },
+	{ id = "1838649040", title = "08. Hoàng Hôn Sông Hồng" },
+	{ id = "1846088029", title = "09. Ngân Hà Mùa Đông Việt" },
+	{ id = "1836823421", title = "10. Giai Điệu Đảo Ngọc Xanh" },
+	{ id = "1841459028", title = "11. Bước Chân Đường Phố Việt" },
+	{ id = "1844890123", title = "12. Phòng Trà Đêm Khuya" },
+	{ id = "1839120456", title = "13. Vinahouse Sôi Động Cuối Tuần" },
+	{ id = "1842987654", title = "14. Mây Hồng Mộng Mơ" },
+	{ id = "1837771234", title = "15. Ký Ức Tuổi Thơ 8-Bit Việt" },
+	{ id = "1845123789", title = "16. Rap Việt Bass Mạnh" },
+	{ id = "1836543210", title = "17. Hoa Đào Nở Sớm" },
+	{ id = "1843987123", title = "18. Ánh Đèn Thành Phố Về Đêm" },
+	{ id = "1838234567", title = "19. Nhạc Disco Vui Tươi Việt" },
+	{ id = "1846789012", title = "20. Dưới Bầu Trời Đầy Sao" },
+	{ id = "1835987654", title = "21. Mùa Hè Rực Rỡ Quê Tôi" },
+	{ id = "1841890234", title = "22. V-Pop Tươi Trẻ Hiện Đại" },
+	{ id = "1844321987", title = "23. R&B Việt Dịu Êm Đêm Muộn" },
+	{ id = "1839456789", title = "24. Hành Trình Khám Phá Đất Việt" },
+	{ id = "1842654321", title = "25. Nhạc Nền Tối Giản Thư Giãn" },
+	{ id = "1837123987", title = "26. Piano Ấm Áp Mùa Lạnh" },
+	{ id = "1845789321", title = "27. Club Remix Căng Đét" },
+	{ id = "1836234890", title = "28. Sóng Vỗ Bờ Cát Trắng" },
+	{ id = "1843210987", title = "29. Phonk Việt Đua Đêm" },
+	{ id = "1838901234", title = "30. Ngày Mới Rạng Rỡ Nắng Mai" },
+	{ id = "1846321456", title = "31. Nhịp Nền Bí Ẩn Đêm Khuya" },
+	{ id = "1835678901", title = "32. Giai Điệu Lá Thu Rơi" },
+	{ id = "1841123456", title = "33. Bass Căng Nhạc Việt" },
+	{ id = "1844678123", title = "34. Phố Đêm Lấp Lánh Ánh Sao" },
+	{ id = "1839789456", title = "35. Guitar Chiều Trên Đồi" },
+	{ id = "1842111222", title = "36. Tiệc Vui Hội Ngộ Bạn Bè" },
+	{ id = "1837333444", title = "37. Tĩnh Tâm Vườn Thiền Việt" },
+	{ id = "1845555666", title = "38. Future Wave Nhạc Việt" },
+	{ id = "1836777888", title = "39. Lễ Hội Rộn Ràng Quê Hương" },
+	{ id = "1843888999", title = "40. Tiếng Vọng Phố Đêm" },
+	{ id = "1838555111", title = "41. Nắng Gió Biển Đảo Quê Hương" },
+	{ id = "1846999000", title = "42. Synth Đêm Kinh Dị" },
+	{ id = "1835444222", title = "43. Bản Nhạc Piano Cổ Điển" },
+	{ id = "1841666333", title = "44. Nhạc Đua Tốc Độ Cực Bốc" },
+	{ id = "1844999777", title = "45. Ballad Việt Nhẹ Nhàng Sâu Lắng" },
+	{ id = "1839222888", title = "46. EDM Du Hành Dải Ngân Hà" },
+	{ id = "1842444666", title = "47. HipHop Đường Phố Chất Việt" },
+	{ id = "1837999111", title = "48. Chuông Ngân Mùa Giáng Sinh" },
+	{ id = "1845222444", title = "49. Xuân Sang Rộn Rã Tết Việt" },
+	{ id = "1836111555", title = "50. Tiếng Chim Hót & Gió Nhẹ" },
+	{ id = "1843555777", title = "51. Arcade Remix Sôi Động" },
+	{ id = "1846111999", title = "52. Nhạc Cao Trào Trùm Cuối" }
+}
+
+--// 12 Gói Animation chi tiết từng trạng thái (Idle, Walk, Run, Jump, Fall, Climb, Swim)
+local AnimPackLibrary = {
+	{ key = "Ninja", viName = "🥷 Ninja — Lướt nhẹ & Tàng hình", enName = "🥷 Ninja — Agile & Stealth", imageId = "rbxassetid://656117400", idle = "rbxassetid://656117400", walk = "rbxassetid://656121766", run = "rbxassetid://656118852", jump = "rbxassetid://656117878", fall = "rbxassetid://656115606", climb = "rbxassetid://656114359", swim = "rbxassetid://656119721" },
+	{ key = "Zombie", viName = "🧟 Zombie — Bước lê & Lắc lư", enName = "🧟 Zombie — Shambling & Sway", imageId = "rbxassetid://616158929", idle = "rbxassetid://616158929", walk = "rbxassetid://616168032", run = "rbxassetid://616163682", jump = "rbxassetid://616161997", fall = "rbxassetid://616157476", climb = "rbxassetid://616156119", swim = "rbxassetid://616165109" },
+	{ key = "Superhero", viName = "🦸 Superhero — Bay lướt & Oai vệ", enName = "🦸 Superhero — Heroic & Bold", imageId = "rbxassetid://616111530", idle = "rbxassetid://616111530", walk = "rbxassetid://616122287", run = "rbxassetid://616117076", jump = "rbxassetid://616115533", fall = "rbxassetid://616113595", climb = "rbxassetid://616110377", swim = "rbxassetid://616119360" },
+	{ key = "Mage", viName = "🧙 Mage — Lơ lửng pháp sư", enName = "🧙 Mage — Levitation & Magic", imageId = "rbxassetid://616006778", idle = "rbxassetid://616006778", walk = "rbxassetid://616013216", run = "rbxassetid://616010382", jump = "rbxassetid://616008936", fall = "rbxassetid://616005863", climb = "rbxassetid://616003718", swim = "rbxassetid://616011509" },
+	{ key = "Robot", viName = "🤖 Robot — Cứng cáp & Cơ khí", enName = "🤖 Robot — Mechanical & Crisp", imageId = "rbxassetid://507766666", idle = "rbxassetid://507766666", walk = "rbxassetid://507777277", run = "rbxassetid://507767714", jump = "rbxassetid://507765000", fall = "rbxassetid://507767968", climb = "rbxassetid://507765644", swim = "rbxassetid://507784897" },
+	{ key = "Pirate", viName = "🏴‍☠️ Pirate — Bước đi hải tặc", enName = "🏴‍☠️ Pirate — Swashbuckler", imageId = "rbxassetid://750781874", idle = "rbxassetid://750781874", walk = "rbxassetid://750785693", run = "rbxassetid://750783738", jump = "rbxassetid://750782230", fall = "rbxassetid://750780242", climb = "rbxassetid://750779899", swim = "rbxassetid://750784579" },
+	{ key = "Knight", viName = "⚔️ Knight — Hiệp sĩ giáp nặng", enName = "⚔️ Knight — Armored stride", imageId = "rbxassetid://657595757", idle = "rbxassetid://657595757", walk = "rbxassetid://657600338", run = "rbxassetid://657564596", jump = "rbxassetid://657552124", fall = "rbxassetid://657615183", climb = "rbxassetid://657551079", swim = "rbxassetid://657560551" },
+	{ key = "Elder", viName = "👴 Elder — Chống gậy điềm đạm", enName = "👴 Elder — Calm & Wise", imageId = "rbxassetid://845397899", idle = "rbxassetid://845397899", walk = "rbxassetid://845403856", run = "rbxassetid://845386501", jump = "rbxassetid://845398858", fall = "rbxassetid://845396048", climb = "rbxassetid://845392038", swim = "rbxassetid://845400520" },
+	{ key = "Cartoony", viName = "🎨 Cartoony — Hoạt hình nhí nhảnh", enName = "🎨 Cartoony — Playful & bouncy", imageId = "rbxassetid://782841498", idle = "rbxassetid://782841498", walk = "rbxassetid://782843345", run = "rbxassetid://782842708", jump = "rbxassetid://782847020", fall = "rbxassetid://782846423", climb = "rbxassetid://782843869", swim = "rbxassetid://782845145" },
+	{ key = "Toy", viName = "🧸 Toy — Đồ chơi linh hoạt", enName = "🧸 Toy — Crisp toy motion", imageId = "rbxassetid://782841498", idle = "rbxassetid://782841498", walk = "rbxassetid://782843345", run = "rbxassetid://782842708", jump = "rbxassetid://782847020", fall = "rbxassetid://782846423", climb = "rbxassetid://782843869", swim = "rbxassetid://782845145" },
+	{ key = "Bubbly", viName = "🫧 Bubbly — Nhẹ nhàng bong bóng", enName = "🫧 Bubbly — Light & bubbly", imageId = "rbxassetid://910004836", idle = "rbxassetid://910004836", walk = "rbxassetid://910034836", run = "rbxassetid://910025107", jump = "rbxassetid://910016857", fall = "rbxassetid://910001910", climb = "rbxassetid://909997997", swim = "rbxassetid://910028158" },
+	{ key = "Vampire", viName = "🧛 Vampire — Bá tước bí ẩn", enName = "🧛 Vampire — Dark & regal", imageId = "rbxassetid://1083445855", idle = "rbxassetid://1083445855", walk = "rbxassetid://1083473986", run = "rbxassetid://1083462077", jump = "rbxassetid://1083455352", fall = "rbxassetid://1083443587", climb = "rbxassetid://1083439238", swim = "rbxassetid://1083467779" }
+}
+
+local AnimSlotDefs = {
+	{ field = "idle", cfgKey = "AnimIdleId", labelKey = "AnimIdleLabel", vi = "🧍 Đứng yên (Idle)", en = "🧍 Idle" },
+	{ field = "walk", cfgKey = "AnimWalkId", labelKey = "AnimWalkLabel", vi = "🚶 Đi bộ (Walk)", en = "🚶 Walk" },
+	{ field = "run", cfgKey = "AnimRunId", labelKey = "AnimRunLabel", vi = "🏃 Chạy nhanh (Run)", en = "🏃 Run" },
+	{ field = "jump", cfgKey = "AnimJumpId", labelKey = "AnimJumpLabel", vi = "🦘 Nhảy lên (Jump)", en = "🦘 Jump" },
+	{ field = "fall", cfgKey = "AnimFallId", labelKey = "AnimFallLabel", vi = "🪂 Rơi xuống (Fall)", en = "🪂 Fall" },
+	{ field = "climb", cfgKey = "AnimClimbId", labelKey = "AnimClimbLabel", vi = "🧗 Leo trèo (Climb)", en = "🧗 Climb" },
+	{ field = "swim", cfgKey = "AnimSwimId", labelKey = "AnimSwimLabel", vi = "🏊 Bơi lội (Swim)", en = "🏊 Swim" }
+}
+
+local EmoteLibrary = {
+	{ key = "Wave", viName = "👋 Vẫy tay chào (Wave)", enName = "👋 Wave hello", animId = "rbxassetid://507770239", looped = false },
+	{ key = "Cheer", viName = "😄 Cười reo hò (Cheer)", enName = "😄 Cheer & laugh", animId = "rbxassetid://507770677", looped = false },
+	{ key = "Dance1", viName = "💃 Nhảy múa nhịp 1 (Dance 1)", enName = "💃 Dance groove 1", animId = "rbxassetid://507771019", looped = true },
+	{ key = "Dance2", viName = "🕺 Nhảy múa nhịp 2 (Dance 2)", enName = "🕺 Dance groove 2", animId = "rbxassetid://507776043", looped = true },
+	{ key = "Dance3", viName = "✨ Nhảy múa nhịp 3 (Dance 3)", enName = "✨ Dance groove 3", animId = "rbxassetid://507777268", looped = true }
 }
 
 --// Chủ đề 12 tháng + Avatar trang trí theo tháng
@@ -268,7 +302,7 @@ local FxLevels = {
 
 local function realDateTable()
 	local ok, t = pcall(function() return os.date("*t") end)
-	return (ok and type(t) == "table") and t or { year = 2026, month = 12, day = 18, hour = 3, min = 9, sec = 0 }
+	return (ok and type(t) == "table") and t or { year = 2026, month = 12, day = 18, hour = 3, min = 29, sec = 0 }
 end
 
 local function realMonth()
@@ -278,15 +312,32 @@ end
 
 local Cfg = {
 	KeyUnlocked = false,
-	MenuOpen = false, DebugOpen = false,
-	Tab = "MUSIC", Lang = "VI", MonthMode = 0,
-	NeonBoost = true, W = 680, H = 360,
+	MenuOpen = false, DebugOpen = false, SizeOpen = false, AnimDetailOpen = false, Locked = false,
+	Tab = "MUSIC", Lang = "VI", MonthMode = 0, MonthFX = true, MonthFxLevel = 2,
+	NeonBoost = true, SplashDone = false, W = 690, H = 385, ResetOnDeath = true,
+	AntiAFK = true, AntiAFKMove = true, AutoSpinCam = true, KeepAliveChat = false, AutoRejoin = false, Chime = false,
+	UltraLowGFX = false, CleanFXAndProps = false, EcoAndSound = false, LiteTextures = false, FpsCap = false, FpsCapVal = 60,
+	Speed = false, SpeedVal = 28, Jump = false, JumpVal = 65, LockStats = false,
+	Fly = false, FlySpeed = 48, Noclip = false, InfJump = false, SafeBody = false,
+	TPPos = Vector3.new(0, 10, 0), TpIndex = 1,
+	AnimMod = false,
+	SelectedPackKey = "Ninja",
+	AnimActiveLabel = "🥷 Ninja — Lướt nhẹ & Tàng hình",
+	AnimIdleId = "rbxassetid://656117400", AnimIdleLabel = "Ninja",
+	AnimWalkId = "rbxassetid://656121766", AnimWalkLabel = "Ninja",
+	AnimRunId = "rbxassetid://656118852", AnimRunLabel = "Ninja",
+	AnimJumpId = "rbxassetid://656117878", AnimJumpLabel = "Ninja",
+	AnimFallId = "rbxassetid://656115606", AnimFallLabel = "Ninja",
+	AnimClimbId = "rbxassetid://656114359", AnimClimbLabel = "Ninja",
+	AnimSwimId = "rbxassetid://656119721", AnimSwimLabel = "Ninja",
 	MusicId = "1843497734",
-	MusicTitle = "01. Chill Synthwave Night",
+	MusicTitle = "01. Chiều Thu Nhạc Việt Lofi",
 	MusicSearchQuery = "",
 	MusicVolume = 0.65,
 	MusicLoop = true,
-	MusicPaused = false
+	MusicPaused = true,
+	MusicActiveBar = false,
+	BrightAndNoFog = false, HideNames = false, MaxZoom = false, ShowPos = false, ClearAtmo = false
 }
 
 local function curMonth() return (Cfg.MonthMode >= 1 and Cfg.MonthMode <= 12) and Cfg.MonthMode or realMonth() end
@@ -309,7 +360,10 @@ local function vibrantAccent(t, hueShift)
 	return t.Accent
 end
 
+local function curFxSpec() return FxLevels[Cfg.MonthFxLevel] or FxLevels[2] end
 local function monthStr(m) local t = Themes[m] or Themes[12]; return string.format("T%02d • %s", m, Cfg.Lang == "EN" and t.EN or t.VI) end
+local function miniSeasonLabel(m) local t = Themes[m] or Themes[12]; return Cfg.Lang == "EN" and t.MiniEN or t.MiniVI end
+local function seasonVibeText(m) local t = Themes[m] or Themes[12]; return Cfg.Lang == "EN" and t.VibeEN or t.VibeVI end
 
 local function sanitizeAssetId(rawId)
 	local s = tostring(rawId or ""):match("^%s*(.-)%s*$")
@@ -319,10 +373,15 @@ local function sanitizeAssetId(rawId)
 end
 
 local S = {
-	alive = true,
-	conns = {}, musicUpdaters = {},
+	alive = true, afkSec = 0, lastMove = nowClock(), lastChat = nowClock(),
+	lastFxSpawn = 0, lastKeyFxSpawn = 0,
+	fpsFrames = 0, fpsLast = nowClock(), fps = 60,
+	conns = {}, syncers = {}, updaters = {}, detailUpdaters = {}, musicUpdaters = {},
+	flyVel = nil, flyGyro = nil, litSaved = nil, partBackup = {}, texBackup = {}, animBackup = {},
+	activeEmoteTrack = nil, lastEmoteKey = nil,
 	musicSound = nil,
-	currentTrackIndex = 1, audioStateText = "Sẵn sàng"
+	currentTrackIndex = 1,
+	audioStateText = "Chưa chọn bài • Bấm 1 bài để hiện Bật/Dừng"
 }
 
 for k, fn in pairs(_G) do
@@ -332,17 +391,24 @@ for k, fn in pairs(_G) do
 end
 clearGuis()
 
-local function cleanupMusicSound()
-	if S.musicSound then
-		pcall(function() S.musicSound:Stop(); S.musicSound:Destroy() end)
-		S.musicSound = nil
-	end
-end
-
 local function syncMusicUI()
 	for _, fn in ipairs(S.musicUpdaters) do
 		pcall(fn)
 	end
+end
+
+local function closeMusicPlayer()
+	Cfg.MusicPaused = true
+	Cfg.MusicActiveBar = false
+	if S.musicSound then
+		pcall(function()
+			S.musicSound:Stop()
+			S.musicSound:Destroy()
+		end)
+		S.musicSound = nil
+	end
+	S.audioStateText = "Đã đóng nhạc"
+	syncMusicUI()
 end
 
 local function ensureMusicSound()
@@ -355,7 +421,12 @@ local function ensureMusicSound()
 	return S.musicSound
 end
 
-local function applyAudioState(forceRestart)
+local function applyAudioState(shouldPlayNow)
+	if not Cfg.MusicActiveBar then
+		closeMusicPlayer()
+		return false
+	end
+
 	local cleanId = sanitizeAssetId(Cfg.MusicId)
 	if cleanId == "" then
 		S.audioStateText = "ID nhạc không hợp lệ"
@@ -377,21 +448,23 @@ local function applyAudioState(forceRestart)
 	snd.Volume = math.clamp(tonumber(Cfg.MusicVolume) or 0.65, 0, 2)
 	snd.Looped = Cfg.MusicLoop and true or false
 
-	if Cfg.MusicPaused then
-		pcall(function() snd:Pause() end)
-		S.audioStateText = "Tạm dừng"
-	else
-		if forceRestart or idChanged or not snd.IsPlaying then
-			if forceRestart or idChanged then
-				pcall(function() snd.TimePosition = 0 end)
-			end
-			pcall(function() snd:Play() end)
+	if shouldPlayNow then
+		Cfg.MusicPaused = false
+		if idChanged then
+			pcall(function() snd.TimePosition = 0 end)
 		end
-		S.audioStateText = "Đang phát"
+		pcall(function() snd:Play() end)
+		S.audioStateText = "Đang bật nhạc"
+	elseif Cfg.MusicPaused then
+		pcall(function() snd:Pause() end)
+		S.audioStateText = "Đang dừng nhạc (bấm BẬT NHẠC để nghe)"
+	else
+		pcall(function() snd:Play() end)
+		S.audioStateText = "Đang bật nhạc"
 	end
 
 	pcall(function()
-		if not snd.IsLoaded then
+		if snd.SoundId ~= "" and not snd.IsLoaded then
 			S.audioStateText = S.audioStateText .. " • Đang nạp..."
 		elseif snd.TimeLength > 0 then
 			S.audioStateText = S.audioStateText .. " • " .. formatTrackClock(snd.TimeLength)
@@ -402,29 +475,177 @@ local function applyAudioState(forceRestart)
 	return true
 end
 
-local function selectAndPlayTrack(trackTbl, idx)
+local function selectTrackShowControls(trackTbl, idx)
 	if not trackTbl then return end
 	Cfg.MusicId = sanitizeAssetId(trackTbl.id)
 	Cfg.MusicTitle = tostring(trackTbl.title or ("Track #" .. tostring(Cfg.MusicId)))
-	Cfg.MusicPaused = false
+	Cfg.MusicActiveBar = true
+	Cfg.MusicPaused = true
 	if idx then S.currentTrackIndex = idx end
-	pushLog("MUSIC", "Play -> " .. Cfg.MusicTitle .. " (" .. Cfg.MusicId .. ")")
-	applyAudioState(true)
+
+	if S.musicSound then
+		pcall(function()
+			S.musicSound:Stop()
+			S.musicSound.SoundId = "rbxassetid://" .. Cfg.MusicId
+			S.musicSound.TimePosition = 0
+		end)
+	end
+
+	S.audioStateText = "Đã chọn • Sẵn sàng bật nhạc"
+	pushLog("MUSIC", "Selected -> " .. Cfg.MusicTitle .. " (" .. Cfg.MusicId .. ")")
+	applyAudioState(false)
 end
 
-local function stepTrack(delta)
-	if #MusicLibrary == 0 then return end
-	local idx = tonumber(S.currentTrackIndex) or 1
-	idx = ((idx - 1 + delta) % #MusicLibrary) + 1
-	selectAndPlayTrack(MusicLibrary[idx], idx)
+--// Hệ thống Animation & Emote
+local function getHumAndChar()
+	local char = LocalPlayer and LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	return char, hum
+end
+
+local function applyAnimToCharacter()
+	local char, hum = getHumAndChar()
+	if not char or not hum then return end
+	local animate = char:FindFirstChild("Animate")
+	if not animate then return end
+
+	if not Cfg.AnimMod then
+		for animObj, origId in pairs(S.animBackup) do
+			if animObj and animObj.Parent then
+				pcall(function() animObj.AnimationId = origId end)
+			end
+		end
+		return
+	end
+
+	local map = {
+		idle = Cfg.AnimIdleId,
+		walk = Cfg.AnimWalkId,
+		run = Cfg.AnimRunId,
+		jump = Cfg.AnimJumpId,
+		fall = Cfg.AnimFallId,
+		climb = Cfg.AnimClimbId,
+		swim = Cfg.AnimSwimId
+	}
+
+	for folderName, newId in pairs(map) do
+		local folder = animate:FindFirstChild(folderName)
+		if folder and type(newId) == "string" and newId ~= "" then
+			for _, child in ipairs(folder:GetChildren()) do
+				if child:IsA("Animation") then
+					if S.animBackup[child] == nil then
+						S.animBackup[child] = child.AnimationId
+					end
+					pcall(function() child.AnimationId = newId end)
+				end
+			end
+		end
+	end
+end
+
+local function applyPackByKey(packKey)
+	for _, pack in ipairs(AnimPackLibrary) do
+		if pack.key == packKey then
+			Cfg.SelectedPackKey = pack.key
+			Cfg.AnimActiveLabel = (Cfg.Lang == "EN") and pack.enName or pack.viName
+			for _, slot in ipairs(AnimSlotDefs) do
+				Cfg[slot.cfgKey] = pack[slot.field]
+				Cfg[slot.labelKey] = pack.key
+			end
+			applyAnimToCharacter()
+			return true
+		end
+	end
+	return false
+end
+
+local function playEmote(emoteItem)
+	local _, hum = getHumAndChar()
+	if not hum or not emoteItem then return end
+	if S.activeEmoteTrack then
+		pcall(function() S.activeEmoteTrack:Stop(0.1); S.activeEmoteTrack:Destroy() end)
+		S.activeEmoteTrack = nil
+	end
+	local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", hum)
+	local anim = Instance.new("Animation")
+	anim.AnimationId = emoteItem.animId
+	local ok, trackObj = pcall(function() return animator:LoadAnimation(anim) end)
+	if ok and trackObj then
+		trackObj.Looped = emoteItem.looped and true or false
+		trackObj:Play(0.1)
+		S.activeEmoteTrack = trackObj
+		S.lastEmoteKey = emoteItem.key
+	end
+end
+
+--// Hệ thống Di chuyển, Anti-AFK & Đồ họa
+local function updateFlyRig()
+	local char, hum = getHumAndChar()
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not Cfg.Fly or not char or not hum or not root then
+		if S.flyVel then pcall(function() S.flyVel:Destroy() end); S.flyVel = nil end
+		if S.flyGyro then pcall(function() S.flyGyro:Destroy() end); S.flyGyro = nil end
+		if hum then pcall(function() hum.PlatformStand = false end) end
+		return
+	end
+	pcall(function() hum.PlatformStand = true end)
+	if not S.flyVel then
+		S.flyVel = createInst("BodyVelocity", { MaxForce = Vector3.new(1e5, 1e5, 1e5), Velocity = Vector3.zero }, root)
+	end
+	if not S.flyGyro then
+		S.flyGyro = createInst("BodyGyro", { MaxTorque = Vector3.new(1e5, 1e5, 1e5), P = 3000, CFrame = root.CFrame }, root)
+	end
+end
+
+local function applyMovementStats()
+	local _, hum = getHumAndChar()
+	if not hum then return end
+	pcall(function()
+		if Cfg.Speed then
+			hum.WalkSpeed = tonumber(Cfg.SpeedVal) or 28
+		elseif not Cfg.LockStats then
+			hum.WalkSpeed = 16
+		end
+		if Cfg.Jump then
+			hum.UseJumpPower = true
+			hum.JumpPower = tonumber(Cfg.JumpVal) or 65
+		elseif not Cfg.LockStats then
+			hum.UseJumpPower = true
+			hum.JumpPower = 50
+		end
+	end)
+end
+
+local function applyLightingAndVisuals()
+	if not Lighting then return end
+	pcall(function()
+		if Cfg.BrightAndNoFog then
+			Lighting.Brightness = 2.2
+			Lighting.FogEnd = 1e6
+			Lighting.GlobalShadows = false
+		end
+		if Cfg.ClearAtmo then
+			for _, ch in ipairs(Lighting:GetChildren()) do
+				if ch:IsA("Atmosphere") or ch:IsA("BloomEffect") or ch:IsA("BlurEffect") or ch:IsA("SunRaysEffect") then
+					ch.Enabled = false
+				end
+			end
+		end
+		if LocalPlayer and Cfg.MaxZoom then
+			LocalPlayer.CameraMaxZoomDistance = 400
+		end
+	end)
 end
 
 local wipeAllMenuAndScript
 
-_G.LNQHUB_V812_CLEANUP = function()
+_G.LNQHUB_V814_CLEANUP = function()
 	S.alive = false
 	for _, c in ipairs(S.conns) do pcall(function() c:Disconnect() end) end
-	cleanupMusicSound()
+	if S.flyVel then pcall(function() S.flyVel:Destroy() end) end
+	if S.flyGyro then pcall(function() S.flyGyro:Destroy() end) end
+	if S.activeEmoteTrack then pcall(function() S.activeEmoteTrack:Stop(0); S.activeEmoteTrack:Destroy() end) end
+	closeMusicPlayer()
 	clearGuis()
 end
 
@@ -432,10 +653,23 @@ wipeAllMenuAndScript = function()
 	pcall(function()
 		Cfg.KeyUnlocked = false
 		Cfg.MenuOpen = false
-		cleanupMusicSound()
+		Cfg.Fly = false
+		Cfg.Noclip = false
+		Cfg.InfJump = false
+		Cfg.LockStats = false
+		Cfg.AnimMod = false
+		updateFlyRig()
+		if S.activeEmoteTrack then S.activeEmoteTrack:Stop(0); S.activeEmoteTrack:Destroy(); S.activeEmoteTrack = nil end
+		closeMusicPlayer()
+		local _, h = getHumAndChar()
+		if h then
+			h.PlatformStand = false
+			h.WalkSpeed = 16
+			h.JumpPower = 50
+		end
 	end)
-	if _G.LNQHUB_V812_CLEANUP then
-		pcall(_G.LNQHUB_V812_CLEANUP)
+	if _G.LNQHUB_V814_CLEANUP then
+		pcall(_G.LNQHUB_V814_CLEANUP)
 	end
 	for k, fn in pairs(_G) do
 		if type(k) == "string" and string.find(k, "^LNQHUB_") then
@@ -475,7 +709,7 @@ local function applySeasonalGradient(inst, t)
 	end)
 end
 
---// Main ScreenGui + Mini Avatar + Key Gate + Main Window + Mini Player + Debug Panel
+--// Main ScreenGui + Mini Avatar + Key Gate + Main Window + Debug Panel
 UI.MainGui = createInst("ScreenGui", { Name = GUI_NAME, ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 2147483647, IgnoreGuiInset = true, Enabled = true }, nil)
 
 UI.MiniAvtBtn = createInst("ImageButton", {
@@ -504,7 +738,7 @@ addCorner(UI.KeyFrame, 15)
 addStroke(UI.KeyFrame, vibrantAccent(curTheme(), 0.08), 2.2)
 applySeasonalGradient(UI.KeyFrame, curTheme())
 
-UI.KeyTitle = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 28), Position = UDim2.new(0, 12, 0, 12), BackgroundTransparency = 1, Text = curTheme().Icon .. " LNQHUB v8.1.2 • KEY ACCESS", TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 14, ZIndex = 73 }, UI.KeyFrame)
+UI.KeyTitle = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 28), Position = UDim2.new(0, 12, 0, 12), BackgroundTransparency = 1, Text = curTheme().Icon .. " LNQHUB v8.1.4 • KEY ACCESS", TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 14, ZIndex = 73 }, UI.KeyFrame)
 UI.KeySub = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 20), Position = UDim2.new(0, 12, 0, 40), BackgroundTransparency = 1, Text = "Ngày cấp: 18/12/2026 • Hết hạn 00:00:00 (19/12/2026)", TextColor3 = curTheme().Stroke, Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 73 }, UI.KeyFrame)
 UI.KeyTimerLbl = createInst("TextLabel", { Size = UDim2.new(1, -24, 0, 18), Position = UDim2.new(0, 12, 0, 60), BackgroundTransparency = 1, Text = "Còn lại: --:--:--", TextColor3 = Color3.fromRGB(115, 230, 165), Font = Enum.Font.Code, TextSize = 10, ZIndex = 73 }, UI.KeyFrame)
 
@@ -545,7 +779,7 @@ UI.TopTitle = createInst("TextLabel", {
 	Position = UDim2.new(0, 12, 0, 0),
 	BackgroundTransparency = 1,
 	TextXAlignment = Enum.TextXAlignment.Left,
-	Text = curTheme().Icon .. " LNQHUB v8.1.2 • MUSIC",
+	Text = curTheme().Icon .. " LNQHUB v8.1.4 • NHẠC VIỆT",
 	TextColor3 = curTheme().Text,
 	Font = Enum.Font.GothamBlack,
 	TextSize = 12,
@@ -558,7 +792,7 @@ addCorner(UI.LangBtn, 6)
 UI.DbgToggleBtn = createInst("TextButton", { Size = UDim2.new(0, 46, 0, 24), Position = UDim2.new(1, -102, 0.5, -12), BackgroundColor3 = curTheme().Card, Text = "LOG", TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 10, ZIndex = 24 }, UI.TopBar)
 addCorner(UI.DbgToggleBtn, 6)
 
--- Avatar nhỏ ở góc trên bên phải để đóng/mở menu (thay thế nút X)
+-- Avatar nhỏ ở góc trên bên phải để đóng/mở menu
 UI.TopAvatarBtn = createInst("ImageButton", {
 	Name = "TopBarAvatarToggle",
 	Size = UDim2.new(0, 30, 0, 30),
@@ -573,23 +807,16 @@ UI.TopAvatarBtn = createInst("ImageButton", {
 addCorner(UI.TopAvatarBtn, 15)
 addStroke(UI.TopAvatarBtn, curTheme().Stroke, 1.5)
 
-UI.TopAvatarIcon = createInst("TextLabel", {
-	Size = UDim2.new(1, 0, 1, 0),
-	BackgroundTransparency = 1,
-	Text = curTheme().Icon,
-	TextSize = 14,
-	Font = Enum.Font.GothamBlack,
-	ZIndex = 26
-}, UI.TopAvatarBtn)
+UI.TopAvatarIcon = createInst("TextLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Text = curTheme().Icon, TextSize = 14, Font = Enum.Font.GothamBlack, ZIndex = 26 }, UI.TopAvatarBtn)
 
 --// Thanh Tab trái
 UI.TabBar = createInst("ScrollingFrame", {
-	Size = UDim2.new(0, 142, 1, -46),
+	Size = UDim2.new(0, 146, 1, -46),
 	Position = UDim2.new(0, 8, 0, 42),
 	BackgroundColor3 = curTheme().Card,
 	BorderSizePixel = 0,
 	ScrollBarThickness = 3,
-	CanvasSize = UDim2.new(0, 0, 0, 160),
+	CanvasSize = UDim2.new(0, 0, 0, 260),
 	ZIndex = 23
 }, UI.MainFrame)
 addCorner(UI.TabBar, 10)
@@ -614,8 +841,8 @@ end
 
 --// Vùng nội dung bên phải
 UI.ContentArea = createInst("Frame", {
-	Size = UDim2.new(1, -162, 1, -46),
-	Position = UDim2.new(0, 156, 0, 42),
+	Size = UDim2.new(1, -166, 1, -46),
+	Position = UDim2.new(0, 160, 0, 42),
 	BackgroundColor3 = curTheme().Card,
 	BorderSizePixel = 0,
 	ZIndex = 23
@@ -623,14 +850,14 @@ UI.ContentArea = createInst("Frame", {
 addCorner(UI.ContentArea, 10)
 addStroke(UI.ContentArea, curTheme().Stroke, 1)
 
-local function makePage(id)
+local function makePage(id, canvasH)
 	local pg = createInst("ScrollingFrame", {
 		Size = UDim2.new(1, -12, 1, -12),
 		Position = UDim2.new(0, 6, 0, 6),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 4,
-		CanvasSize = UDim2.new(0, 0, 0, 620),
+		CanvasSize = UDim2.new(0, 0, 0, canvasH or 640),
 		Visible = false,
 		ZIndex = 24
 	}, UI.ContentArea)
@@ -650,120 +877,147 @@ local function switchTab(id)
 	end
 end
 
---// Tabs: MUSIC, THEME, SETTINGS
-makeTabBtn("MUSIC", "🎵 MUSIC (52)")
-makeTabBtn("THEME", "🎨 THEME")
+--// Các Tab tích hợp đầy đủ
+makeTabBtn("MUSIC", "🎵 NHẠC VIỆT (52)")
+makeTabBtn("MOVE", "⚡ DI CHUYỂN")
+makeTabBtn("ANIM", "🎭 ANIM & EMOTE")
+makeTabBtn("AFK", "🛡️ ANTI-AFK")
+makeTabBtn("THEME", "🎨 CHỦ ĐỀ & GFX")
 makeTabBtn("SETTINGS", "⚙️ CÀI ĐẶT")
-local pMusic = makePage("MUSIC")
-local pTheme = makePage("THEME")
-local pSettings = makePage("SETTINGS")
 
---// Tab 1: MUSIC (52 Tracks + Search + Custom ID)
-local musicCtrlCard = createInst("Frame", {
-	Size = UDim2.new(1, -8, 0, 156),
+local pMusic = makePage("MUSIC", 620)
+local pMove = makePage("MOVE", 420)
+local pAnim = makePage("ANIM", 680)
+local pAfk = makePage("AFK", 360)
+local pTheme = makePage("THEME", 460)
+local pSettings = makePage("SETTINGS", 360)
+
+--// TAB 1: NHẠC VIỆT (52 bài, không tự phát, chọn bài hiện nút bật/dừng, đóng nhạc sẽ biến mất)
+local musicHeaderCard = createInst("Frame", {
+	Size = UDim2.new(1, -8, 0, 74),
 	Position = UDim2.new(0, 4, 0, 4),
 	BackgroundColor3 = curTheme().Bg,
 	BorderSizePixel = 0,
 	ZIndex = 25
 }, pMusic)
-addCorner(musicCtrlCard, 8)
-addStroke(musicCtrlCard, curTheme().Stroke, 1)
+addCorner(musicHeaderCard, 8)
+addStroke(musicHeaderCard, curTheme().Stroke, 1)
 
-UI.NowPlayingLbl = createInst("TextLabel", {
-	Size = UDim2.new(1, -16, 0, 20),
-	Position = UDim2.new(0, 8, 0, 6),
-	BackgroundTransparency = 1,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	Text = "Đang chọn: " .. Cfg.MusicTitle .. " [" .. Cfg.MusicId .. "]",
-	TextColor3 = curTheme().Text,
-	Font = Enum.Font.GothamBlack,
-	TextSize = 11,
-	ZIndex = 26
-}, musicCtrlCard)
-
-UI.AudioStateLbl = createInst("TextLabel", {
-	Size = UDim2.new(1, -16, 0, 16),
-	Position = UDim2.new(0, 8, 0, 24),
-	BackgroundTransparency = 1,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	Text = "Trạng thái: " .. S.audioStateText,
-	TextColor3 = Color3.fromRGB(130, 235, 175),
-	Font = Enum.Font.Code,
-	TextSize = 10,
-	ZIndex = 26
-}, musicCtrlCard)
-
-UI.PrevTrackBtn = createInst("TextButton", { Size = UDim2.new(0, 86, 0, 26), Position = UDim2.new(0, 8, 0, 44), BackgroundColor3 = curTheme().Card, Text = "⏮ PREV", TextColor3 = curTheme().Text, Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 26 }, musicCtrlCard)
-addCorner(UI.PrevTrackBtn, 6)
-
-UI.PlayPauseBtn = createInst("TextButton", { Size = UDim2.new(0, 126, 0, 26), Position = UDim2.new(0, 102, 0, 44), BackgroundColor3 = Color3.fromRGB(46, 175, 110), Text = "▶ PLAY", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBlack, TextSize = 10, ZIndex = 26 }, musicCtrlCard)
-addCorner(UI.PlayPauseBtn, 6)
-
-UI.NextTrackBtn = createInst("TextButton", { Size = UDim2.new(0, 86, 0, 26), Position = UDim2.new(0, 236, 0, 44), BackgroundColor3 = curTheme().Card, Text = "NEXT ⏭", TextColor3 = curTheme().Text, Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 26 }, musicCtrlCard)
-addCorner(UI.NextTrackBtn, 6)
-
-UI.LoopToggleBtn = createInst("TextButton", { Size = UDim2.new(0, 126, 0, 26), Position = UDim2.new(0, 330, 0, 44), BackgroundColor3 = Color3.fromRGB(52, 120, 195), Text = "🔁 LOOP: ON", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 26 }, musicCtrlCard)
-addCorner(UI.LoopToggleBtn, 6)
-
--- Hàng chỉnh âm lượng nhanh
-UI.VolDownBtn = createInst("TextButton", { Size = UDim2.new(0, 46, 0, 24), Position = UDim2.new(0, 8, 0, 76), BackgroundColor3 = curTheme().Card, Text = "🔉 -", TextColor3 = curTheme().Text, Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 26 }, musicCtrlCard)
-addCorner(UI.VolDownBtn, 6)
-
-UI.VolLbl = createInst("TextLabel", { Size = UDim2.new(0, 86, 0, 24), Position = UDim2.new(0, 58, 0, 76), BackgroundTransparency = 1, Text = "VOL: 65%", TextColor3 = curTheme().Text, Font = Enum.Font.Code, TextSize = 10, ZIndex = 26 }, musicCtrlCard)
-
-UI.VolUpBtn = createInst("TextButton", { Size = UDim2.new(0, 46, 0, 24), Position = UDim2.new(0, 148, 0, 76), BackgroundColor3 = curTheme().Card, Text = "🔊 +", TextColor3 = curTheme().Text, Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 26 }, musicCtrlCard)
-addCorner(UI.VolUpBtn, 6)
-
--- Hàng nhập ID nhạc bất kỳ và phát ngay
 UI.CustomIdBox = createInst("TextBox", {
-	Size = UDim2.new(0, 162, 0, 24),
-	Position = UDim2.new(0, 204, 0, 76),
+	Size = UDim2.new(0, 224, 0, 26),
+	Position = UDim2.new(0, 8, 0, 8),
 	BackgroundColor3 = curTheme().Card,
-	Text = Cfg.MusicId,
-	PlaceholderText = "Nhập Audio ID...",
+	Text = "",
+	PlaceholderText = "Nhập ID nhạc Việt khác...",
 	TextColor3 = curTheme().Text,
 	PlaceholderColor3 = Color3.fromRGB(165, 175, 198),
 	Font = Enum.Font.Code,
 	TextSize = 10,
 	ClearTextOnFocus = false,
 	ZIndex = 26
-}, musicCtrlCard)
+}, musicHeaderCard)
 addCorner(UI.CustomIdBox, 6)
 addStroke(UI.CustomIdBox, curTheme().Stroke, 1)
 
 UI.PlayCustomIdBtn = createInst("TextButton", {
-	Size = UDim2.new(0, 84, 0, 24),
-	Position = UDim2.new(0, 372, 0, 76),
+	Size = UDim2.new(0, 108, 0, 26),
+	Position = UDim2.new(0, 238, 0, 8),
 	BackgroundColor3 = vibrantAccent(curTheme(), 0.04),
-	Text = "PHÁT ID",
+	Text = "CHỌN ID NÀY",
 	TextColor3 = Color3.new(1, 1, 1),
 	Font = Enum.Font.GothamBlack,
 	TextSize = 10,
 	ZIndex = 26
-}, musicCtrlCard)
+}, musicHeaderCard)
 addCorner(UI.PlayCustomIdBtn, 6)
 
--- Hàng tìm kiếm theo tên hoặc ID
 UI.SearchBox = createInst("TextBox", {
 	Size = UDim2.new(1, -16, 0, 28),
-	Position = UDim2.new(0, 8, 0, 112),
+	Position = UDim2.new(0, 8, 0, 40),
 	BackgroundColor3 = curTheme().Card,
 	Text = "",
-	PlaceholderText = "🔍 Tìm nhanh trong 52 bài theo tên hoặc ID (vd: synthwave, phonk, 1843497734)...",
+	PlaceholderText = "🔍 Tìm nhạc Việt theo tên hoặc ID...",
 	TextColor3 = curTheme().Text,
 	PlaceholderColor3 = Color3.fromRGB(165, 175, 198),
 	Font = Enum.Font.Gotham,
 	TextSize = 10,
 	ClearTextOnFocus = false,
 	ZIndex = 26
-}, musicCtrlCard)
+}, musicHeaderCard)
 addCorner(UI.SearchBox, 6)
 addStroke(UI.SearchBox, curTheme().Stroke, 1)
 
--- Danh sách 52 bài nhạc cuộn được
+UI.PlayCtrlBar = createInst("Frame", {
+	Name = "MusicToggleBar",
+	Size = UDim2.new(1, -8, 0, 68),
+	Position = UDim2.new(0, 4, 0, 82),
+	BackgroundColor3 = curTheme().Bg,
+	BorderSizePixel = 0,
+	Visible = false,
+	ZIndex = 25
+}, pMusic)
+addCorner(UI.PlayCtrlBar, 8)
+addStroke(UI.PlayCtrlBar, vibrantAccent(curTheme(), 0.06), 1.4)
+
+UI.NowPlayingLbl = createInst("TextLabel", {
+	Size = UDim2.new(1, -16, 0, 18),
+	Position = UDim2.new(0, 8, 0, 4),
+	BackgroundTransparency = 1,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Text = "Bài: " .. Cfg.MusicTitle,
+	TextColor3 = curTheme().Text,
+	Font = Enum.Font.GothamBlack,
+	TextSize = 10,
+	ZIndex = 26
+}, UI.PlayCtrlBar)
+
+UI.AudioStateLbl = createInst("TextLabel", {
+	Size = UDim2.new(1, -16, 0, 14),
+	Position = UDim2.new(0, 8, 0, 20),
+	BackgroundTransparency = 1,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Text = S.audioStateText,
+	TextColor3 = Color3.fromRGB(130, 235, 175),
+	Font = Enum.Font.Code,
+	TextSize = 9,
+	ZIndex = 26
+}, UI.PlayCtrlBar)
+
+UI.ToggleMusicBtn = createInst("TextButton", {
+	Size = UDim2.new(0, 146, 0, 26),
+	Position = UDim2.new(0, 8, 0, 37),
+	BackgroundColor3 = Color3.fromRGB(46, 175, 110),
+	Text = "▶ BẬT NHẠC",
+	TextColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.GothamBlack,
+	TextSize = 10,
+	ZIndex = 26
+}, UI.PlayCtrlBar)
+addCorner(UI.ToggleMusicBtn, 6)
+
+UI.VolDownBtn = createInst("TextButton", { Size = UDim2.new(0, 38, 0, 26), Position = UDim2.new(0, 160, 0, 37), BackgroundColor3 = curTheme().Card, Text = "🔉-", TextColor3 = curTheme().Text, Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 26 }, UI.PlayCtrlBar)
+addCorner(UI.VolDownBtn, 6)
+
+UI.VolLbl = createInst("TextLabel", { Size = UDim2.new(0, 62, 0, 26), Position = UDim2.new(0, 200, 0, 37), BackgroundTransparency = 1, Text = "65%", TextColor3 = curTheme().Text, Font = Enum.Font.Code, TextSize = 10, ZIndex = 26 }, UI.PlayCtrlBar)
+
+UI.VolUpBtn = createInst("TextButton", { Size = UDim2.new(0, 38, 0, 26), Position = UDim2.new(0, 264, 0, 37), BackgroundColor3 = curTheme().Card, Text = "🔊+", TextColor3 = curTheme().Text, Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 26 }, UI.PlayCtrlBar)
+addCorner(UI.VolUpBtn, 6)
+
+UI.CloseMusicBtn = createInst("TextButton", {
+	Size = UDim2.new(0, 96, 0, 26),
+	Position = UDim2.new(1, -104, 0, 37),
+	BackgroundColor3 = Color3.fromRGB(175, 48, 60),
+	Text = "✕ ĐÓNG NHẠC",
+	TextColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.GothamBlack,
+	TextSize = 9,
+	ZIndex = 26
+}, UI.PlayCtrlBar)
+addCorner(UI.CloseMusicBtn, 6)
+
 UI.TrackListFrame = createInst("ScrollingFrame", {
-	Size = UDim2.new(1, -8, 1, -168),
-	Position = UDim2.new(0, 4, 0, 164),
+	Size = UDim2.new(1, -8, 1, -86),
+	Position = UDim2.new(0, 4, 0, 82),
 	BackgroundColor3 = curTheme().Bg,
 	BorderSizePixel = 0,
 	ScrollBarThickness = 4,
@@ -772,9 +1026,20 @@ UI.TrackListFrame = createInst("ScrollingFrame", {
 }, pMusic)
 addCorner(UI.TrackListFrame, 8)
 addStroke(UI.TrackListFrame, curTheme().Stroke, 1)
-
 createInst("UIListLayout", { Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Center }, UI.TrackListFrame)
 createInst("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, UI.TrackListFrame)
+
+local function refreshMusicLayout()
+	if not UI.PlayCtrlBar or not UI.TrackListFrame then return end
+	UI.PlayCtrlBar.Visible = Cfg.MusicActiveBar and true or false
+	if Cfg.MusicActiveBar then
+		UI.TrackListFrame.Position = UDim2.new(0, 4, 0, 156)
+		UI.TrackListFrame.Size = UDim2.new(1, -8, 1, -160)
+	else
+		UI.TrackListFrame.Position = UDim2.new(0, 4, 0, 82)
+		UI.TrackListFrame.Size = UDim2.new(1, -8, 1, -86)
+	end
+end
 
 local function rebuildTrackList()
 	for _, ch in ipairs(UI.TrackListFrame:GetChildren()) do
@@ -782,16 +1047,14 @@ local function rebuildTrackList()
 			pcall(function() ch:Destroy() end)
 		end
 	end
-
 	local q = string.lower(tostring(Cfg.MusicSearchQuery or ""))
 	local shown = 0
-
 	for idx, item in ipairs(MusicLibrary) do
 		local titleLower = string.lower(tostring(item.title or ""))
 		local idStr = tostring(item.id or "")
 		if q == "" or string.find(titleLower, q, 1, true) or string.find(idStr, q, 1, true) then
 			shown += 1
-			local isSelected = (Cfg.MusicId == idStr)
+			local isSelected = Cfg.MusicActiveBar and (Cfg.MusicId == idStr)
 			local row = createInst("TextButton", {
 				Size = UDim2.new(1, -12, 0, 32),
 				BackgroundColor3 = isSelected and vibrantAccent(curTheme(), 0.04) or curTheme().Card,
@@ -803,70 +1066,232 @@ local function rebuildTrackList()
 				ZIndex = 26
 			}, UI.TrackListFrame)
 			addCorner(row, 6)
-			if isSelected then
-				addStroke(row, curTheme().Stroke, 1.2)
-			end
+			if isSelected then addStroke(row, curTheme().Stroke, 1.2) end
 			row.MouseButton1Click:Connect(function()
-				selectAndPlayTrack(item, idx)
+				selectTrackShowControls(item, idx)
 				rebuildTrackList()
 			end)
 		end
 	end
-
 	UI.TrackListFrame.CanvasSize = UDim2.new(0, 0, 0, math.max(40, shown * 36 + 12))
 end
 
---// Mini Player nổi gọn góc dưới màn hình
-UI.MiniPlayer = createInst("Frame", {
-	Name = "LNQ_MiniPlayer",
-	Size = UDim2.new(0, 240, 0, 62),
-	Position = UDim2.new(1, -254, 1, -76),
-	BackgroundColor3 = curTheme().Bg,
-	BorderSizePixel = 0,
-	Active = true,
-	Visible = false,
-	ZIndex = 45
-}, UI.MainGui)
-addCorner(UI.MiniPlayer, 10)
-addStroke(UI.MiniPlayer, vibrantAccent(curTheme(), 0.08), 1.6)
+--// Helper tạo nút Toggle nhanh cho các tab chức năng
+local function makeToggleBtn(parent, yPos, xPos, w, labelFn, onToggle)
+	local btn = createInst("TextButton", {
+		Size = UDim2.new(0, w, 0, 28),
+		Position = UDim2.new(0, xPos or 8, 0, yPos),
+		BackgroundColor3 = curTheme().Bg,
+		Text = labelFn(),
+		TextColor3 = curTheme().Text,
+		Font = Enum.Font.GothamBold,
+		TextSize = 10,
+		ZIndex = 25
+	}, parent)
+	addCorner(btn, 7)
+	addStroke(btn, curTheme().Stroke, 1)
+	btn.MouseButton1Click:Connect(function()
+		onToggle(btn)
+		btn.Text = labelFn()
+	end)
+	table.insert(S.syncers, function()
+		pcall(function()
+			btn.Text = labelFn()
+			btn.BackgroundColor3 = curTheme().Bg
+			btn.TextColor3 = curTheme().Text
+		end)
+	end)
+	return btn
+end
 
-UI.MiniTrackLbl = createInst("TextLabel", {
-	Size = UDim2.new(1, -12, 0, 20),
-	Position = UDim2.new(0, 6, 0, 4),
+--// TAB 2: DI CHUYỂN (Speed, Jump, Fly, Noclip, InfJump, LockStats, TPPos)
+makeToggleBtn(pMove, 8, 8, 220, function() return "⚡ Speed (" .. Cfg.SpeedVal .. "): " .. (Cfg.Speed and "ON" or "OFF") end, function()
+	Cfg.Speed = not Cfg.Speed
+	applyMovementStats()
+end)
+
+makeToggleBtn(pMove, 8, 236, 220, function() return "🦘 Jump (" .. Cfg.JumpVal .. "): " .. (Cfg.Jump and "ON" or "OFF") end, function()
+	Cfg.Jump = not Cfg.Jump
+	applyMovementStats()
+end)
+
+makeToggleBtn(pMove, 44, 8, 220, function() return "🕊️ Fly (" .. Cfg.FlySpeed .. "): " .. (Cfg.Fly and "ON" or "OFF") end, function()
+	Cfg.Fly = not Cfg.Fly
+	updateFlyRig()
+end)
+
+makeToggleBtn(pMove, 44, 236, 220, function() return "👻 Noclip: " .. (Cfg.Noclip and "ON" or "OFF") end, function()
+	Cfg.Noclip = not Cfg.Noclip
+end)
+
+makeToggleBtn(pMove, 80, 8, 220, function() return "♾️ InfJump: " .. (Cfg.InfJump and "ON" or "OFF") end, function()
+	Cfg.InfJump = not Cfg.InfJump
+end)
+
+makeToggleBtn(pMove, 80, 236, 220, function() return "🔒 Khóa chỉ số: " .. (Cfg.LockStats and "ON" or "OFF") end, function()
+	Cfg.LockStats = not Cfg.LockStats
+	applyMovementStats()
+end)
+
+local saveTpBtn = createInst("TextButton", { Size = UDim2.new(0, 220, 0, 28), Position = UDim2.new(0, 8, 0, 118), BackgroundColor3 = curTheme().Bg, Text = "📍 Lưu vị trí hiện tại", TextColor3 = curTheme().Text, Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 25 }, pMove)
+addCorner(saveTpBtn, 7)
+saveTpBtn.MouseButton1Click:Connect(function()
+	local char = LocalPlayer and LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if root then Cfg.TPPos = root.Position end
+end)
+
+local goTpBtn = createInst("TextButton", { Size = UDim2.new(0, 220, 0, 28), Position = UDim2.new(0, 236, 0, 118), BackgroundColor3 = vibrantAccent(curTheme(), 0.04), Text = "🚀 Dịch chuyển tới điểm lưu", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBlack, TextSize = 10, ZIndex = 25 }, pMove)
+addCorner(goTpBtn, 7)
+goTpBtn.MouseButton1Click:Connect(function()
+	local char = LocalPlayer and LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if root then root.CFrame = CFrame.new(Cfg.TPPos + Vector3.new(0, 3, 0)) end
+end)
+
+--// TAB 3: ANIM & EMOTE (Bật/tắt AnimMod + 12 gói Anim + 5 Emote)
+makeToggleBtn(pAnim, 8, 8, 448, function()
+	return "🎭 Anim Mod: " .. (Cfg.AnimMod and "ON" or "OFF") .. " • " .. tostring(Cfg.AnimActiveLabel)
+end, function()
+	Cfg.AnimMod = not Cfg.AnimMod
+	applyAnimToCharacter()
+end)
+
+for i, pack in ipairs(AnimPackLibrary) do
+	local col = (i - 1) % 2
+	local row = math.floor((i - 1) / 2)
+	local b = createInst("TextButton", {
+		Size = UDim2.new(0, 220, 0, 28),
+		Position = UDim2.new(0, 8 + col * 228, 0, 44 + row * 34),
+		BackgroundColor3 = curTheme().Bg,
+		Text = (Cfg.Lang == "EN") and pack.enName or pack.viName,
+		TextColor3 = curTheme().Text,
+		Font = Enum.Font.GothamBold,
+		TextSize = 9,
+		ZIndex = 25
+	}, pAnim)
+	addCorner(b, 6)
+	b.MouseButton1Click:Connect(function()
+		Cfg.AnimMod = true
+		applyPackByKey(pack.key)
+	end)
+end
+
+local emoteBaseY = 44 + math.ceil(#AnimPackLibrary / 2) * 34 + 8
+for idx, em in ipairs(EmoteLibrary) do
+	local b = createInst("TextButton", {
+		Size = UDim2.new(0, 220, 0, 26),
+		Position = UDim2.new(0, 8 + ((idx - 1) % 2) * 228, 0, emoteBaseY + math.floor((idx - 1) / 2) * 32),
+		BackgroundColor3 = vibrantAccent(curTheme(), 0.03),
+		Text = (Cfg.Lang == "EN") and em.enName or em.viName,
+		TextColor3 = Color3.new(1, 1, 1),
+		Font = Enum.Font.GothamBold,
+		TextSize = 9,
+		ZIndex = 25
+	}, pAnim)
+	addCorner(b, 6)
+	b.MouseButton1Click:Connect(function() playEmote(em) end)
+end
+
+--// TAB 4: ANTI-AFK
+makeToggleBtn(pAfk, 8, 8, 220, function() return "🛡️ Anti-AFK: " .. (Cfg.AntiAFK and "ON" or "OFF") end, function() Cfg.AntiAFK = not Cfg.AntiAFK end)
+makeToggleBtn(pAfk, 8, 236, 220, function() return "🚶 Nhịp bước nhẹ: " .. (Cfg.AntiAFKMove and "ON" or "OFF") end, function() Cfg.AntiAFKMove = not Cfg.AntiAFKMove end)
+makeToggleBtn(pAfk, 44, 8, 220, function() return "🎥 Xoay cam nhẹ: " .. (Cfg.AutoSpinCam and "ON" or "OFF") end, function() Cfg.AutoSpinCam = not Cfg.AutoSpinCam end)
+makeToggleBtn(pAfk, 44, 236, 220, function() return "💬 KeepAliveChat: " .. (Cfg.KeepAliveChat and "ON" or "OFF") end, function() Cfg.KeepAliveChat = not Cfg.KeepAliveChat end)
+makeToggleBtn(pAfk, 80, 8, 220, function() return "🔄 AutoRejoin: " .. (Cfg.AutoRejoin and "ON" or "OFF") end, function() Cfg.AutoRejoin = not Cfg.AutoRejoin end)
+
+UI.AfkStatusLbl = createInst("TextLabel", {
+	Size = UDim2.new(1, -16, 0, 24),
+	Position = UDim2.new(0, 8, 0, 118),
 	BackgroundTransparency = 1,
 	TextXAlignment = Enum.TextXAlignment.Left,
-	Text = "🎵 " .. Cfg.MusicTitle,
-	TextColor3 = curTheme().Text,
-	Font = Enum.Font.GothamBlack,
+	Text = "AFK Timer: 00:00:00",
+	TextColor3 = Color3.fromRGB(130, 235, 175),
+	Font = Enum.Font.Code,
 	TextSize = 10,
-	ZIndex = 46
-}, UI.MiniPlayer)
+	ZIndex = 25
+}, pAfk)
 
-UI.MiniPrevBtn = createInst("TextButton", { Size = UDim2.new(0, 64, 0, 24), Position = UDim2.new(0, 6, 0, 30), BackgroundColor3 = curTheme().Card, Text = "⏮", TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 11, ZIndex = 46 }, UI.MiniPlayer)
-addCorner(UI.MiniPrevBtn, 6)
-
-UI.MiniPlayBtn = createInst("TextButton", { Size = UDim2.new(0, 92, 0, 24), Position = UDim2.new(0, 74, 0, 30), BackgroundColor3 = Color3.fromRGB(46, 175, 110), Text = "▶ PLAY", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBlack, TextSize = 10, ZIndex = 46 }, UI.MiniPlayer)
-addCorner(UI.MiniPlayBtn, 6)
-
-UI.MiniNextBtn = createInst("TextButton", { Size = UDim2.new(0, 64, 0, 24), Position = UDim2.new(0, 170, 0, 30), BackgroundColor3 = curTheme().Card, Text = "⏭", TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 11, ZIndex = 46 }, UI.MiniPlayer)
-addCorner(UI.MiniNextBtn, 6)
-
---// Tab 2: THEME (Chọn nhanh chủ đề 12 tháng)
+--// TAB 5: CHỦ ĐỀ 12 THÁNG & ĐỒ HỌA
 createInst("TextLabel", {
-	Size = UDim2.new(1, -12, 0, 24),
+	Size = UDim2.new(1, -12, 0, 22),
 	Position = UDim2.new(0, 6, 0, 4),
 	BackgroundTransparency = 1,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	Text = "CHỦ ĐỀ 12 THÁNG (0 = THEO LỊCH THỰC)",
 	TextColor3 = curTheme().Text,
 	Font = Enum.Font.GothamBlack,
-	TextSize = 11,
+	TextSize = 10,
 	ZIndex = 25
 }, pTheme)
 
---// Tab 3: CÀI ĐẶT (Đóng vĩnh viễn menu)
+local function applyThemeVisuals()
+	local t = curTheme()
+	pcall(function()
+		UI.KeyFrame.BackgroundColor3 = t.Bg
+		applySeasonalGradient(UI.KeyFrame, t)
+		UI.KeyTitle.Text = t.Icon .. " LNQHUB v8.1.4 • KEY ACCESS"
+		UI.KeyTitle.TextColor3 = t.Text
+		UI.KeySub.TextColor3 = t.Stroke
+		UI.KeyInput.BackgroundColor3 = t.Card
+		UI.KeyInput.TextColor3 = t.Text
+
+		UI.MainFrame.BackgroundColor3 = t.Bg
+		UI.TopBar.BackgroundColor3 = t.Header
+		applySeasonalGradient(UI.TopBar, t)
+		UI.TopTitle.Text = t.Icon .. " LNQHUB v8.1.4 • " .. monthStr(curMonth())
+		UI.TopTitle.TextColor3 = t.Text
+		UI.TopAvatarBtn.BackgroundColor3 = t.Card
+		UI.TopAvatarIcon.Text = t.Icon
+
+		UI.TabBar.BackgroundColor3 = t.Card
+		UI.ContentArea.BackgroundColor3 = t.Card
+		musicHeaderCard.BackgroundColor3 = t.Bg
+		UI.PlayCtrlBar.BackgroundColor3 = t.Bg
+		UI.TrackListFrame.BackgroundColor3 = t.Bg
+
+		UI.MiniAvtBtn.BackgroundColor3 = t.Header
+		UI.MiniAvtIcon.Text = t.Icon
+		UI.MiniAvtTag.BackgroundColor3 = t.Card
+		UI.MiniAvtTag.Text = t.AvtBadge
+		UI.MiniAvtTag.TextColor3 = t.Text
+	end)
+
+	for _, fn in ipairs(S.syncers) do pcall(fn) end
+	switchTab(Cfg.Tab)
+	refreshMusicLayout()
+	rebuildTrackList()
+	syncMusicUI()
+end
+
+for m = 0, 12 do
+	local btn = createInst("TextButton", {
+		Size = UDim2.new(0, 150, 0, 28),
+		Position = UDim2.new(0, 8 + (m % 3) * 156, 0, 28 + math.floor(m / 3) * 34),
+		BackgroundColor3 = curTheme().Bg,
+		Text = (m == 0) and "📅 Tháng hiện tại (Auto)" or monthStr(m),
+		TextColor3 = curTheme().Text,
+		Font = Enum.Font.GothamBold,
+		TextSize = 9,
+		ZIndex = 25
+	}, pTheme)
+	addCorner(btn, 7)
+	MonthQuickBtns[m] = btn
+	btn.MouseButton1Click:Connect(function()
+		Cfg.MonthMode = m
+		applyThemeVisuals()
+	end)
+end
+
+local gfxY = 28 + 5 * 34 + 6
+makeToggleBtn(pTheme, gfxY, 8, 220, function() return "☀️ Bright/NoFog: " .. (Cfg.BrightAndNoFog and "ON" or "OFF") end, function() Cfg.BrightAndNoFog = not Cfg.BrightAndNoFog; applyLightingAndVisuals() end)
+makeToggleBtn(pTheme, gfxY, 236, 220, function() return "🌫️ ClearAtmo: " .. (Cfg.ClearAtmo and "ON" or "OFF") end, function() Cfg.ClearAtmo = not Cfg.ClearAtmo; applyLightingAndVisuals() end)
+makeToggleBtn(pTheme, gfxY + 34, 8, 220, function() return "🔎 MaxZoom: " .. (Cfg.MaxZoom and "ON" or "OFF") end, function() Cfg.MaxZoom = not Cfg.MaxZoom; applyLightingAndVisuals() end)
+makeToggleBtn(pTheme, gfxY + 34, 236, 220, function() return "✨ NeonBoost: " .. (Cfg.NeonBoost and "ON" or "OFF") end, function() Cfg.NeonBoost = not Cfg.NeonBoost; applyThemeVisuals() end)
+
+--// TAB 6: CÀI ĐẶT (Đóng vĩnh viễn menu + Kích thước + ResetOnDeath)
 local settingsCard = createInst("Frame", {
-	Size = UDim2.new(1, -12, 0, 120),
+	Size = UDim2.new(1, -12, 0, 172),
 	Position = UDim2.new(0, 6, 0, 8),
 	BackgroundColor3 = curTheme().Bg,
 	BorderSizePixel = 0,
@@ -876,7 +1301,7 @@ addCorner(settingsCard, 8)
 addStroke(settingsCard, curTheme().Stroke, 1)
 
 createInst("TextLabel", {
-	Size = UDim2.new(1, -16, 0, 24),
+	Size = UDim2.new(1, -16, 0, 22),
 	Position = UDim2.new(0, 8, 0, 8),
 	BackgroundTransparency = 1,
 	TextXAlignment = Enum.TextXAlignment.Left,
@@ -889,11 +1314,11 @@ createInst("TextLabel", {
 
 createInst("TextLabel", {
 	Size = UDim2.new(1, -16, 0, 28),
-	Position = UDim2.new(0, 8, 0, 32),
+	Position = UDim2.new(0, 8, 0, 30),
 	BackgroundTransparency = 1,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextWrapped = true,
-	Text = "Bấm Avatar nhỏ ở góc trên menu để thu gọn/mở lại. Dùng nút dưới đây nếu muốn tắt hẳn Hub & nhạc:",
+	Text = "Bấm Avatar nhỏ ở góc trên để đóng/mở menu. Dùng nút bên dưới nếu muốn tắt hẳn Hub vĩnh viễn:",
 	TextColor3 = curTheme().Stroke,
 	Font = Enum.Font.Gotham,
 	TextSize = 10,
@@ -901,8 +1326,8 @@ createInst("TextLabel", {
 }, settingsCard)
 
 UI.PermanentCloseBtn = createInst("TextButton", {
-	Size = UDim2.new(0, 180, 0, 32),
-	Position = UDim2.new(0, 8, 0, 72),
+	Size = UDim2.new(0, 186, 0, 32),
+	Position = UDim2.new(0, 8, 0, 66),
 	BackgroundColor3 = Color3.fromRGB(175, 48, 60),
 	Text = "🛑 ĐÓNG VĨNH VIỄN MENU",
 	TextColor3 = Color3.new(1, 1, 1),
@@ -912,63 +1337,22 @@ UI.PermanentCloseBtn = createInst("TextButton", {
 }, settingsCard)
 addCorner(UI.PermanentCloseBtn, 7)
 
-local function applyThemeVisuals()
-	local t = curTheme()
-
-	pcall(function()
-		UI.KeyFrame.BackgroundColor3 = t.Bg
-		applySeasonalGradient(UI.KeyFrame, t)
-		UI.KeyTitle.Text = t.Icon .. " LNQHUB v8.1.2 • KEY ACCESS"
-		UI.KeyTitle.TextColor3 = t.Text
-		UI.KeySub.TextColor3 = t.Stroke
-		UI.KeyInput.BackgroundColor3 = t.Card
-		UI.KeyInput.TextColor3 = t.Text
-
-		UI.MainFrame.BackgroundColor3 = t.Bg
-		UI.TopBar.BackgroundColor3 = t.Header
-		applySeasonalGradient(UI.TopBar, t)
-		UI.TopTitle.Text = t.Icon .. " LNQHUB v8.1.2 • " .. monthStr(curMonth())
-		UI.TopTitle.TextColor3 = t.Text
-		UI.TopAvatarBtn.BackgroundColor3 = t.Card
-		UI.TopAvatarIcon.Text = t.Icon
-
-		UI.TabBar.BackgroundColor3 = t.Card
-		UI.ContentArea.BackgroundColor3 = t.Card
-		musicCtrlCard.BackgroundColor3 = t.Bg
-		settingsCard.BackgroundColor3 = t.Bg
-		UI.TrackListFrame.BackgroundColor3 = t.Bg
-		UI.MiniPlayer.BackgroundColor3 = t.Bg
-
-		UI.MiniAvtBtn.BackgroundColor3 = t.Header
-		UI.MiniAvtIcon.Text = t.Icon
-		UI.MiniAvtTag.BackgroundColor3 = t.Card
-		UI.MiniAvtTag.Text = t.AvtBadge
-		UI.MiniAvtTag.TextColor3 = t.Text
-	end)
-
-	switchTab(Cfg.Tab)
-	rebuildTrackList()
-	syncMusicUI()
-end
-
-for m = 0, 12 do
-	local btn = createInst("TextButton", {
-		Size = UDim2.new(0, 152, 0, 30),
-		Position = UDim2.new(0, 8 + (m % 3) * 160, 0, 34 + math.floor(m / 3) * 38),
-		BackgroundColor3 = curTheme().Bg,
-		Text = (m == 0) and "📅 Tháng hiện tại (Auto)" or monthStr(m),
-		TextColor3 = curTheme().Text,
-		Font = Enum.Font.GothamBold,
-		TextSize = 10,
-		ZIndex = 25
-	}, pTheme)
-	addCorner(btn, 7)
-	MonthQuickBtns[m] = btn
-	btn.MouseButton1Click:Connect(function()
-		Cfg.MonthMode = m
-		applyThemeVisuals()
-	end)
-end
+local resizeBtn = createInst("TextButton", {
+	Size = UDim2.new(0, 220, 0, 32),
+	Position = UDim2.new(0, 202, 0, 66),
+	BackgroundColor3 = curTheme().Card,
+	Text = "📐 Đổi kích thước Hub (690 / 780)",
+	TextColor3 = curTheme().Text,
+	Font = Enum.Font.GothamBold,
+	TextSize = 10,
+	ZIndex = 26
+}, settingsCard)
+addCorner(resizeBtn, 7)
+resizeBtn.MouseButton1Click:Connect(function()
+	Cfg.W = (Cfg.W == 690) and 780 or 690
+	Cfg.H = (Cfg.H == 385) and 430 or 385
+	UI.MainFrame.Size = UDim2.new(0, Cfg.W, 0, Cfg.H)
+end)
 
 --// Debug Panel
 UI.DebugFrame = createInst("Frame", {
@@ -997,39 +1381,30 @@ UI.DbgLogBox = createInst("TextLabel", {
 	ZIndex = 91
 }, UI.DebugFrame)
 
---// Đồng bộ giao diện Music & Mini Player
+--// Đồng bộ giao diện Bật/Dừng/Đóng nhạc
 table.insert(S.musicUpdaters, function()
 	pcall(function()
+		refreshMusicLayout()
+		if not Cfg.MusicActiveBar then return end
 		local activeSnd = S.musicSound
 		local isPlaying = activeSnd and activeSnd.IsPlaying and not Cfg.MusicPaused
 		if UI.NowPlayingLbl then
-			UI.NowPlayingLbl.Text = string.format("Đang chọn: %s [%s]", tostring(Cfg.MusicTitle), tostring(Cfg.MusicId))
+			UI.NowPlayingLbl.Text = string.format("Bài: %s [%s]", tostring(Cfg.MusicTitle), tostring(Cfg.MusicId))
 		end
 		if UI.AudioStateLbl then
-			UI.AudioStateLbl.Text = "Trạng thái: " .. tostring(S.audioStateText)
+			UI.AudioStateLbl.Text = tostring(S.audioStateText)
 		end
-		if UI.PlayPauseBtn then
-			UI.PlayPauseBtn.Text = isPlaying and "⏸ PAUSE" or "▶ PLAY"
-			UI.PlayPauseBtn.BackgroundColor3 = isPlaying and Color3.fromRGB(215, 145, 35) or Color3.fromRGB(46, 175, 110)
-		end
-		if UI.MiniPlayBtn then
-			UI.MiniPlayBtn.Text = isPlaying and "⏸" or "▶ PLAY"
-			UI.MiniPlayBtn.BackgroundColor3 = isPlaying and Color3.fromRGB(215, 145, 35) or Color3.fromRGB(46, 175, 110)
-		end
-		if UI.MiniTrackLbl then
-			UI.MiniTrackLbl.Text = string.format("🎵 %s", tostring(Cfg.MusicTitle))
-		end
-		if UI.LoopToggleBtn then
-			UI.LoopToggleBtn.Text = Cfg.MusicLoop and "🔁 LOOP: ON" or "🔁 LOOP: OFF"
-			UI.LoopToggleBtn.BackgroundColor3 = Cfg.MusicLoop and Color3.fromRGB(52, 120, 195) or curTheme().Card
+		if UI.ToggleMusicBtn then
+			UI.ToggleMusicBtn.Text = isPlaying and "⏸ DỪNG NHẠC" or "▶ BẬT NHẠC"
+			UI.ToggleMusicBtn.BackgroundColor3 = isPlaying and Color3.fromRGB(215, 145, 35) or Color3.fromRGB(46, 175, 110)
 		end
 		if UI.VolLbl then
-			UI.VolLbl.Text = string.format("VOL: %d%%", math.floor((tonumber(Cfg.MusicVolume) or 0.65) * 100 + 0.5))
+			UI.VolLbl.Text = string.format("%d%%", math.floor((tonumber(Cfg.MusicVolume) or 0.65) * 100 + 0.5))
 		end
 	end)
 end)
 
---// Sự kiện nút bấm (không phát âm thanh click)
+--// Sự kiện nút bấm
 for k, btn in pairs(TabBtns) do
 	btn.MouseButton1Click:Connect(function()
 		switchTab(k)
@@ -1039,13 +1414,13 @@ end
 local function unlockHub()
 	Cfg.KeyUnlocked = true
 	Cfg.MenuOpen = true
+	Cfg.MusicPaused = true
+	Cfg.MusicActiveBar = false
 	UI.KeyFrame.Visible = false
 	UI.MainFrame.Visible = true
 	UI.MiniAvtBtn.Visible = false
-	UI.MiniPlayer.Visible = true
 	switchTab("MUSIC")
 	applyThemeVisuals()
-	applyAudioState(false)
 end
 
 UI.KeySubmitBtn.MouseButton1Click:Connect(function()
@@ -1066,13 +1441,8 @@ UI.KeySubmitBtn.MouseButton1Click:Connect(function()
 	end
 end)
 
-UI.KeyWipeBtn.MouseButton1Click:Connect(function()
-	wipeAllMenuAndScript()
-end)
-
-UI.PermanentCloseBtn.MouseButton1Click:Connect(function()
-	wipeAllMenuAndScript()
-end)
+UI.KeyWipeBtn.MouseButton1Click:Connect(function() wipeAllMenuAndScript() end)
+UI.PermanentCloseBtn.MouseButton1Click:Connect(function() wipeAllMenuAndScript() end)
 
 local function toggleMenuByAvatar()
 	if not Cfg.KeyUnlocked then return end
@@ -1096,42 +1466,41 @@ UI.LangBtn.MouseButton1Click:Connect(function()
 	applyThemeVisuals()
 end)
 
-local function togglePlayPause()
-	Cfg.MusicPaused = not Cfg.MusicPaused
-	applyAudioState(false)
-end
+UI.ToggleMusicBtn.MouseButton1Click:Connect(function()
+	local activeSnd = S.musicSound
+	local isPlaying = activeSnd and activeSnd.IsPlaying and not Cfg.MusicPaused
+	if isPlaying then
+		Cfg.MusicPaused = true
+		applyAudioState(false)
+	else
+		applyAudioState(true)
+	end
+end)
 
-local function toggleLoop()
-	Cfg.MusicLoop = not Cfg.MusicLoop
-	applyAudioState(false)
-end
-
-UI.PlayPauseBtn.MouseButton1Click:Connect(togglePlayPause)
-UI.MiniPlayBtn.MouseButton1Click:Connect(togglePlayPause)
-UI.PrevTrackBtn.MouseButton1Click:Connect(function() stepTrack(-1); rebuildTrackList() end)
-UI.MiniPrevBtn.MouseButton1Click:Connect(function() stepTrack(-1); rebuildTrackList() end)
-UI.NextTrackBtn.MouseButton1Click:Connect(function() stepTrack(1); rebuildTrackList() end)
-UI.MiniNextBtn.MouseButton1Click:Connect(function() stepTrack(1); rebuildTrackList() end)
-UI.LoopToggleBtn.MouseButton1Click:Connect(toggleLoop)
+UI.CloseMusicBtn.MouseButton1Click:Connect(function()
+	closeMusicPlayer()
+	rebuildTrackList()
+end)
 
 UI.VolDownBtn.MouseButton1Click:Connect(function()
 	Cfg.MusicVolume = math.clamp((tonumber(Cfg.MusicVolume) or 0.65) - 0.1, 0, 1.5)
-	applyAudioState(false)
+	if Cfg.MusicActiveBar then applyAudioState(false) else syncMusicUI() end
 end)
 
 UI.VolUpBtn.MouseButton1Click:Connect(function()
 	Cfg.MusicVolume = math.clamp((tonumber(Cfg.MusicVolume) or 0.65) + 0.1, 0, 1.5)
-	applyAudioState(false)
+	if Cfg.MusicActiveBar then applyAudioState(false) else syncMusicUI() end
 end)
 
 UI.PlayCustomIdBtn.MouseButton1Click:Connect(function()
 	local clean = sanitizeAssetId(UI.CustomIdBox.Text)
 	if clean == "" then
+		Cfg.MusicActiveBar = true
 		S.audioStateText = "Vui lòng nhập ID số hợp lệ"
 		syncMusicUI()
 		return
 	end
-	selectAndPlayTrack({ id = clean, title = "Custom ID #" .. clean }, nil)
+	selectTrackShowControls({ id = clean, title = "Nhạc Việt ID #" .. clean }, nil)
 	rebuildTrackList()
 end)
 
@@ -1140,7 +1509,69 @@ track(UI.SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
 	rebuildTrackList()
 end))
 
--- Vòng lặp cập nhật đồng hồ key & trạng thái audio
+-- Anti-AFK & InfJump & Noclip & Fly loop
+if VirtualUser and LocalPlayer then
+	track(LocalPlayer.Idled:Connect(function()
+		if Cfg.AntiAFK then
+			pcall(function()
+				VirtualUser:CaptureController()
+				VirtualUser:ClickButton2(Vector2.new())
+			end)
+		end
+	end))
+end
+
+if UserInputService then
+	track(UserInputService.JumpRequest:Connect(function()
+		if Cfg.InfJump then
+			local _, hum = getHumAndChar()
+			if hum then pcall(function() hum:ChangeState(Enum.HumanoidStateType.Jumping) end) end
+		end
+	end))
+end
+
+if RunService then
+	track(RunService.Stepped:Connect(function()
+		if not S.alive then return end
+		local char = LocalPlayer and LocalPlayer.Character
+		if Cfg.Noclip and char then
+			for _, part in ipairs(char:GetDescendants()) do
+				if part:IsA("BasePart") then
+					pcall(function() part.CanCollide = false end)
+				end
+			end
+		end
+		if Cfg.Fly and char and S.flyVel and S.flyGyro then
+			local root = char:FindFirstChild("HumanoidRootPart")
+			local hum = char:FindFirstChildOfClass("Humanoid")
+			local cam = Workspace.CurrentCamera
+			if root and hum and cam then
+				local moveDir = hum.MoveDirection
+				local upDown = 0
+				if UserInputService then
+					if UserInputService:IsKeyDown(Enum.KeyCode.Space) then upDown += 1 end
+					if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then upDown -= 1 end
+				end
+				local vel = (moveDir * (tonumber(Cfg.FlySpeed) or 48)) + Vector3.new(0, upDown * (tonumber(Cfg.FlySpeed) or 48) * 0.75, 0)
+				pcall(function()
+					S.flyVel.Velocity = vel
+					S.flyGyro.CFrame = CFrame.lookAt(root.Position, root.Position + cam.CFrame.LookVector)
+				end)
+			end
+		end
+	end))
+end
+
+if LocalPlayer then
+	track(LocalPlayer.CharacterAdded:Connect(function()
+		task.wait(0.4)
+		applyMovementStats()
+		applyAnimToCharacter()
+		updateFlyRig()
+	end))
+end
+
+-- Vòng lặp cập nhật đồng hồ key, AFK & thời lượng nhạc khi đang bật
 task.spawn(function()
 	while S.alive do
 		local ok, _, rem = getKeyStatus()
@@ -1149,12 +1580,20 @@ task.spawn(function()
 				UI.KeyTimerLbl.Text = ok and ("Còn lại: " .. formatRemainHMS(rem)) or "Key đã hết hạn lúc 00:00:00 (19/12/2026)"
 			end)
 		end
+
+		if Cfg.AntiAFK then
+			S.afkSec += 1
+			if UI.AfkStatusLbl then
+				pcall(function() UI.AfkStatusLbl.Text = "AFK Timer: " .. formatRemainHMS(S.afkSec) end)
+			end
+		end
+
 		local activeSnd = S.musicSound
-		if activeSnd and not Cfg.MusicPaused then
+		if Cfg.MusicActiveBar and activeSnd and not Cfg.MusicPaused and activeSnd.IsPlaying then
 			pcall(function()
 				if activeSnd.IsLoaded and activeSnd.TimeLength > 0 then
 					S.audioStateText = string.format(
-						"Đang phát • %s / %s",
+						"Đang bật • %s / %s",
 						formatTrackClock(activeSnd.TimePosition),
 						formatTrackClock(activeSnd.TimeLength)
 					)
@@ -1173,6 +1612,7 @@ runStep("InitAndMountGUI", function()
 		if UI.MiniAvtBtn then UI.MiniAvtBtn.Image = hs end
 		if UI.TopAvatarBtn then UI.TopAvatarBtn.Image = hs end
 	end
+	refreshMusicLayout()
 	rebuildTrackList()
 	syncMusicUI()
 	refreshDebugText()
