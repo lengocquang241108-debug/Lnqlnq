@@ -1,4 +1,4 @@
---// LNQHUB | AFK & FPS SUITE v7.8.1 (Optimized + Quick Server Player Picker in Avatar Tab)
+--// LNQHUB | AFK & FPS SUITE v7.8.7 (3D Preview + Multi Preset Outfit Save & Quick Wear)
 local function nowClock()
 	return os.clock()
 end
@@ -36,6 +36,9 @@ local SoundService = safeService("SoundService")
 local Debris = safeService("Debris")
 local TweenService = safeService("TweenService")
 local TeleportService = safeService("TeleportService")
+local MarketplaceService = safeService("MarketplaceService")
+local InsertService = safeService("InsertService")
+local HttpService = safeService("HttpService")
 
 local LocalPlayer = Players and Players.LocalPlayer
 if not LocalPlayer and Players then
@@ -86,8 +89,9 @@ local function runStep(stepName, fn)
 	return true, nil
 end
 
-local GUI_NAME = "LNQHUB_AFK_FPS_V781"
-local DEBUG_GUI_NAME = "LNQHUB_DEBUG_OVERLAY_V781"
+local GUI_NAME = "LNQHUB_AFK_FPS_V787"
+local DEBUG_GUI_NAME = "LNQHUB_DEBUG_OVERLAY_V787"
+local PRESET_FILE = "LNQHUB_Outfits_v787.json"
 
 local function getPlayerGui()
 	if not LocalPlayer then return nil end
@@ -284,7 +288,7 @@ local Cfg = {
 	DebugOpen = false,
 	SizeOpen = false,
 	Locked = false,
-	Tab = "AFK",
+	Tab = "SHP",
 	Lang = "VI",
 	MonthMode = 0,
 	MonthFX = true,
@@ -405,12 +409,12 @@ local S = {
 	avatarImage = ""
 }
 
-if type(_G.LNQHUB_V781_CLEANUP) == "function" then
-	pcall(_G.LNQHUB_V781_CLEANUP)
+if type(_G.LNQHUB_V787_CLEANUP) == "function" then
+	pcall(_G.LNQHUB_V787_CLEANUP)
 end
 clearGuis()
 
-_G.LNQHUB_V781_CLEANUP = function()
+_G.LNQHUB_V787_CLEANUP = function()
 	S.alive = false
 	for _, c in ipairs(S.conns) do pcall(function() c:Disconnect() end) end
 	if S.flyVel then pcall(function() S.flyVel:Destroy() end) end
@@ -613,7 +617,7 @@ SplashFxLayer = createInst("Frame", {
 
 SplashTitle = createInst("TextLabel", {
 	Size = UDim2.new(1, -24, 0, 34), Position = UDim2.new(0, 12, 0, 22),
-	BackgroundTransparency = 1, Text = curTheme().Icon .. " LNQHUB v7.8.1 • " .. monthStr(curMonth()),
+	BackgroundTransparency = 1, Text = curTheme().Icon .. " LNQHUB v7.8.7 • " .. monthStr(curMonth()),
 	TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 15,
 	TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 83
 }, SplashFrame)
@@ -724,7 +728,7 @@ addStroke(DebugFrame, Color3.fromRGB(255, 195, 70), 1.5)
 
 DbgHeader = createInst("TextLabel", {
 	Size = UDim2.new(1, -12, 0, 26), Position = UDim2.new(0, 8, 0, 4),
-	BackgroundTransparency = 1, Text = "LNQHUB v7.8.1 — SCRIPT FINDER & SELF-HEAL",
+	BackgroundTransparency = 1, Text = "LNQHUB v7.8.7 — SCRIPT FINDER & SELF-HEAL",
 	TextColor3 = Color3.fromRGB(255, 220, 120), Font = Enum.Font.GothamBold, TextSize = 11,
 	TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 91
 }, DebugFrame)
@@ -840,7 +844,7 @@ addCorner(SeasonRibbon, 1)
 
 TitleLbl = createInst("TextLabel", {
 	Size = UDim2.new(1, -138, 1, 0), Position = UDim2.new(0, 12, 0, 0),
-	BackgroundTransparency = 1, Text = curTheme().Icon .. " LNQHUB v7.8.1 • " .. monthStr(curMonth()),
+	BackgroundTransparency = 1, Text = curTheme().Icon .. " LNQHUB v7.8.7 • " .. monthStr(curMonth()),
 	TextColor3 = curTheme().Text, Font = Enum.Font.GothamBlack, TextSize = 11,
 	TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5
 }, Header)
@@ -950,13 +954,14 @@ local TabBar = createInst("Frame", {
 	Size = UDim2.new(1, -16, 0, 24), Position = UDim2.new(0, 8, 0, 78),
 	BackgroundTransparency = 1, ZIndex = 3
 }, Win)
-createInst("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4) }, TabBar)
+createInst("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 3) }, TabBar)
 
 local TabDefs = {
 	{ id = "AFK", vi = "AFK", en = "AFK" },
 	{ id = "OPT", vi = "Tối ưu FPS", en = "FPS Boost" },
 	{ id = "CHR", vi = "Nhân vật", en = "Character" },
 	{ id = "AVT", vi = "Avatar", en = "Avatar" },
+	{ id = "SHP", vi = "Shop", en = "Shop" },
 	{ id = "ENV", vi = "Môi trường & UI", en = "World & UI" }
 }
 
@@ -980,7 +985,7 @@ addStroke(LockBtn, curTheme().Stroke, 0.8)
 
 FootLbl = createInst("TextLabel", {
 	Size = UDim2.new(1, -98, 1, 0), Position = UDim2.new(0, 98, 0, 0),
-	BackgroundColor3 = curTheme().Header, Text = "Auto-Heal Ready", TextColor3 = curTheme().Text,
+	BackgroundColor3 = curTheme().Header, Text = "Client Mod Ready", TextColor3 = curTheme().Text,
 	Font = Enum.Font.Code, TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4
 }, BottomBar)
 addCorner(FootLbl, 6)
@@ -1002,7 +1007,7 @@ end
 
 for _, td in ipairs(TabDefs) do
 	local b = createInst("TextButton", {
-		Size = UDim2.new(0.194, 0, 1, 0), BackgroundColor3 = curTheme().Card,
+		Size = UDim2.new(0.161, 0, 1, 0), BackgroundColor3 = curTheme().Card,
 		Text = Cfg.Lang == "EN" and td.en or td.vi, TextColor3 = Color3.fromRGB(190, 198, 218),
 		Font = Enum.Font.GothamBold, TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4
 	}, TabBar)
@@ -1251,6 +1256,358 @@ local function setFly(en)
 	end
 end
 
+--// Hệ thống Mod Skin & Dáng Di Chuyển (Client-side chỉ mình bạn thấy)
+local modSkinState = {
+	equipped = {}, -- [assetId] = { name, kind, origTemplate, addedInstances, origAnimIds }
+	busy = {},
+	reapplyToken = 0
+}
+
+local function extractAnimationIdsFromObject(obj)
+	local found = {}
+	if not obj then return found end
+	if obj:IsA("Animation") and obj.AnimationId and obj.AnimationId ~= "" then
+		table.insert(found, { name = obj.Name, id = obj.AnimationId })
+	end
+	for _, d in ipairs(obj:GetDescendants()) do
+		if d:IsA("Animation") and d.AnimationId and d.AnimationId ~= "" then
+			table.insert(found, { name = d.Name, id = d.AnimationId })
+		end
+	end
+	return found
+end
+
+local function applyAnimationSetToChar(char, animEntries, savedOrigMap)
+	if not char or #animEntries == 0 then return false end
+	local animate = char:FindFirstChild("Animate")
+	local hum = char:FindFirstChildOfClass("Humanoid")
+
+	local folderKeyMap = {
+		idle = "idle", idle1 = "idle", idle2 = "idle",
+		walk = "walk", walkanim = "walk",
+		run = "run", runanim = "run",
+		jump = "jump", jumpanim = "jump",
+		fall = "fall", fallanim = "fall",
+		climb = "climb", climbanim = "climb",
+		swim = "swim", swimidle = "swimidle"
+	}
+
+	local appliedAny = false
+	if animate then
+		for _, entry in ipairs(animEntries) do
+			local low = string.lower(tostring(entry.name or ""))
+			local targetFolderName = folderKeyMap[low]
+			if not targetFolderName then
+				for k, folderNm in pairs(folderKeyMap) do
+					if string.find(low, k, 1, true) then
+						targetFolderName = folderNm
+						break
+					end
+				end
+			end
+			if not targetFolderName then targetFolderName = "walk" end
+
+			local folder = animate:FindFirstChild(targetFolderName)
+			if folder then
+				local animInst = folder:FindFirstChildOfClass("Animation")
+				if animInst then
+					if savedOrigMap and savedOrigMap[animInst] == nil then
+						savedOrigMap[animInst] = animInst.AnimationId
+					end
+					pcall(function()
+						animInst.AnimationId = entry.id
+						appliedAny = true
+					end)
+				end
+			end
+		end
+	end
+
+	if not appliedAny and hum then
+		local animator = hum:FindFirstChildOfClass("Animator")
+		if animator and animEntries[1] and animEntries[1].id then
+			pcall(function()
+				local a = Instance.new("Animation")
+				a.AnimationId = animEntries[1].id
+				local trackAnim = animator:LoadAnimation(a)
+				if trackAnim then
+					trackAnim.Priority = Enum.AnimationPriority.Movement
+					trackAnim:Play(0.15)
+					appliedAny = true
+				end
+				a:Destroy()
+			end)
+		end
+	end
+
+	return appliedAny
+end
+
+local function clearModSkinForAsset(assetId)
+	local rec = modSkinState.equipped[assetId]
+	if not rec then return end
+	local char = getChar()
+
+	if rec.addedInstances then
+		for _, inst in ipairs(rec.addedInstances) do
+			if inst and inst.Parent then
+				pcall(function() inst:Destroy() end)
+			end
+		end
+	end
+
+	if rec.origAnimIds then
+		for animInst, oldId in pairs(rec.origAnimIds) do
+			if animInst and animInst.Parent and animInst:IsA("Animation") then
+				pcall(function() animInst.AnimationId = oldId end)
+			end
+		end
+	end
+
+	if char then
+		if rec.kind == "Shirt" then
+			local sh = char:FindFirstChildOfClass("Shirt")
+			if rec.origTemplate and sh then
+				pcall(function() sh.ShirtTemplate = rec.origTemplate end)
+			elseif sh and not rec.origTemplate then
+				pcall(function() sh:Destroy() end)
+			end
+		elseif rec.kind == "Pants" then
+			local pa = char:FindFirstChildOfClass("Pants")
+			if rec.origTemplate and pa then
+				pcall(function() pa.PantsTemplate = rec.origTemplate end)
+			elseif pa and not rec.origTemplate then
+				pcall(function() pa:Destroy() end)
+			end
+		elseif rec.kind == "ShirtGraphic" then
+			local sg = char:FindFirstChildOfClass("ShirtGraphic")
+			if rec.origTemplate and sg then
+				pcall(function() sg.Graphic = rec.origTemplate end)
+			elseif sg and not rec.origTemplate then
+				pcall(function() sg:Destroy() end)
+			end
+		end
+	end
+
+	modSkinState.equipped[assetId] = nil
+end
+
+local function clearAllModSkin()
+	local ids = {}
+	for aid in pairs(modSkinState.equipped) do table.insert(ids, aid) end
+	for _, aid in ipairs(ids) do clearModSkinForAsset(aid) end
+end
+
+local function loadAssetObject(assetId)
+	local loadedObj = nil
+	if InsertService then
+		pcall(function()
+			loadedObj = InsertService:LoadLocalAsset("rbxassetid://" .. tostring(assetId))
+		end)
+	end
+	if not loadedObj and game and type(game.GetObjects) == "function" then
+		pcall(function()
+			local objs = game:GetObjects("rbxassetid://" .. tostring(assetId))
+			if type(objs) == "table" and #objs > 0 then
+				loadedObj = objs[1]
+			end
+		end)
+	end
+	return loadedObj
+end
+
+local function applyModSkinToChar(assetId, fallbackName, forceReapply)
+	local char, hum = getChar(), getHum()
+	if not char or not hum or hum.Health <= 0 then
+		return false, (Cfg.Lang == "EN" and "Character not ready" or "Nhân vật chưa sẵn sàng")
+	end
+
+	if not forceReapply and modSkinState.equipped[assetId] then
+		clearModSkinForAsset(assetId)
+		return true, (Cfg.Lang == "EN" and "Closed item" or "Đã đóng món đồ")
+	end
+
+	if modSkinState.busy[assetId] then
+		return false, (Cfg.Lang == "EN" and "Loading..." or "Đang tải...")
+	end
+	modSkinState.busy[assetId] = true
+
+	local loadedObj = loadAssetObject(assetId)
+	modSkinState.busy[assetId] = nil
+
+	if modSkinState.equipped[assetId] then
+		clearModSkinForAsset(assetId)
+	end
+
+	local rec = {
+		name = tostring((loadedObj and loadedObj.Name) or fallbackName or ("Item#" .. tostring(assetId))),
+		kind = "Accessory",
+		addedInstances = {},
+		origAnimIds = {}
+	}
+
+	local function attachAccessory(acc)
+		if not acc:IsA("Accessory") then return false end
+		local handle = acc:FindFirstChild("Handle")
+		if handle and handle:IsA("BasePart") then
+			pcall(function()
+				handle.Anchored = false
+				handle.CanCollide = false
+				handle.Massless = true
+			end)
+		end
+		local okAdd = pcall(function()
+			hum:AddAccessory(acc)
+		end)
+		if not okAdd or acc.Parent ~= char then
+			pcall(function()
+				acc.Parent = char
+			end)
+		end
+		if acc.Parent == char then
+			table.insert(rec.addedInstances, acc)
+			rec.kind = "Accessory"
+			return true
+		end
+		pcall(function() acc:Destroy() end)
+		return false
+	end
+
+	local applied = false
+	if loadedObj then
+		if loadedObj:IsA("Accessory") then
+			applied = attachAccessory(loadedObj)
+		elseif loadedObj:IsA("Shirt") then
+			local sh = char:FindFirstChildOfClass("Shirt")
+			if sh then
+				rec.origTemplate = sh.ShirtTemplate
+				pcall(function() sh.ShirtTemplate = loadedObj.ShirtTemplate end)
+				pcall(function() loadedObj:Destroy() end)
+			else
+				loadedObj.Parent = char
+				table.insert(rec.addedInstances, loadedObj)
+			end
+			rec.kind = "Shirt"
+			applied = true
+		elseif loadedObj:IsA("Pants") then
+			local pa = char:FindFirstChildOfClass("Pants")
+			if pa then
+				rec.origTemplate = pa.PantsTemplate
+				pcall(function() pa.PantsTemplate = loadedObj.PantsTemplate end)
+				pcall(function() loadedObj:Destroy() end)
+			else
+				loadedObj.Parent = char
+				table.insert(rec.addedInstances, loadedObj)
+			end
+			rec.kind = "Pants"
+			applied = true
+		elseif loadedObj:IsA("ShirtGraphic") then
+			local sg = char:FindFirstChildOfClass("ShirtGraphic")
+			if sg then
+				rec.origTemplate = sg.Graphic
+				pcall(function() sg.Graphic = loadedObj.Graphic end)
+				pcall(function() loadedObj:Destroy() end)
+			else
+				loadedObj.Parent = char
+				table.insert(rec.addedInstances, loadedObj)
+			end
+			rec.kind = "ShirtGraphic"
+			applied = true
+		elseif loadedObj:IsA("Animation") then
+			applied = applyAnimationSetToChar(char, { { name = rec.name, id = loadedObj.AnimationId } }, rec.origAnimIds)
+			pcall(function() loadedObj:Destroy() end)
+			rec.kind = "Animation"
+		elseif loadedObj:IsA("Model") or loadedObj:IsA("Folder") then
+			local animEntries = extractAnimationIdsFromObject(loadedObj)
+			if #animEntries > 0 then
+				if applyAnimationSetToChar(char, animEntries, rec.origAnimIds) then
+					applied = true
+					rec.kind = "Animation"
+				end
+			end
+			for _, child in ipairs(loadedObj:GetDescendants()) do
+				if child:IsA("Accessory") then
+					local cloneAcc = child:Clone()
+					if attachAccessory(cloneAcc) then applied = true; rec.kind = "Accessory" end
+				elseif child:IsA("Shirt") then
+					local sh = char:FindFirstChildOfClass("Shirt")
+					if sh then
+						rec.origTemplate = sh.ShirtTemplate
+						pcall(function() sh.ShirtTemplate = child.ShirtTemplate end)
+					else
+						local cSh = child:Clone()
+						cSh.Parent = char
+						table.insert(rec.addedInstances, cSh)
+					end
+					applied = true
+					rec.kind = "Shirt"
+				elseif child:IsA("Pants") then
+					local pa = char:FindFirstChildOfClass("Pants")
+					if pa then
+						rec.origTemplate = pa.PantsTemplate
+						pcall(function() pa.PantsTemplate = child.PantsTemplate end)
+					else
+						local cPa = child:Clone()
+						cPa.Parent = char
+						table.insert(rec.addedInstances, cPa)
+					end
+					applied = true
+					rec.kind = "Pants"
+				end
+			end
+			pcall(function() loadedObj:Destroy() end)
+		else
+			pcall(function() loadedObj:Destroy() end)
+		end
+	end
+
+	if not applied then
+		local okAnim = applyAnimationSetToChar(char, {
+			{ name = rec.name, id = "rbxassetid://" .. tostring(assetId) }
+		}, rec.origAnimIds)
+		if okAnim then
+			applied = true
+			rec.kind = "Animation"
+		end
+	end
+
+	if applied then
+		modSkinState.equipped[assetId] = rec
+		return true, (Cfg.Lang == "EN" and "Equipped (Client Only)" or "Đã mặc lên (Chỉ mình bạn thấy)")
+	end
+
+	return false, (Cfg.Lang == "EN" and "Not a wearable skin/anim" or "Không tải/mặc được món này")
+end
+
+local function toggleModSkinAsset(assetId, fallbackName)
+	local ok, msg = applyModSkinToChar(assetId, fallbackName, false)
+	if FootLbl and not Cfg.ShowPos then
+		FootLbl.Text = string.format("%s #%d: %s", curTheme().Icon, assetId, msg)
+	end
+	return ok, msg
+end
+
+local function reapplyAllModSkinsAfterSpawn(char)
+	modSkinState.reapplyToken += 1
+	local token = modSkinState.reapplyToken
+	local savedList = {}
+	for aid, rec in pairs(modSkinState.equipped) do
+		table.insert(savedList, { id = aid, name = rec.name })
+	end
+	if #savedList == 0 then return end
+	task.spawn(function()
+		local hum = char:WaitForChild("Humanoid", 6)
+		if not hum or not S.alive or token ~= modSkinState.reapplyToken then return end
+		task.wait(0.35)
+		if not S.alive or token ~= modSkinState.reapplyToken then return end
+		for _, item in ipairs(savedList) do
+			if S.alive and token == modSkinState.reapplyToken then
+				applyModSkinToChar(item.id, item.name, true)
+			end
+		end
+	end)
+end
+
 local function resetOnDeath()
 	setFly(false)
 	Cfg.Noclip = false
@@ -1274,6 +1631,7 @@ if LocalPlayer then
 	track(LocalPlayer.CharacterAdded:Connect(function(ch)
 		resetOnDeath()
 		loadPlayerAvatar()
+		reapplyAllModSkinsAfterSpawn(ch)
 		local h = ch:WaitForChild("Humanoid", 6)
 		if h then track(h.Died:Connect(resetOnDeath)) end
 	end))
@@ -1332,62 +1690,713 @@ makeAction(TabPages.CHR, "13. Đặt lại chỉ số (Walk 16 / Jump 50)", "13.
 end)
 makeAction(TabPages.CHR, "14. Hồi sinh nhân vật ngay", "14. Instant respawn", "Hồi sinh", "Respawn", 14, function() local h = getHum(); if h then pcall(function() h.Health = 0 end) end end)
 
---// Tab AVT: Danh sách người chơi trong server chọn nhanh + Tra cứu @name không chặn luồng chính
+--// Shared Marketplace / Product Info Cache + Thumbnail Resolver
+local sharedCatalog = {
+	productCache = {},
+	pendingAssets = {},
+	thumbCache = {},
+	pendingThumbs = {},
+	catalogEntries = {
+		{ id = 144075659, typeGroup = "APPAREL" },
+		{ id = 144076358, typeGroup = "APPAREL" },
+		{ id = 2345618022, typeGroup = "APPAREL" },
+		{ id = 382537569, typeGroup = "APPAREL" },
+		{ id = 1028606, typeGroup = "ACCESSORY" },
+		{ id = 1365767, typeGroup = "ACCESSORY" },
+		{ id = 24112667, typeGroup = "ACCESSORY" },
+		{ id = 14815761, typeGroup = "ACCESSORY" },
+		{ id = 4645896356, typeGroup = "ACCESSORY" },
+		{ id = 4824447751, typeGroup = "ACCESSORY" },
+		{ id = 5688890773, typeGroup = "ACCESSORY" },
+		{ id = 616006778, typeGroup = "ANIM" },
+		{ id = 616088211, typeGroup = "ANIM" },
+		{ id = 616136790, typeGroup = "ANIM" },
+		{ id = 507766666, typeGroup = "ANIM" },
+		{ id = 507777268, typeGroup = "ANIM" }
+	}
+}
+
+local function inferTypeGroup(assetTypeId, fallbackGroup)
+	if fallbackGroup then return fallbackGroup end
+	local tid = tonumber(assetTypeId)
+	if tid == 11 or tid == 12 or tid == 2 then
+		return "APPAREL"
+	elseif tid == 24 or tid == 48 or tid == 49 or tid == 50 or tid == 51 or tid == 52 or tid == 53 or tid == 54 or tid == 55 or tid == 56 or tid == 61 then
+		return "ANIM"
+	end
+	return "ACCESSORY"
+end
+
+local function parseAssetIdFromContent(val)
+	if type(val) == "number" and val > 0 then return math.floor(val) end
+	if type(val) == "string" then
+		local m = val:match("rbxassetid://(%d+)") or val:match("id=(%d+)") or val:match("^(%d+)$")
+		if m then return tonumber(m) end
+	end
+	return nil
+end
+
+local renderPlayerLookup
+local rebuildShopList
+local rebuildLookupItemPicker
+local openPreviewModal
+local rebuildPresetList
+
+local function ensureAssetThumbnail(assetId, targetImgLabel)
+	local id = tonumber(assetId)
+	if not id or id <= 0 then return "" end
+	local directUrl = string.format("rbxthumb://type=Asset&id=%d&w=150&h=150", id)
+	if sharedCatalog.thumbCache[id] then
+		if targetImgLabel then pcall(function() targetImgLabel.Image = sharedCatalog.thumbCache[id] end) end
+		return sharedCatalog.thumbCache[id]
+	end
+	if targetImgLabel then
+		pcall(function() targetImgLabel.Image = directUrl end)
+	end
+	if not sharedCatalog.pendingThumbs[id] then
+		sharedCatalog.pendingThumbs[id] = true
+		task.spawn(function()
+			local resolved = directUrl
+			if Players and type(Players.GetUserThumbnailAsync) == "function" then
+				local ok, content = pcall(function()
+					return Players:GetUserThumbnailAsync(id, Enum.ThumbnailType.AvatarBust, Enum.ThumbnailSize.Size150x150)
+				end)
+				if ok and type(content) == "string" and content ~= "" then
+					resolved = content
+				end
+			end
+			sharedCatalog.pendingThumbs[id] = nil
+			sharedCatalog.thumbCache[id] = resolved
+			if targetImgLabel and targetImgLabel.Parent then
+				pcall(function() targetImgLabel.Image = resolved end)
+			end
+		end)
+	end
+	return directUrl
+end
+
+local function ensureProductInfo(assetId, fallbackName, fallbackGroup)
+	local id = tonumber(assetId)
+	if not id or id <= 0 then return nil end
+	local cached = sharedCatalog.productCache[id]
+	if cached then return cached end
+
+	if MarketplaceService and not sharedCatalog.pendingAssets[id] then
+		sharedCatalog.pendingAssets[id] = true
+		task.spawn(function()
+			local ok, info = pcall(function()
+				return MarketplaceService:GetProductInfoAsync(id, Enum.InfoType.Asset)
+			end)
+			sharedCatalog.pendingAssets[id] = nil
+			if ok and type(info) == "table" then
+				local isLim = (info.IsLimited == true) or (info.IsLimitedUnique == true)
+				local price = tonumber(info.PriceInRobux)
+				local resale = tonumber(info.CollectibleLowestResalePrice)
+				local forSale = (info.IsForSale == true) or (price and price > 0)
+				local freeItem = (info.IsPublicDomain == true) or (price == 0 and not isLim)
+				local rbxVal = 0
+				if isLim then
+					rbxVal = (resale and resale > 0) and resale or ((price and price > 0) and price or 0)
+				elseif forSale and price and price > 0 then
+					rbxVal = price
+				end
+				local cat = isLim and "LIMITED" or (freeItem and "FREE" or ((forSale and price and price > 0) and "SALE" or "OFFSALE"))
+				sharedCatalog.productCache[id] = {
+					name = tostring(info.Name or fallbackName or ("Asset#" .. tostring(id))),
+					assetTypeId = tonumber(info.AssetTypeId),
+					typeGroup = inferTypeGroup(info.AssetTypeId, fallbackGroup),
+					isLimited = isLim,
+					isForSale = forSale,
+					isFree = freeItem,
+					price = price,
+					resalePrice = resale,
+					robuxValue = rbxVal,
+					category = cat
+				}
+				if S.alive then
+					if Cfg.Tab == "AVT" and renderPlayerLookup then
+						renderPlayerLookup(false)
+						rebuildLookupItemPicker()
+					end
+					if Cfg.Tab == "SHP" and rebuildShopList then rebuildShopList() end
+				end
+			else
+				sharedCatalog.productCache[id] = {
+					name = tostring(fallbackName or ("Asset#" .. tostring(id))),
+					assetTypeId = nil,
+					typeGroup = inferTypeGroup(nil, fallbackGroup),
+					isLimited = false,
+					isForSale = false,
+					isFree = false,
+					price = nil,
+					resalePrice = nil,
+					robuxValue = 0,
+					category = "OFFSALE"
+				}
+			end
+		end)
+	end
+	return nil
+end
+
+local function formatAssetPriceTag(assetId, isEn, fallbackName)
+	local id = tonumber(assetId)
+	if not id or id <= 0 then
+		return isEn and "Off-sale" or "Không bán"
+	end
+	local cached = ensureProductInfo(id, fallbackName)
+	if cached then
+		if cached.isLimited then
+			local base = isEn and "Limited" or "Giới hạn"
+			if cached.resalePrice and cached.resalePrice > 0 then
+				return string.format("%s (R$%d)", base, cached.resalePrice)
+			elseif cached.price and cached.price > 0 then
+				return string.format("%s (R$%d)", base, cached.price)
+			end
+			return base
+		end
+		if cached.isForSale and cached.price and cached.price > 0 then
+			return string.format("R$%d", cached.price)
+		end
+		if cached.isFree then
+			return isEn and "Free" or "Miễn phí"
+		end
+		return isEn and "Off-sale" or "Không bán"
+	end
+	return isEn and "Checking..." or "Đang kiểm..."
+end
+
+--// Hệ thống lưu & mặc nhanh nhiều bộ Preset Outfit
+local presetStore = {
+	presets = {
+		{
+			name = "Classic Cap & Shades",
+			items = {
+				{ id = 1028606, name = "Accessory#1028606" },
+				{ id = 1365767, name = "Accessory#1365767" }
+			}
+		}
+	}
+}
+
+local function canUseFileIO()
+	return type(writefile) == "function" and type(readfile) == "function" and type(isfile) == "function" and HttpService ~= nil
+end
+
+local function savePresetsToDisk()
+	if not canUseFileIO() then return end
+	pcall(function()
+		local encoded = HttpService:JSONEncode(presetStore.presets)
+		writefile(PRESET_FILE, encoded)
+	end)
+end
+
+local function loadPresetsFromDisk()
+	if not canUseFileIO() then return end
+	pcall(function()
+		if isfile(PRESET_FILE) then
+			local raw = readfile(PRESET_FILE)
+			local decoded = HttpService:JSONDecode(raw)
+			if type(decoded) == "table" and #decoded > 0 then
+				presetStore.presets = decoded
+			end
+		end
+	end)
+end
+
+loadPresetsFromDisk()
+
+local function wearItemList(itemList)
+	local cnt = 0
+	for _, it in ipairs(itemList or {}) do
+		local aid = tonumber(it.id or it.assetId)
+		if aid and aid > 0 then
+			if applyModSkinToChar(aid, it.name, true) then
+				cnt += 1
+			end
+		end
+	end
+	if FootLbl and not Cfg.ShowPos then
+		FootLbl.Text = string.format("%s Preset: %d món (Client)", curTheme().Icon, cnt)
+	end
+	if rebuildShopList then rebuildShopList() end
+	if rebuildLookupItemPicker then rebuildLookupItemPicker() end
+	return cnt
+end
+
+--// Khung Preview 3D xoay cho món đồ đơn lẻ & toàn bộ Outfit mod trước khi mặc
+local previewState = {
+	open = false,
+	mode = "ITEM", -- "ITEM" | "OUTFIT"
+	title = "",
+	items = {},
+	model = nil,
+	pivot = CFrame.new(),
+	angle = 0
+}
+
+local PreviewModal = createInst("Frame", {
+	Name = "ModPreviewModal",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Size = UDim2.new(0, 520, 0, 290),
+	Position = UDim2.new(0.5, 0, 0.5, 0),
+	BackgroundColor3 = curTheme().Bg,
+	BorderSizePixel = 0,
+	ClipsDescendants = true,
+	Active = true,
+	Visible = false,
+	ZIndex = 75
+}, MainGui)
+addCorner(PreviewModal, 12)
+addStroke(PreviewModal, vibrantAccent(curTheme(), 0.1), 2)
+
+local PreviewHeader = createInst("Frame", {
+	Name = "PreviewHeader", Size = UDim2.new(1, 0, 0, 32),
+	BackgroundColor3 = curTheme().Header, BorderSizePixel = 0, ZIndex = 76
+}, PreviewModal)
+addCorner(PreviewHeader, 12)
+applySeasonalGradient(PreviewHeader, curTheme())
+
+local PreviewTitleLbl = createInst("TextLabel", {
+	Name = "PreviewTitle", Size = UDim2.new(1, -44, 1, 0), Position = UDim2.new(0, 10, 0, 0),
+	BackgroundTransparency = 1, Text = "Preview", TextColor3 = curTheme().Text,
+	Font = Enum.Font.GothamBlack, TextSize = 11, TextTruncate = Enum.TextTruncate.AtEnd,
+	TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 77
+}, PreviewHeader)
+
+local PreviewCloseBtn = createInst("TextButton", {
+	Name = "PreviewCloseBtn", Size = UDim2.new(0, 28, 0, 22), Position = UDim2.new(1, -34, 0.5, -11),
+	BackgroundColor3 = Color3.fromRGB(165, 55, 65), Text = "✕", TextColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.GothamBold, TextSize = 11, ZIndex = 78
+}, PreviewHeader)
+addCorner(PreviewCloseBtn, 6)
+
+local PreviewViewport = createInst("ViewportFrame", {
+	Name = "Preview3DViewport", Size = UDim2.new(0, 210, 1, -78), Position = UDim2.new(0, 10, 0, 40),
+	BackgroundColor3 = curTheme().Card, BorderSizePixel = 0, ZIndex = 76
+}, PreviewModal)
+addCorner(PreviewViewport, 8)
+addStroke(PreviewViewport, curTheme().Stroke, 1)
+
+local PreviewCam = createInst("Camera", { Name = "PreviewCamera" }, PreviewViewport)
+if PreviewViewport and PreviewCam then
+	PreviewViewport.CurrentCamera = PreviewCam
+end
+
+local PreviewFallbackImg = createInst("ImageLabel", {
+	Name = "PreviewFallbackThumb", Size = UDim2.new(0, 110, 0, 110), AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundTransparency = 1, Image = "",
+	ScaleType = Enum.ScaleType.Fit, Visible = false, ZIndex = 77
+}, PreviewViewport)
+
+local PreviewInfoCard = createInst("Frame", {
+	Name = "PreviewInfoPanel", Size = UDim2.new(1, -236, 1, -78), Position = UDim2.new(0, 228, 0, 40),
+	BackgroundColor3 = curTheme().Card, BorderSizePixel = 0, ZIndex = 76
+}, PreviewModal)
+addCorner(PreviewInfoCard, 8)
+addStroke(PreviewInfoCard, curTheme().Stroke, 0.9)
+
+local PreviewMetaLbl = createInst("TextLabel", {
+	Name = "PreviewMetaText", Size = UDim2.new(1, -12, 0, 56), Position = UDim2.new(0, 6, 0, 4),
+	BackgroundTransparency = 1, Text = "", TextColor3 = curTheme().Text,
+	Font = Enum.Font.GothamBold, TextSize = 9, TextWrapped = true,
+	TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 77
+}, PreviewInfoCard)
+
+local PreviewItemsScroll = createInst("ScrollingFrame", {
+	Name = "PreviewItemsList", Size = UDim2.new(1, -12, 1, -64), Position = UDim2.new(0, 6, 0, 60),
+	BackgroundTransparency = 1, ScrollBarThickness = 2, CanvasSize = UDim2.new(0, 0, 0, 0),
+	BorderSizePixel = 0, ZIndex = 77
+}, PreviewInfoCard)
+local PreviewItemsLayout = createInst("UIListLayout", {
+	Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder
+}, PreviewItemsScroll)
+if PreviewItemsLayout then
+	track(PreviewItemsLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		PreviewItemsScroll.CanvasSize = UDim2.new(0, 0, 0, PreviewItemsLayout.AbsoluteContentSize.Y + 4)
+	end))
+end
+
+local PreviewActionBar = createInst("Frame", {
+	Name = "PreviewBottomActions", Size = UDim2.new(1, -20, 0, 28), Position = UDim2.new(0, 10, 1, -34),
+	BackgroundTransparency = 1, ZIndex = 76
+}, PreviewModal)
+
+local PreviewApplyBtn = createInst("TextButton", {
+	Name = "PreviewConfirmWearBtn", Size = UDim2.new(0.66, -4, 1, 0), Position = UDim2.new(0, 0, 0, 0),
+	BackgroundColor3 = Color3.fromRGB(46, 175, 110), Text = "Mặc mod lên nhân vật",
+	TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 77
+}, PreviewActionBar)
+addCorner(PreviewApplyBtn, 6)
+
+local PreviewCancelBtn = createInst("TextButton", {
+	Name = "PreviewCancelBtn", Size = UDim2.new(0.34, -4, 1, 0), Position = UDim2.new(0.66, 4, 0, 0),
+	BackgroundColor3 = Color3.fromRGB(72, 78, 98), Text = "Đóng",
+	TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 77
+}, PreviewActionBar)
+addCorner(PreviewCancelBtn, 6)
+
+local function clearPreviewStage()
+	if previewState.model and previewState.model.Parent then
+		pcall(function() previewState.model:Destroy() end)
+	end
+	previewState.model = nil
+	if PreviewViewport then
+		for _, ch in ipairs(PreviewViewport:GetChildren()) do
+			if ch:IsA("Model") or ch:IsA("BasePart") or ch:IsA("Accessory") then
+				pcall(function() ch:Destroy() end)
+			end
+		end
+	end
+end
+
+local function buildMannequinInViewport(stageModel)
+	local function makePart(nm, sz, cf, col)
+		local p = Instance.new("Part")
+		p.Name = nm
+		p.Size = sz
+		p.CFrame = cf
+		p.Color = col
+		p.Material = Enum.Material.SmoothPlastic
+		p.Anchored = true
+		p.CanCollide = false
+		p.Parent = stageModel
+		return p
+	end
+
+	local torso = makePart("Torso", Vector3.new(2, 2, 1), CFrame.new(0, 3, 0), Color3.fromRGB(165, 172, 194))
+	makePart("Head", Vector3.new(1.2, 1.2, 1.2), CFrame.new(0, 4.6, 0), Color3.fromRGB(244, 204, 172))
+	makePart("LeftArm", Vector3.new(1, 2, 1), CFrame.new(-1.5, 3, 0), Color3.fromRGB(244, 204, 172))
+	makePart("RightArm", Vector3.new(1, 2, 1), CFrame.new(1.5, 3, 0), Color3.fromRGB(244, 204, 172))
+	makePart("LeftLeg", Vector3.new(1, 2, 1), CFrame.new(-0.5, 1, 0), Color3.fromRGB(76, 86, 114))
+	makePart("RightLeg", Vector3.new(1, 2, 1), CFrame.new(0.5, 1, 0), Color3.fromRGB(76, 86, 114))
+
+	stageModel.PrimaryPart = torso
+	return torso
+end
+
+local function attachPreviewAsset(stageModel, torso, assetId)
+	local loaded = loadAssetObject(assetId)
+	if not loaded then return false end
+
+	local okAny = false
+	local function attachAccToMannequin(acc)
+		if not acc or not acc:IsA("Accessory") then return false end
+		local handle = acc:FindFirstChild("Handle")
+		if handle and handle:IsA("BasePart") then
+			handle.Anchored = true
+			handle.CanCollide = false
+			local att = handle:FindFirstChildOfClass("Attachment")
+			local targetAtt = att and stageModel:FindFirstChild(att.Name, true)
+			if targetAtt and targetAtt:IsA("Attachment") then
+				handle.CFrame = targetAtt.WorldCFrame * (att.CFrame:Inverse())
+			else
+				handle.CFrame = torso.CFrame * CFrame.new(0, 1.4, 0)
+			end
+		end
+		acc.Parent = stageModel
+		return true
+	end
+
+	if loaded:IsA("Accessory") then
+		okAny = attachAccToMannequin(loaded)
+	elseif loaded:IsA("Shirt") then
+		for _, p in ipairs(stageModel:GetChildren()) do
+			if p:IsA("BasePart") and (p.Name == "Torso" or p.Name:find("Arm")) then
+				local dec = Instance.new("Decal")
+				dec.Texture = loaded.ShirtTemplate
+				dec.Face = Enum.NormalId.Front
+				dec.Parent = p
+			end
+		end
+		pcall(function() loaded:Destroy() end)
+		okAny = true
+	elseif loaded:IsA("Pants") then
+		for _, p in ipairs(stageModel:GetChildren()) do
+			if p:IsA("BasePart") and p.Name:find("Leg") then
+				local dec = Instance.new("Decal")
+				dec.Texture = loaded.PantsTemplate
+				dec.Face = Enum.NormalId.Front
+				dec.Parent = p
+			end
+		end
+		pcall(function() loaded:Destroy() end)
+		okAny = true
+	elseif loaded:IsA("Model") or loaded:IsA("Folder") then
+		for _, d in ipairs(loaded:GetDescendants()) do
+			if d:IsA("Accessory") then
+				if attachAccToMannequin(d:Clone()) then okAny = true end
+			end
+		end
+		pcall(function() loaded:Destroy() end)
+	else
+		pcall(function() loaded:Destroy() end)
+	end
+
+	return okAny
+end
+
+local function refreshPreview3D()
+	if not PreviewViewport or not PreviewCam then return end
+	clearPreviewStage()
+	previewState.angle = 0
+
+	local stage = Instance.new("Model")
+	stage.Name = "PreviewMannequin"
+	local torso = buildMannequinInViewport(stage)
+	stage.Parent = PreviewViewport
+	previewState.model = stage
+	previewState.pivot = torso.CFrame
+
+	local any3D = false
+	for _, it in ipairs(previewState.items) do
+		local aid = tonumber(it.id)
+		if aid and aid > 0 then
+			if attachPreviewAsset(stage, torso, aid) then
+				any3D = true
+			end
+		end
+	end
+
+	if PreviewFallbackImg then
+		if not any3D and previewState.items[1] and previewState.items[1].id then
+			PreviewFallbackImg.Image = ensureAssetThumbnail(previewState.items[1].id, nil)
+			PreviewFallbackImg.Visible = true
+		else
+			PreviewFallbackImg.Visible = false
+		end
+	end
+
+	PreviewCam.CFrame = CFrame.lookAt(Vector3.new(0, 3.2, 7.6), Vector3.new(0, 2.7, 0))
+end
+
+openPreviewModal = function(mode, titleText, itemList)
+	if not PreviewModal then return end
+	local isEn = (Cfg.Lang == "EN")
+	local t = curTheme()
+
+	previewState.open = true
+	previewState.mode = mode or "ITEM"
+	previewState.title = titleText or "Preview"
+	previewState.items = itemList or {}
+
+	PreviewModal.BackgroundColor3 = t.Bg
+	if PreviewHeader then PreviewHeader.BackgroundColor3 = t.Header; applySeasonalGradient(PreviewHeader, t) end
+	if PreviewTitleLbl then PreviewTitleLbl.Text = "👁 " .. tostring(previewState.title); PreviewTitleLbl.TextColor3 = t.Text end
+	if PreviewViewport then PreviewViewport.BackgroundColor3 = t.Card end
+	if PreviewInfoCard then PreviewInfoCard.BackgroundColor3 = t.Card end
+	if PreviewMetaLbl then PreviewMetaLbl.TextColor3 = t.Text end
+	if PreviewCancelBtn then PreviewCancelBtn.Text = isEn and "Close" or "Đóng" end
+
+	local totalRobux = 0
+	for _, it in ipairs(previewState.items) do
+		local info = it.id and sharedCatalog.productCache[tonumber(it.id)]
+		if info and info.robuxValue then totalRobux += info.robuxValue end
+	end
+
+	if previewState.mode == "ITEM" and previewState.items[1] then
+		local it = previewState.items[1]
+		local worn = (it.id and modSkinState.equipped[tonumber(it.id)] ~= nil)
+		if PreviewMetaLbl then
+			PreviewMetaLbl.Text = string.format("%s\nID: %s • %s\n%s", tostring(it.name), tostring(it.id or "--"), tostring(it.priceTag or ""), isEn and "Client-side mod preview" or "Xem trước mod client-side")
+		end
+		if PreviewApplyBtn then
+			PreviewApplyBtn.Text = worn and (isEn and "Close Mod Item" or "Đóng món mod này") or (isEn and "Wear Mod Item" or "Mặc món này lên nhân vật")
+			PreviewApplyBtn.BackgroundColor3 = worn and Color3.fromRGB(195, 65, 75) or Color3.fromRGB(46, 175, 110)
+		end
+	else
+		if PreviewMetaLbl then
+			PreviewMetaLbl.Text = string.format("%s (%d món)\n%s: R$%d\n%s", tostring(previewState.title), #previewState.items, isEn and "Total Robux" or "Tổng Robux", totalRobux, isEn and "Preview full outfit before wearing" or "Xem trước toàn bộ outfit trước khi mặc")
+		end
+		if PreviewApplyBtn then
+			PreviewApplyBtn.Text = isEn and "Wear Full Outfit Now" or "Mặc toàn bộ outfit này"
+			PreviewApplyBtn.BackgroundColor3 = Color3.fromRGB(46, 175, 110)
+		end
+	end
+
+	if PreviewItemsScroll then
+		for _, ch in ipairs(PreviewItemsScroll:GetChildren()) do
+			if ch:IsA("TextLabel") then pcall(function() ch:Destroy() end) end
+		end
+		for i, it in ipairs(previewState.items) do
+			local rowLbl = createInst("TextLabel", {
+				Name = "PrevRow_" .. tostring(i),
+				Size = UDim2.new(1, -4, 0, 18),
+				BackgroundColor3 = t.Bg,
+				Text = string.format(" %d. %s • %s", i, tostring(it.name), tostring(it.priceTag or "")),
+				TextColor3 = t.Stroke,
+				Font = Enum.Font.Code,
+				TextSize = 8,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				LayoutOrder = i,
+				ZIndex = 78
+			}, PreviewItemsScroll)
+			addCorner(rowLbl, 4)
+		end
+	end
+
+	PreviewModal.Visible = true
+	refreshPreview3D()
+end
+
+local function closePreviewModal()
+	previewState.open = false
+	if PreviewModal then PreviewModal.Visible = false end
+	clearPreviewStage()
+end
+
+if PreviewCloseBtn then track(PreviewCloseBtn.MouseButton1Click:Connect(function() playChime(); closePreviewModal() end)) end
+if PreviewCancelBtn then track(PreviewCancelBtn.MouseButton1Click:Connect(function() playChime(); closePreviewModal() end)) end
+if PreviewApplyBtn then
+	track(PreviewApplyBtn.MouseButton1Click:Connect(function()
+		playChime()
+		if previewState.mode == "ITEM" and previewState.items[1] then
+			local it = previewState.items[1]
+			if it.id then
+				toggleModSkinAsset(tonumber(it.id), it.name)
+			end
+		else
+			wearItemList(previewState.items)
+		end
+		if rebuildShopList then rebuildShopList() end
+		if rebuildLookupItemPicker then rebuildLookupItemPicker() end
+		closePreviewModal()
+	end))
+end
+
+local function createRobloxShopCard(parent, itemData, isWorn, idx, onToggle, onPreview)
+	local t = curTheme()
+	local isEn = (Cfg.Lang == "EN")
+	local acc = vibrantAccent(t, 0.04)
+
+	local card = createInst("Frame", {
+		Name = "ShopGridCard_" .. tostring(itemData.id),
+		Size = UDim2.new(0, 148, 0, 172),
+		BackgroundColor3 = t.Card,
+		LayoutOrder = idx,
+		ZIndex = 6
+	}, parent)
+	addCorner(card, 9)
+	addStroke(card, isWorn and Color3.fromRGB(72, 202, 118) or t.Stroke, isWorn and 1.6 or 0.9)
+
+	local imgBox = createInst("ImageLabel", {
+		Name = "ItemThumbnail",
+		Size = UDim2.new(1, -12, 0, 84),
+		Position = UDim2.new(0, 6, 0, 6),
+		BackgroundColor3 = t.Bg,
+		Image = ensureAssetThumbnail(itemData.id, nil),
+		ScaleType = Enum.ScaleType.Fit,
+		ZIndex = 7
+	}, card)
+	addCorner(imgBox, 7)
+	addStroke(imgBox, t.Stroke, 0.6)
+	ensureAssetThumbnail(itemData.id, imgBox)
+
+	local titleLbl = createInst("TextLabel", {
+		Name = "ItemRealName",
+		Size = UDim2.new(1, -12, 0, 26),
+		Position = UDim2.new(0, 6, 0, 92),
+		BackgroundTransparency = 1,
+		Text = tostring(itemData.name),
+		TextColor3 = t.Text,
+		Font = Enum.Font.GothamBold,
+		TextSize = 9,
+		TextWrapped = true,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		ZIndex = 7
+	}, card)
+
+	local priceLbl = createInst("TextLabel", {
+		Name = "ItemPriceTag",
+		Size = UDim2.new(1, -12, 0, 13),
+		Position = UDim2.new(0, 6, 0, 118),
+		BackgroundTransparency = 1,
+		Text = tostring(itemData.priceTag),
+		TextColor3 = isWorn and Color3.fromRGB(115, 235, 165) or t.Stroke,
+		Font = Enum.Font.GothamBold,
+		TextSize = 8,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 7
+	}, card)
+
+	local prevBtn = createInst("TextButton", {
+		Name = "PreviewCardBtn",
+		Size = UDim2.new(0.46, -4, 0, 22),
+		Position = UDim2.new(0, 6, 1, -27),
+		BackgroundColor3 = Color3.fromRGB(58, 96, 168),
+		Text = isEn and "Preview" or "Xem trước",
+		TextColor3 = Color3.new(1, 1, 1),
+		Font = Enum.Font.GothamBold,
+		TextSize = 8,
+		ZIndex = 8
+	}, card)
+	addCorner(prevBtn, 6)
+
+	local actionBtn = createInst("TextButton", {
+		Name = "WearOrCloseBtn",
+		Size = UDim2.new(0.54, -4, 0, 22),
+		Position = UDim2.new(0.46, 0, 1, -27),
+		BackgroundColor3 = isWorn and Color3.fromRGB(195, 65, 75) or acc,
+		Text = isWorn and (isEn and "Close" or "Đóng") or (isEn and "Wear" or "Mặc"),
+		TextColor3 = Color3.new(1, 1, 1),
+		Font = Enum.Font.GothamBold,
+		TextSize = 8,
+		ZIndex = 8
+	}, card)
+	addCorner(actionBtn, 6)
+
+	if prevBtn and onPreview then
+		track(prevBtn.MouseButton1Click:Connect(function()
+			playChime()
+			onPreview()
+		end))
+	end
+
+	if actionBtn and onToggle then
+		track(actionBtn.MouseButton1Click:Connect(function()
+			playChime()
+			onToggle()
+		end))
+	end
+
+	return card, titleLbl, priceLbl, actionBtn
+end
+
+--// Tab AVT: Danh sách server + Tra cứu @tên + Preview Outfit + Mặc toàn bộ + Chọn từng món + Preset Outfit
 local AvtServerCard = createInst("Frame", {
-	Name = "ServerPlayerPickerCard",
-	Size = UDim2.new(1, -4, 0, 56),
-	BackgroundColor3 = curTheme().Card,
-	LayoutOrder = 1,
-	ZIndex = 5
+	Name = "ServerPlayerPickerCard", Size = UDim2.new(1, -4, 0, 56),
+	BackgroundColor3 = curTheme().Card, LayoutOrder = 1, ZIndex = 5
 }, TabPages.AVT)
 addCorner(AvtServerCard, 7)
 addStroke(AvtServerCard, curTheme().Stroke, 0.8)
 
 local AvtServerTitle = createInst("TextLabel", {
-	Name = "ServerListTitle",
-	Size = UDim2.new(1, -38, 0, 16),
-	Position = UDim2.new(0, 8, 0, 2),
-	BackgroundTransparency = 1,
-	Text = "Người chơi trong server (0)",
-	TextColor3 = curTheme().Stroke,
-	Font = Enum.Font.GothamBold,
-	TextSize = 9,
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextTruncate = Enum.TextTruncate.AtEnd,
-	ZIndex = 6
+	Name = "ServerListTitle", Size = UDim2.new(1, -38, 0, 16), Position = UDim2.new(0, 8, 0, 2),
+	BackgroundTransparency = 1, Text = "Người chơi trong server (0)", TextColor3 = curTheme().Stroke,
+	Font = Enum.Font.GothamBold, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
+	TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 6
 }, AvtServerCard)
 
 local AvtServerRefreshBtn = createInst("TextButton", {
-	Name = "ServerListRefreshBtn",
-	Size = UDim2.new(0, 24, 0, 16),
-	Position = UDim2.new(1, -30, 0, 2),
-	BackgroundColor3 = vibrantAccent(curTheme(), 0.04),
-	Text = "↻",
-	TextColor3 = Color3.new(1, 1, 1),
-	Font = Enum.Font.GothamBold,
-	TextSize = 10,
-	ZIndex = 6
+	Name = "ServerListRefreshBtn", Size = UDim2.new(0, 24, 0, 16), Position = UDim2.new(1, -30, 0, 2),
+	BackgroundColor3 = vibrantAccent(curTheme(), 0.04), Text = "↻", TextColor3 = Color3.new(1, 1, 1),
+	Font = Enum.Font.GothamBold, TextSize = 10, ZIndex = 6
 }, AvtServerCard)
 addCorner(AvtServerRefreshBtn, 4)
 
 local AvtServerScroll = createInst("ScrollingFrame", {
-	Name = "ServerPlayerChipsScroll",
-	Size = UDim2.new(1, -12, 0, 32),
-	Position = UDim2.new(0, 6, 0, 20),
-	BackgroundTransparency = 1,
-	ScrollBarThickness = 2,
-	ScrollingDirection = Enum.ScrollingDirection.X,
-	CanvasSize = UDim2.new(0, 0, 0, 0),
-	BorderSizePixel = 0,
-	ZIndex = 6
+	Name = "ServerPlayerChipsScroll", Size = UDim2.new(1, -12, 0, 32), Position = UDim2.new(0, 6, 0, 20),
+	BackgroundTransparency = 1, ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.X,
+	CanvasSize = UDim2.new(0, 0, 0, 0), BorderSizePixel = 0, ZIndex = 6
 }, AvtServerCard)
 
 local AvtServerLayout = createInst("UIListLayout", {
-	FillDirection = Enum.FillDirection.Horizontal,
-	VerticalAlignment = Enum.VerticalAlignment.Center,
-	Padding = UDim.new(0, 4)
+	FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4)
 }, AvtServerScroll)
-
 if AvtServerLayout then
 	track(AvtServerLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
 		AvtServerScroll.CanvasSize = UDim2.new(0, AvtServerLayout.AbsoluteContentSize.X + 8, 0, 0)
@@ -1408,29 +2417,127 @@ addCorner(AvtFindBtn, 5)
 local AvtSelfBtn = createInst("TextButton", { Name = "LookupSelfBtn", Size = UDim2.new(0, 62, 0, 22), Position = UDim2.new(1, -66, 0, 5), BackgroundColor3 = Color3.fromRGB(64, 128, 175), Text = "Của tôi", TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6 }, AvtSearchCard)
 addCorner(AvtSelfBtn, 5)
 
-local AvtProfileCard = createInst("Frame", { Name = "PlayerProfileSummaryCard", Size = UDim2.new(1, -4, 0, 106), BackgroundColor3 = curTheme().Card, LayoutOrder = 3, ZIndex = 5 }, TabPages.AVT)
+local AvtProfileCard = createInst("Frame", { Name = "PlayerProfileSummaryCard", Size = UDim2.new(1, -4, 0, 96), BackgroundColor3 = curTheme().Card, LayoutOrder = 3, ZIndex = 5 }, TabPages.AVT)
 addCorner(AvtProfileCard, 8)
 addStroke(AvtProfileCard, vibrantAccent(curTheme(), 0.08), 1.2)
 
-local AvtPortrait = createInst("ImageLabel", { Name = "LookupPortrait", Size = UDim2.new(0, 68, 0, 68), Position = UDim2.new(0, 8, 0, 8), BackgroundColor3 = curTheme().Bg, Image = "", ScaleType = Enum.ScaleType.Crop, ZIndex = 6 }, AvtProfileCard)
+local AvtPortrait = createInst("ImageLabel", { Name = "LookupPortrait", Size = UDim2.new(0, 64, 0, 64), Position = UDim2.new(0, 8, 0, 8), BackgroundColor3 = curTheme().Bg, Image = "", ScaleType = Enum.ScaleType.Crop, ZIndex = 6 }, AvtProfileCard)
 addCorner(AvtPortrait, 12)
 addStroke(AvtPortrait, curTheme().Stroke, 1.5)
 
-local AvtMetaLbl = createInst("TextLabel", { Name = "LookupProfileMeta", Size = UDim2.new(1, -86, 1, -8), Position = UDim2.new(0, 82, 0, 4), BackgroundTransparency = 1, Text = "Chọn nhanh từ danh sách server hoặc nhập @tên người chơi rồi bấm Tra cứu.", TextColor3 = curTheme().Text, Font = Enum.Font.GothamSemibold, TextSize = 9, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 6 }, AvtProfileCard)
+local AvtMetaLbl = createInst("TextLabel", { Name = "LookupProfileMeta", Size = UDim2.new(1, -82, 1, -8), Position = UDim2.new(0, 78, 0, 4), BackgroundTransparency = 1, Text = "Chọn nhanh từ danh sách server hoặc nhập @tên người chơi rồi bấm Tra cứu.", TextColor3 = curTheme().Text, Font = Enum.Font.GothamSemibold, TextSize = 9, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 6 }, AvtProfileCard)
 
-local AvtOutfitCard = createInst("Frame", { Name = "PlayerOutfitCard", Size = UDim2.new(1, -4, 0, 66), BackgroundColor3 = curTheme().Card, LayoutOrder = 4, ZIndex = 5 }, TabPages.AVT)
+local AvtOutfitActionBar = createInst("Frame", {
+	Name = "PlayerOutfitActionBar", Size = UDim2.new(1, -4, 0, 30),
+	BackgroundColor3 = curTheme().Card, LayoutOrder = 4, ZIndex = 5
+}, TabPages.AVT)
+addCorner(AvtOutfitActionBar, 7)
+addStroke(AvtOutfitActionBar, curTheme().Stroke, 0.8)
+
+local AvtPreviewOutfitBtn = createInst("TextButton", {
+	Name = "PreviewOutfitBtn", Size = UDim2.new(0.24, -3, 0, 22), Position = UDim2.new(0, 4, 0, 4),
+	BackgroundColor3 = Color3.fromRGB(58, 96, 168), Text = "Preview",
+	TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 6
+}, AvtOutfitActionBar)
+addCorner(AvtPreviewOutfitBtn, 5)
+
+local AvtWearAllBtn = createInst("TextButton", {
+	Name = "WearFullOutfitBtn", Size = UDim2.new(0.25, -3, 0, 22), Position = UDim2.new(0.24, 1, 0, 4),
+	BackgroundColor3 = Color3.fromRGB(46, 175, 110), Text = "Mặc hết",
+	TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 6
+}, AvtOutfitActionBar)
+addCorner(AvtWearAllBtn, 5)
+
+local AvtPickItemsBtn = createInst("TextButton", {
+	Name = "TogglePickItemsBtn", Size = UDim2.new(0.27, -3, 0, 22), Position = UDim2.new(0.49, 1, 0, 4),
+	BackgroundColor3 = vibrantAccent(curTheme(), 0.04), Text = "Chọn món (0)",
+	TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 6
+}, AvtOutfitActionBar)
+addCorner(AvtPickItemsBtn, 5)
+
+local AvtUnwearAllBtn = createInst("TextButton", {
+	Name = "UnwearModOutfitBtn", Size = UDim2.new(0.24, -4, 0, 22), Position = UDim2.new(0.76, 1, 0, 4),
+	BackgroundColor3 = Color3.fromRGB(165, 55, 65), Text = "Đóng mod",
+	TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 6
+}, AvtOutfitActionBar)
+addCorner(AvtUnwearAllBtn, 5)
+
+--// Khung lưu & mặc nhanh nhiều bộ Preset Outfit
+local PresetManagerCard = createInst("Frame", {
+	Name = "PresetOutfitManagerCard", Size = UDim2.new(1, -4, 0, 106),
+	BackgroundColor3 = curTheme().Card, LayoutOrder = 5, ZIndex = 5
+}, TabPages.AVT)
+addCorner(PresetManagerCard, 8)
+addStroke(PresetManagerCard, vibrantAccent(curTheme(), 0.06), 1)
+
+local PresetNameInput = createInst("TextBox", {
+	Name = "PresetNameInput", Size = UDim2.new(1, -112, 0, 22), Position = UDim2.new(0, 6, 0, 5),
+	BackgroundColor3 = curTheme().Bg, Text = "", PlaceholderText = "Tên bộ preset outfit mới...",
+	TextColor3 = curTheme().Text, PlaceholderColor3 = Color3.fromRGB(150, 160, 185),
+	Font = Enum.Font.Code, TextSize = 9, ClearTextOnFocus = false, ZIndex = 6
+}, PresetManagerCard)
+addCorner(PresetNameInput, 5)
+addStroke(PresetNameInput, curTheme().Stroke, 0.9)
+
+local PresetSaveBtn = createInst("TextButton", {
+	Name = "SavePresetOutfitBtn", Size = UDim2.new(0, 98, 0, 22), Position = UDim2.new(1, -104, 0, 5),
+	BackgroundColor3 = Color3.fromRGB(46, 175, 110), Text = "+ Lưu Preset",
+	TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+}, PresetManagerCard)
+addCorner(PresetSaveBtn, 5)
+
+local PresetListScroll = createInst("ScrollingFrame", {
+	Name = "PresetOutfitListScroll", Size = UDim2.new(1, -12, 1, -34), Position = UDim2.new(0, 6, 0, 30),
+	BackgroundTransparency = 1, ScrollBarThickness = 2, CanvasSize = UDim2.new(0, 0, 0, 0),
+	BorderSizePixel = 0, ZIndex = 6
+}, PresetManagerCard)
+local PresetListLayout = createInst("UIListLayout", {
+	Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder
+}, PresetListScroll)
+if PresetListLayout then
+	track(PresetListLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		PresetListScroll.CanvasSize = UDim2.new(0, 0, 0, PresetListLayout.AbsoluteContentSize.Y + 4)
+	end))
+end
+
+local AvtOutfitCard = createInst("Frame", { Name = "PlayerOutfitCard", Size = UDim2.new(1, -4, 0, 74), BackgroundColor3 = curTheme().Card, LayoutOrder = 6, ZIndex = 5 }, TabPages.AVT)
 addCorner(AvtOutfitCard, 8)
 addStroke(AvtOutfitCard, curTheme().Stroke, 0.8)
 
 local AvtOutfitLbl = createInst("TextLabel", { Name = "LookupOutfitList", Size = UDim2.new(1, -12, 1, -8), Position = UDim2.new(0, 6, 0, 4), BackgroundTransparency = 1, Text = "Đồ đang mặc: --", TextColor3 = curTheme().Stroke, Font = Enum.Font.Code, TextSize = 9, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 6 }, AvtOutfitCard)
 
-local AvtActivityCard = createInst("Frame", { Name = "PlayerActivityCard", Size = UDim2.new(1, -4, 0, 52), BackgroundColor3 = curTheme().Card, LayoutOrder = 5, ZIndex = 5 }, TabPages.AVT)
+local AvtSelectableGrid = createInst("Frame", {
+	Name = "PlayerSelectableItemsGrid", Size = UDim2.new(1, -4, 0, 0),
+	BackgroundTransparency = 1, Visible = false, LayoutOrder = 7, ZIndex = 5
+}, TabPages.AVT)
+local AvtSelectableGridLayout = createInst("UIGridLayout", {
+	CellSize = UDim2.new(0, 148, 0, 172),
+	CellPadding = UDim2.new(0, 6, 0, 6),
+	FillDirectionMaxCells = 4,
+	SortOrder = Enum.SortOrder.LayoutOrder
+}, AvtSelectableGrid)
+if AvtSelectableGridLayout then
+	track(AvtSelectableGridLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		if AvtSelectableGrid.Visible then
+			AvtSelectableGrid.Size = UDim2.new(1, -4, 0, AvtSelectableGridLayout.AbsoluteContentSize.Y + 6)
+		end
+	end))
+end
+
+local AvtActivityCard = createInst("Frame", { Name = "PlayerActivityCard", Size = UDim2.new(1, -4, 0, 44), BackgroundColor3 = curTheme().Card, LayoutOrder = 8, ZIndex = 5 }, TabPages.AVT)
 addCorner(AvtActivityCard, 8)
 addStroke(AvtActivityCard, curTheme().Stroke, 0.8)
 
 local AvtActivityLbl = createInst("TextLabel", { Name = "LookupActivityStatus", Size = UDim2.new(1, -12, 1, -8), Position = UDim2.new(0, 6, 0, 4), BackgroundTransparency = 1, Text = "Hoạt động: --", TextColor3 = Color3.fromRGB(130, 235, 175), Font = Enum.Font.GothamBold, TextSize = 9, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 6 }, AvtActivityCard)
 
-local lookupState = { targetPlayer = nil, targetUserId = nil, rawInput = "", lastRefresh = 0 }
+local lookupState = {
+	targetPlayer = nil,
+	targetUserId = nil,
+	rawInput = "",
+	lastRefresh = 0,
+	pickerOpen = false,
+	lastItems = {}
+}
 
 local function normalizeAtName(raw)
 	local s = tostring(raw or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -1445,20 +2552,217 @@ local function fetchAvatarThumbnail(userId)
 	return (ok and type(img) == "string") and img or ""
 end
 
-local function collectEquippedNames(char)
-	local names, seen = {}, {}
-	if not char then return names end
-	for _, obj in ipairs(char:GetChildren()) do
-		if (obj:IsA("Accessory") or obj:IsA("Shirt") or obj:IsA("Pants") or obj:IsA("ShirtGraphic") or obj:IsA("Tool")) and not seen[obj.Name] then
-			seen[obj.Name] = true
-			table.insert(names, obj.Name)
+local function collectEquippedEntries(plr, targetUid)
+	local entries, seen = {}, {}
+	local function addItem(name, assetId, isTool)
+		local aid = tonumber(assetId)
+		local info = aid and ensureProductInfo(aid, name)
+		local realName = (info and info.name) or tostring(name or (aid and ("Asset#" .. tostring(aid)) or "Item"))
+		local key = (aid and aid > 0) and ("ID:" .. tostring(aid)) or ((isTool and "TL:" or "NM:") .. realName)
+		if not seen[key] then
+			seen[key] = true
+			table.insert(entries, { name = realName, assetId = aid, isTool = isTool })
 		end
 	end
-	return names
+
+	local char = plr and plr.Character
+	if char then
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			local okAcc, accList = pcall(function() return hum:GetAccessories(true) end)
+			if okAcc and type(accList) == "table" then
+				for _, accInfo in ipairs(accList) do
+					addItem(accInfo.Name, accInfo.AssetId, false)
+				end
+			end
+		end
+
+		for _, obj in ipairs(char:GetChildren()) do
+			if obj:IsA("Accessory") then
+				local aid = nil
+				for _, d in ipairs(obj:GetDescendants()) do
+					if d:IsA("NumberValue") or d:IsA("IntValue") then
+						if d.Name:lower():find("assetid") and tonumber(d.Value) and tonumber(d.Value) > 0 then
+							aid = tonumber(d.Value)
+							break
+						end
+					end
+				end
+				addItem(obj.Name, aid, false)
+			elseif obj:IsA("Shirt") or obj:IsA("Pants") or obj:IsA("ShirtGraphic") then
+				local propVal = obj:IsA("Shirt") and obj.ShirtTemplate or (obj:IsA("Pants") and obj.PantsTemplate or obj.Graphic)
+				addItem(obj.Name, parseAssetIdFromContent(propVal), false)
+			elseif obj:IsA("Tool") then
+				addItem(obj.Name, nil, true)
+			end
+		end
+	end
+
+	if #entries == 0 and tonumber(targetUid) and Players then
+		pcall(function()
+			local desc = Players:GetHumanoidDescriptionFromUserIdAsync(tonumber(targetUid))
+			if desc then
+				if tonumber(desc.Shirt) and tonumber(desc.Shirt) > 0 then addItem("Shirt", tonumber(desc.Shirt), false) end
+				if tonumber(desc.Pants) and tonumber(desc.Pants) > 0 then addItem("Pants", tonumber(desc.Pants), false) end
+				if tonumber(desc.GraphicTShirt) and tonumber(desc.GraphicTShirt) > 0 then addItem("T-Shirt", tonumber(desc.GraphicTShirt), false) end
+				local okAccs, accs = pcall(function() return desc:GetAccessories(true) end)
+				if okAccs and type(accs) == "table" then
+					for _, a in ipairs(accs) do
+						addItem(a.Name or "Accessory", a.AssetId, false)
+					end
+				end
+				for _, prop in ipairs({ "IdleAnimation", "WalkAnimation", "RunAnimation", "JumpAnimation", "FallAnimation", "ClimbAnimation", "SwimAnimation" }) do
+					local val = desc[prop]
+					if tonumber(val) and tonumber(val) > 0 then
+						addItem(prop, tonumber(val), false)
+					end
+				end
+			end
+		end)
+	end
+
+	return entries
+end
+
+local function gatherCurrentOutfitItemsForPreset()
+	local list, seen = {}, {}
+	local function addAid(aid, nm)
+		local n = tonumber(aid)
+		if n and n > 0 and not seen[n] then
+			seen[n] = true
+			local info = ensureProductInfo(n, nm)
+			table.insert(list, {
+				id = n,
+				name = (info and info.name) or tostring(nm or ("Asset#" .. tostring(n)))
+			})
+		end
+	end
+
+	for _, it in ipairs(lookupState.lastItems) do
+		addAid(it.assetId, it.name)
+	end
+	if #list == 0 then
+		for aid, rec in pairs(modSkinState.equipped) do
+			addAid(aid, rec and rec.name)
+		end
+	end
+	return list
+end
+
+rebuildPresetList = function()
+	if not PresetListScroll then return end
+	local t = curTheme()
+	local isEn = (Cfg.Lang == "EN")
+
+	for _, ch in ipairs(PresetListScroll:GetChildren()) do
+		if ch:IsA("Frame") then pcall(function() ch:Destroy() end) end
+	end
+
+	for idx, pr in ipairs(presetStore.presets) do
+		local row = createInst("Frame", {
+			Name = "PresetRow_" .. tostring(idx),
+			Size = UDim2.new(1, -2, 0, 24),
+			BackgroundColor3 = t.Bg,
+			LayoutOrder = idx,
+			ZIndex = 7
+		}, PresetListScroll)
+		addCorner(row, 5)
+
+		local lbl = createInst("TextLabel", {
+			Size = UDim2.new(1, -138, 1, 0), Position = UDim2.new(0, 6, 0, 0),
+			BackgroundTransparency = 1,
+			Text = string.format("%s (%d)", tostring(pr.name), #(pr.items or {})),
+			TextColor3 = t.Text, Font = Enum.Font.GothamBold, TextSize = 9,
+			TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 8
+		}, row)
+
+		local prevBtn = createInst("TextButton", {
+			Size = UDim2.new(0, 44, 0, 18), Position = UDim2.new(1, -132, 0.5, -9),
+			BackgroundColor3 = Color3.fromRGB(58, 96, 168), Text = isEn and "View" or "Xem",
+			TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 8
+		}, row)
+		addCorner(prevBtn, 4)
+
+		local wearBtn = createInst("TextButton", {
+			Size = UDim2.new(0, 44, 0, 18), Position = UDim2.new(1, -85, 0.5, -9),
+			BackgroundColor3 = Color3.fromRGB(46, 175, 110), Text = isEn and "Wear" or "Mặc",
+			TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 8
+		}, row)
+		addCorner(wearBtn, 4)
+
+		local delBtn = createInst("TextButton", {
+			Size = UDim2.new(0, 34, 0, 18), Position = UDim2.new(1, -38, 0.5, -9),
+			BackgroundColor3 = Color3.fromRGB(165, 55, 65), Text = "✕",
+			TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 8
+		}, row)
+		addCorner(delBtn, 4)
+
+		if prevBtn then
+			track(prevBtn.MouseButton1Click:Connect(function()
+				playChime()
+				local mapped = {}
+				for _, it in ipairs(pr.items or {}) do
+					local aid = tonumber(it.id)
+					if aid then
+						table.insert(mapped, {
+							id = aid,
+							name = it.name or ("Asset#" .. tostring(aid)),
+							priceTag = formatAssetPriceTag(aid, isEn, it.name)
+						})
+					end
+				end
+				openPreviewModal("OUTFIT", tostring(pr.name), mapped)
+			end))
+		end
+
+		if wearBtn then
+			track(wearBtn.MouseButton1Click:Connect(function()
+				playChime()
+				wearItemList(pr.items or {})
+			end))
+		end
+
+		if delBtn then
+			track(delBtn.MouseButton1Click:Connect(function()
+				playChime()
+				table.remove(presetStore.presets, idx)
+				savePresetsToDisk()
+				rebuildPresetList()
+			end))
+		end
+	end
+end
+
+if PresetSaveBtn then
+	track(PresetSaveBtn.MouseButton1Click:Connect(function()
+		playChime()
+		local items = gatherCurrentOutfitItemsForPreset()
+		if #items == 0 then
+			if FootLbl and not Cfg.ShowPos then
+				FootLbl.Text = curTheme().Icon .. (Cfg.Lang == "EN" and " No outfit items to save" or " Không có món đồ để lưu preset")
+			end
+			return
+		end
+		local rawName = PresetNameInput and tostring(PresetNameInput.Text or ""):gsub("^%s+", ""):gsub("%s+$", "") or ""
+		if rawName == "" then
+			local who = normalizeAtName(lookupState.rawInput)
+			rawName = (who ~= "" and ("Outfit @" .. who) or ("Preset #" .. tostring(#presetStore.presets + 1)))
+		end
+		table.insert(presetStore.presets, 1, {
+			name = rawName,
+			items = items
+		})
+		if PresetNameInput then PresetNameInput.Text = "" end
+		savePresetsToDisk()
+		rebuildPresetList()
+		if FootLbl and not Cfg.ShowPos then
+			FootLbl.Text = string.format("%s Đã lưu preset '%s' (%d món)", curTheme().Icon, rawName, #items)
+		end
+	end))
 end
 
 local function describePlayerActivity(plr)
-	if not plr then return Cfg.Lang == "EN" and "Not in current server" or "Không có trong server hiện tại" end
+	if not plr then return Cfg.Lang == "EN" and "Outside current server (Profile/Outfit via ID)" or "Ngoài server hiện tại (Tra cứu theo UserId)" end
 	local char = plr.Character
 	if not char then return Cfg.Lang == "EN" and "Respawning / No character" or "Đang hồi sinh / Chưa có nhân vật" end
 	local hum = char:FindFirstChildOfClass("Humanoid")
@@ -1480,17 +2784,78 @@ local function describePlayerActivity(plr)
 	return stateStr .. posStr
 end
 
-local function renderPlayerLookup(forceThumb)
+rebuildLookupItemPicker = function()
+	if not AvtSelectableGrid then return end
+	local isEn = (Cfg.Lang == "EN")
+
+	AvtSelectableGrid.Visible = lookupState.pickerOpen
+	if not lookupState.pickerOpen then
+		AvtSelectableGrid.Size = UDim2.new(1, -4, 0, 0)
+		return
+	end
+
+	for _, ch in ipairs(AvtSelectableGrid:GetChildren()) do
+		if ch:IsA("Frame") then pcall(function() ch:Destroy() end) end
+	end
+
+	local wearableCount = 0
+	for idx, item in ipairs(lookupState.lastItems) do
+		if item.assetId and tonumber(item.assetId) and tonumber(item.assetId) > 0 then
+			wearableCount += 1
+			local aid = tonumber(item.assetId)
+			local isWorn = (modSkinState.equipped[aid] ~= nil)
+			local info = ensureProductInfo(aid, item.name)
+			local realName = (info and info.name) or item.name
+			local tag = formatAssetPriceTag(aid, isEn, realName)
+
+			createRobloxShopCard(AvtSelectableGrid, {
+				id = aid,
+				name = realName,
+				priceTag = tag
+			}, isWorn, idx, function()
+				toggleModSkinAsset(aid, realName)
+				rebuildLookupItemPicker()
+				if rebuildShopList then rebuildShopList() end
+			end, function()
+				openPreviewModal("ITEM", realName, {
+					{ id = aid, name = realName, priceTag = tag }
+				})
+			end)
+		end
+	end
+
+	if wearableCount == 0 then
+		local emptyRow = createInst("Frame", {
+			Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = curTheme().Card, LayoutOrder = 1, ZIndex = 6
+		}, AvtSelectableGrid)
+		addCorner(emptyRow, 6)
+		createInst("TextLabel", {
+			Size = UDim2.new(1, -12, 1, 0), Position = UDim2.new(0, 6, 0, 0),
+			BackgroundTransparency = 1,
+			Text = isEn and "No wearable items found for this player" or "Không tìm thấy món mặc được của người này",
+			TextColor3 = curTheme().Stroke, Font = Enum.Font.Code, TextSize = 9, ZIndex = 7
+		}, emptyRow)
+	end
+
+	if AvtSelectableGridLayout then
+		AvtSelectableGrid.Size = UDim2.new(1, -4, 0, AvtSelectableGridLayout.AbsoluteContentSize.Y + 6)
+	end
+end
+
+renderPlayerLookup = function(forceThumb)
 	if not AvtMetaLbl or not AvtOutfitLbl or not AvtActivityLbl then return end
 	local isEn = (Cfg.Lang == "EN")
 	local clean = normalizeAtName(lookupState.rawInput)
 
 	if clean == "" and not lookupState.targetPlayer and not lookupState.targetUserId then
+		lookupState.lastItems = {}
 		AvtMetaLbl.Text = isEn
 			and "Pick a player chip above or enter @username / DisplayName and tap Lookup."
 			or "Chọn nhanh người chơi ở danh sách trên hoặc nhập @tên rồi bấm Tra cứu."
 		AvtOutfitLbl.Text = isEn and "Equipped items: --" or "Đồ đang mặc: --"
 		AvtActivityLbl.Text = isEn and "Activity: --" or "Hoạt động: --"
+		if AvtPickItemsBtn then AvtPickItemsBtn.Text = isEn and "Pick (0)" or "Chọn món (0)" end
+		rebuildLookupItemPicker()
 		return
 	end
 
@@ -1509,7 +2874,7 @@ local function renderPlayerLookup(forceThumb)
 
 	local uid = plr and plr.UserId or lookupState.targetUserId
 	if not uid then
-		AvtMetaLbl.Text = string.format(isEn and "Searching '@%s' or not in current server..." or "Đang tìm '@%s' hoặc không có trong server...", clean)
+		AvtMetaLbl.Text = string.format(isEn and "Searching '@%s'..." or "Đang tìm '@%s'...", clean)
 		if clean ~= "" and Players then
 			task.spawn(function()
 				local okUid, resolvedUid = pcall(function() return Players:GetUserIdFromNameAsync(clean) end)
@@ -1534,23 +2899,104 @@ local function renderPlayerLookup(forceThumb)
 	local username = plr and plr.Name or clean
 	local displayName = plr and plr.DisplayName or clean
 	local accAge = plr and plr.AccountAge or nil
-	local createdStr = accAge and estimateCreatedDate(accAge) or (isEn and "In-server only" or "Cần ở chung server")
-	local items = collectEquippedNames(plr and plr.Character or nil)
-	local robuxNote = isEn and "Hidden/Client-limited" or "Bị ẩn/Giới hạn client"
+	local createdStr = accAge and estimateCreatedDate(accAge) or (isEn and "Profile lookup" or "Tra cứu hồ sơ")
+	local entries = collectEquippedEntries(plr, uid)
+	lookupState.lastItems = entries
+
+	local totalRobux = 0
+	local limCount, offCount, wearableCnt = 0, 0, 0
+	local formattedItems = {}
+
+	for _, item in ipairs(entries) do
+		if item.assetId and tonumber(item.assetId) and tonumber(item.assetId) > 0 then
+			wearableCnt += 1
+		end
+		local tag = ""
+		if item.isTool then
+			tag = isEn and "Tool/Off-sale" or "Đồ cầm/Không bán"
+			offCount += 1
+		else
+			tag = formatAssetPriceTag(item.assetId, isEn, item.name)
+			local cached = item.assetId and sharedCatalog.productCache[item.assetId]
+			if cached then
+				if cached.isLimited then
+					limCount += 1
+					totalRobux += (cached.robuxValue or 0)
+				elseif cached.isForSale and cached.price and cached.price > 0 then
+					totalRobux += cached.price
+				elseif not cached.isFree then
+					offCount += 1
+				end
+			else
+				offCount += 1
+			end
+		end
+		table.insert(formattedItems, string.format("%s [%s]", item.name, tag))
+	end
+
+	if AvtPickItemsBtn then
+		AvtPickItemsBtn.Text = (isEn and "Pick (" or "Chọn món (") .. tostring(wearableCnt) .. ")"
+	end
 
 	AvtMetaLbl.Text = isEn
-		and string.format("@%s (%s) • ID: %d\nCreated: %s\nOutfit Robux: %s", username, displayName, uid, createdStr, robuxNote)
-		or string.format("@%s (%s) • ID: %d\nTạo acc: %s\nRobux đồ mặc: %s", username, displayName, uid, createdStr, robuxNote)
+		and string.format("@%s (%s) • ID: %d\nCreated: %s\nTotal Robux: R$%d | Lim: %d | Off: %d", username, displayName, uid, createdStr, totalRobux, limCount, offCount)
+		or string.format("@%s (%s) • ID: %d\nTạo acc: %s\nTổng Robux: R$%d | Giới hạn: %d | Không bán: %d", username, displayName, uid, createdStr, totalRobux, limCount, offCount)
 
-	if #items > 0 then
-		AvtOutfitLbl.Text = (isEn and "Equipped (" .. tostring(#items) .. "): " or "Đồ đang mặc (" .. tostring(#items) .. "): ") .. table.concat(items, ", ")
+	if #formattedItems > 0 then
+		AvtOutfitLbl.Text = (isEn and "Items (" .. tostring(#formattedItems) .. "): " or "Món đồ (" .. tostring(#formattedItems) .. "): ") .. table.concat(formattedItems, " • ")
 	else
-		AvtOutfitLbl.Text = plr
-			and (isEn and "Equipped: None or character not spawned" or "Đồ đang mặc: Không có hoặc chưa spawn")
-			or (isEn and "Equipped: Requires player in server" or "Đồ đang mặc: Chỉ xem khi người chơi ở chung server")
+		AvtOutfitLbl.Text = isEn and "Items: None found" or "Món đồ: Không tìm thấy món nào"
 	end
 
 	AvtActivityLbl.Text = (isEn and "Activity: " or "Hoạt động: ") .. describePlayerActivity(plr)
+	rebuildLookupItemPicker()
+end
+
+local function openOutfitPreviewFromLookup()
+	local isEn = (Cfg.Lang == "EN")
+	local list = {}
+	for _, item in ipairs(lookupState.lastItems) do
+		local aid = tonumber(item.assetId)
+		if aid and aid > 0 then
+			local info = ensureProductInfo(aid, item.name)
+			local nm = (info and info.name) or item.name
+			table.insert(list, {
+				id = aid,
+				name = nm,
+				priceTag = formatAssetPriceTag(aid, isEn, nm)
+			})
+		end
+	end
+	if #list == 0 then
+		for aid, rec in pairs(modSkinState.equipped) do
+			if tonumber(aid) and tonumber(aid) > 0 then
+				table.insert(list, {
+					id = tonumber(aid),
+					name = rec.name,
+					priceTag = formatAssetPriceTag(tonumber(aid), isEn, rec.name)
+				})
+			end
+		end
+	end
+	local who = normalizeAtName(lookupState.rawInput)
+	local heading = (who ~= "" and ("Outfit @" .. who) or (isEn and "Current Mod Outfit" or "Outfit Mod Hiện Tại"))
+	openPreviewModal("OUTFIT", heading, list)
+end
+
+local function wearAllLookupOutfit()
+	local count = 0
+	for _, item in ipairs(lookupState.lastItems) do
+		local aid = tonumber(item.assetId)
+		if aid and aid > 0 then
+			local ok = applyModSkinToChar(aid, item.name, true)
+			if ok then count += 1 end
+		end
+	end
+	if FootLbl and not Cfg.ShowPos then
+		FootLbl.Text = string.format("%s Mod outfit: %d món (Chỉ mình bạn thấy)", curTheme().Icon, count)
+	end
+	rebuildLookupItemPicker()
+	if rebuildShopList then rebuildShopList() end
 end
 
 local function selectServerPlayer(plr)
@@ -1610,28 +3056,329 @@ local function startPlayerLookup(inputText)
 	rebuildServerPlayerList()
 end
 
-track(AvtServerRefreshBtn.MouseButton1Click:Connect(function()
-	playChime()
-	rebuildServerPlayerList()
-end))
+track(AvtServerRefreshBtn.MouseButton1Click:Connect(function() playChime(); rebuildServerPlayerList() end))
 track(AvtFindBtn.MouseButton1Click:Connect(function() startPlayerLookup(AvtNameBox.Text) end))
 track(AvtNameBox.FocusLost:Connect(function(enterPressed) if enterPressed then startPlayerLookup(AvtNameBox.Text) end end))
 track(AvtSelfBtn.MouseButton1Click:Connect(function()
-	if LocalPlayer then
-		selectServerPlayer(LocalPlayer)
-		rebuildServerPlayerList()
-	end
+	if LocalPlayer then selectServerPlayer(LocalPlayer); rebuildServerPlayerList() end
+end))
+track(AvtPreviewOutfitBtn.MouseButton1Click:Connect(function()
+	playChime()
+	openOutfitPreviewFromLookup()
+end))
+track(AvtWearAllBtn.MouseButton1Click:Connect(function()
+	playChime()
+	wearAllLookupOutfit()
+end))
+track(AvtPickItemsBtn.MouseButton1Click:Connect(function()
+	playChime()
+	lookupState.pickerOpen = not lookupState.pickerOpen
+	rebuildLookupItemPicker()
+end))
+track(AvtUnwearAllBtn.MouseButton1Click:Connect(function()
+	playChime()
+	clearAllModSkin()
+	rebuildLookupItemPicker()
+	if rebuildShopList then rebuildShopList() end
 end))
 
 if Players then
-	track(Players.PlayerAdded:Connect(function()
-		if S.alive then rebuildServerPlayerList() end
-	end))
+	track(Players.PlayerAdded:Connect(function() if S.alive then rebuildServerPlayerList() end end))
 	track(Players.PlayerRemoving:Connect(function(p)
 		if lookupState.targetPlayer == p then lookupState.targetPlayer = nil end
 		if S.alive then rebuildServerPlayerList() end
 	end))
 end
+
+--// Tab SHP: Lưới thẻ Shop giống Roblox
+local shopState = {
+	query = "",
+	filter = "ALL"
+}
+
+local ShopSummaryCard = createInst("Frame", {
+	Name = "ShopSummaryCard", Size = UDim2.new(1, -4, 0, 44),
+	BackgroundColor3 = curTheme().Card, LayoutOrder = 1, ZIndex = 5
+}, TabPages.SHP)
+addCorner(ShopSummaryCard, 7)
+addStroke(ShopSummaryCard, vibrantAccent(curTheme(), 0.06), 1)
+
+local ShopSummaryLbl = createInst("TextLabel", {
+	Name = "ShopSummaryText", Size = UDim2.new(1, -168, 1, -4), Position = UDim2.new(0, 8, 0, 2),
+	BackgroundTransparency = 1, Text = "Shop: Đang tải danh sách món đồ...", TextColor3 = curTheme().Text,
+	Font = Enum.Font.GothamBold, TextSize = 9, TextWrapped = true,
+	TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = 6
+}, ShopSummaryCard)
+
+local ShopPreviewWornBtn = createInst("TextButton", {
+	Name = "ShopPreviewWornBtn", Size = UDim2.new(0, 76, 0, 24), Position = UDim2.new(1, -162, 0.5, -12),
+	BackgroundColor3 = Color3.fromRGB(58, 96, 168), Text = "Xem Outfit",
+	TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 6
+}, ShopSummaryCard)
+addCorner(ShopPreviewWornBtn, 5)
+
+local ShopClearSkinBtn = createInst("TextButton", {
+	Name = "ShopClearSkinBtn", Size = UDim2.new(0, 76, 0, 24), Position = UDim2.new(1, -82, 0.5, -12),
+	BackgroundColor3 = Color3.fromRGB(165, 55, 65), Text = "Đóng hết",
+	TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8, ZIndex = 6
+}, ShopSummaryCard)
+addCorner(ShopClearSkinBtn, 5)
+
+local ShopSearchCard = createInst("Frame", {
+	Name = "ShopSearchCard", Size = UDim2.new(1, -4, 0, 56),
+	BackgroundColor3 = curTheme().Card, LayoutOrder = 2, ZIndex = 5
+}, TabPages.SHP)
+addCorner(ShopSearchCard, 7)
+addStroke(ShopSearchCard, curTheme().Stroke, 0.8)
+
+local ShopSearchBox = createInst("TextBox", {
+	Name = "ShopSearchInput", Size = UDim2.new(1, -78, 0, 22), Position = UDim2.new(0, 6, 0, 4),
+	BackgroundColor3 = curTheme().Bg, Text = "", PlaceholderText = "Tìm tên món đồ, áo, quần, phụ kiện hoặc ID...",
+	TextColor3 = curTheme().Text, PlaceholderColor3 = Color3.fromRGB(150, 160, 185),
+	Font = Enum.Font.Code, TextSize = 10, ClearTextOnFocus = false, ZIndex = 6
+}, ShopSearchCard)
+addCorner(ShopSearchBox, 5)
+addStroke(ShopSearchBox, curTheme().Stroke, 1)
+
+local ShopSearchBtn = createInst("TextButton", {
+	Name = "ShopSearchBtn", Size = UDim2.new(0, 66, 0, 22), Position = UDim2.new(1, -72, 0, 4),
+	BackgroundColor3 = vibrantAccent(curTheme(), 0.04), Text = "Tìm",
+	TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 6
+}, ShopSearchCard)
+addCorner(ShopSearchBtn, 5)
+
+local ShopFilterBar = createInst("Frame", {
+	Name = "ShopFilterRow", Size = UDim2.new(1, -12, 0, 20), Position = UDim2.new(0, 6, 0, 30),
+	BackgroundTransparency = 1, ZIndex = 6
+}, ShopSearchCard)
+createInst("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Left, Padding = UDim.new(0, 3)
+}, ShopFilterBar)
+
+local filterDefs = {
+	{ id = "ALL", vi = "Tất cả", en = "All" },
+	{ id = "APPAREL", vi = "Áo quần", en = "Clothes" },
+	{ id = "ACCESSORY", vi = "Phụ kiện", en = "Accs" },
+	{ id = "ANIM", vi = "Dáng đi", en = "Moves" },
+	{ id = "WORN", vi = "Đang mặc", en = "Worn" }
+}
+local filterBtns = {}
+
+local ShopItemsGrid = createInst("Frame", {
+	Name = "ShopItemsGridContainer", Size = UDim2.new(1, -4, 0, 10),
+	BackgroundTransparency = 1, LayoutOrder = 3, ZIndex = 5
+}, TabPages.SHP)
+local ShopItemsGridLayout = createInst("UIGridLayout", {
+	CellSize = UDim2.new(0, 148, 0, 172),
+	CellPadding = UDim2.new(0, 6, 0, 6),
+	FillDirectionMaxCells = 4,
+	SortOrder = Enum.SortOrder.LayoutOrder
+}, ShopItemsGrid)
+if ShopItemsGridLayout then
+	track(ShopItemsGridLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		ShopItemsGrid.Size = UDim2.new(1, -4, 0, ShopItemsGridLayout.AbsoluteContentSize.Y + 6)
+	end))
+end
+
+local function collectAllShopAssetEntries()
+	local entries, seen = {}, {}
+	local function addEntry(aid, groupHint)
+		local n = tonumber(aid)
+		if n and n > 0 then
+			n = math.floor(n)
+			if not seen[n] then
+				seen[n] = true
+				table.insert(entries, { id = n, groupHint = groupHint })
+			end
+		end
+	end
+
+	for _, item in ipairs(sharedCatalog.catalogEntries) do
+		addEntry(item.id, item.typeGroup)
+	end
+	for aid in pairs(modSkinState.equipped) do
+		addEntry(aid, nil)
+	end
+	for aid, info in pairs(sharedCatalog.productCache) do
+		addEntry(aid, info and info.typeGroup or nil)
+	end
+	if Players then
+		for _, p in ipairs(Players:GetPlayers()) do
+			for _, eq in ipairs(collectEquippedEntries(p, p.UserId)) do
+				addEntry(eq.assetId, nil)
+			end
+		end
+	end
+
+	local numSearch = tonumber(tostring(shopState.query or ""):match("(%d+)"))
+	if numSearch and numSearch > 999 then
+		addEntry(numSearch, nil)
+	end
+
+	return entries
+end
+
+local function groupLabelText(grp, isEn)
+	if grp == "APPAREL" then return isEn and "Clothes" or "Áo/Quần" end
+	if grp == "ANIM" then return isEn and "Move" or "Dáng đi" end
+	return isEn and "Acc" or "Phụ kiện"
+end
+
+rebuildShopList = function()
+	if not ShopItemsGrid or not ShopSummaryLbl then return end
+	local t = curTheme()
+	local isEn = (Cfg.Lang == "EN")
+	local acc = vibrantAccent(t, 0.04)
+
+	if ShopSummaryCard then ShopSummaryCard.BackgroundColor3 = t.Card end
+	if ShopSearchCard then ShopSearchCard.BackgroundColor3 = t.Card end
+	if ShopSearchBox then ShopSearchBox.BackgroundColor3 = t.Bg; ShopSearchBox.TextColor3 = t.Text end
+	if ShopSearchBtn then ShopSearchBtn.BackgroundColor3 = acc; ShopSearchBtn.Text = isEn and "Search" or "Tìm" end
+	if ShopPreviewWornBtn then ShopPreviewWornBtn.Text = isEn and "View Outfit" or "Xem Outfit" end
+	if ShopClearSkinBtn then ShopClearSkinBtn.Text = isEn and "Clear All" or "Đóng hết" end
+
+	for _, fd in ipairs(filterDefs) do
+		local fb = filterBtns[fd.id]
+		if fb then
+			local act = (shopState.filter == fd.id)
+			fb.Text = isEn and fd.en or fd.vi
+			fb.BackgroundColor3 = act and acc or Color3.fromRGB(58, 62, 78)
+		end
+	end
+
+	local allEntries = collectAllShopAssetEntries()
+	local totalRobux, limCnt, freeCnt, offCnt, wornCnt = 0, 0, 0, 0, 0
+	for aid in pairs(modSkinState.equipped) do
+		if tonumber(aid) then wornCnt += 1 end
+	end
+
+	local visibleRows = {}
+	local qLow = string.lower(tostring(shopState.query or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+
+	for _, entry in ipairs(allEntries) do
+		local aid = entry.id
+		local info = ensureProductInfo(aid, "Asset#" .. tostring(aid), entry.groupHint)
+		local itemName = info and info.name or ("Asset#" .. tostring(aid))
+		local grp = info and info.typeGroup or inferTypeGroup(nil, entry.groupHint)
+		local cat = info and info.category or "OFFSALE"
+		local rbx = info and (info.robuxValue or 0) or 0
+		local priceTag = formatAssetPriceTag(aid, isEn, itemName)
+		local isWorn = (modSkinState.equipped[aid] ~= nil)
+
+		totalRobux += rbx
+		if cat == "LIMITED" then limCnt += 1
+		elseif cat == "FREE" then freeCnt += 1
+		elseif cat == "OFFSALE" then offCnt += 1 end
+
+		local matchFilter = false
+		if shopState.filter == "ALL" then
+			matchFilter = true
+		elseif shopState.filter == "WORN" then
+			matchFilter = isWorn
+		else
+			matchFilter = (grp == shopState.filter)
+		end
+
+		local matchQuery = (qLow == "")
+			or string.find(string.lower(itemName), qLow, 1, true) ~= nil
+			or string.find(tostring(aid), qLow, 1, true) ~= nil
+			or string.find(string.lower(priceTag), qLow, 1, true) ~= nil
+
+		if matchFilter and matchQuery then
+			table.insert(visibleRows, {
+				id = aid,
+				name = itemName,
+				grp = grp,
+				priceTag = priceTag,
+				isWorn = isWorn
+			})
+		end
+	end
+
+	ShopSummaryLbl.Text = isEn
+		and string.format("Shop Items: %d | Worn (Client): %d | Lim:%d | Free:%d | Off:%d\nTotal Robux: R$%d • Only you see equipped mods", #allEntries, wornCnt, limCnt, freeCnt, offCnt, totalRobux)
+		or string.format("Món Shop: %d | Đang mặc (Client): %d | Giới hạn:%d | Free:%d | Không bán:%d\nTổng Robux: R$%d • Chỉ mình bạn thấy khi mặc", #allEntries, wornCnt, limCnt, freeCnt, offCnt, totalRobux)
+
+	for _, ch in ipairs(ShopItemsGrid:GetChildren()) do
+		if ch:IsA("Frame") then pcall(function() ch:Destroy() end) end
+	end
+
+	for idx, rowData in ipairs(visibleRows) do
+		local fullTag = string.format("[%s] %s", groupLabelText(rowData.grp, isEn), rowData.priceTag)
+		createRobloxShopCard(ShopItemsGrid, {
+			id = rowData.id,
+			name = rowData.name,
+			priceTag = fullTag
+		}, rowData.isWorn, idx, function()
+			toggleModSkinAsset(rowData.id, rowData.name)
+			rebuildShopList()
+			rebuildLookupItemPicker()
+		end, function()
+			openPreviewModal("ITEM", rowData.name, {
+				{ id = rowData.id, name = rowData.name, priceTag = fullTag }
+			})
+		end)
+	end
+
+	if ShopItemsGridLayout then
+		ShopItemsGrid.Size = UDim2.new(1, -4, 0, ShopItemsGridLayout.AbsoluteContentSize.Y + 6)
+	end
+end
+
+for i, fd in ipairs(filterDefs) do
+	local fb = createInst("TextButton", {
+		Name = "ShopFilter_" .. fd.id,
+		Size = UDim2.new(0.193, 0, 1, 0),
+		BackgroundColor3 = (i == 1) and vibrantAccent(curTheme(), 0.04) or Color3.fromRGB(58, 62, 78),
+		Text = fd.vi, TextColor3 = Color3.new(1, 1, 1),
+		Font = Enum.Font.GothamBold, TextSize = 8, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7
+	}, ShopFilterBar)
+	addCorner(fb, 4)
+	filterBtns[fd.id] = fb
+	if fb then
+		track(fb.MouseButton1Click:Connect(function()
+			shopState.filter = fd.id
+			playChime()
+			rebuildShopList()
+		end))
+	end
+end
+
+local function applyShopSearch()
+	shopState.query = ShopSearchBox and ShopSearchBox.Text or ""
+	playChime()
+	rebuildShopList()
+end
+
+track(ShopSearchBtn.MouseButton1Click:Connect(applyShopSearch))
+track(ShopSearchBox.FocusLost:Connect(function(enterPressed) if enterPressed then applyShopSearch() end end))
+track(ShopSearchBox:GetPropertyChangedSignal("Text"):Connect(function()
+	shopState.query = ShopSearchBox.Text
+	if Cfg.Tab == "SHP" then rebuildShopList() end
+end))
+if ShopPreviewWornBtn then
+	track(ShopPreviewWornBtn.MouseButton1Click:Connect(function()
+		playChime()
+		local isEn = (Cfg.Lang == "EN")
+		local wornList = {}
+		for aid, rec in pairs(modSkinState.equipped) do
+			if tonumber(aid) then
+				table.insert(wornList, {
+					id = tonumber(aid),
+					name = rec.name,
+					priceTag = formatAssetPriceTag(tonumber(aid), isEn, rec.name)
+				})
+			end
+		end
+		openPreviewModal("OUTFIT", isEn and "Equipped Mod Outfit" or "Outfit Mod Đang Mặc", wornList)
+	end))
+end
+track(ShopClearSkinBtn.MouseButton1Click:Connect(function()
+	playChime()
+	clearAllModSkin()
+	rebuildShopList()
+	rebuildLookupItemPicker()
+end))
 
 table.insert(S.updaters, function()
 	local t = curTheme()
@@ -1640,6 +3387,14 @@ table.insert(S.updaters, function()
 	if AvtServerRefreshBtn then AvtServerRefreshBtn.BackgroundColor3 = vibrantAccent(t, 0.04) end
 	if AvtSearchCard then AvtSearchCard.BackgroundColor3 = t.Card end
 	if AvtProfileCard then AvtProfileCard.BackgroundColor3 = t.Card end
+	if AvtOutfitActionBar then AvtOutfitActionBar.BackgroundColor3 = t.Card end
+	if PresetManagerCard then PresetManagerCard.BackgroundColor3 = t.Card end
+	if PresetNameInput then
+		PresetNameInput.BackgroundColor3 = t.Bg
+		PresetNameInput.TextColor3 = t.Text
+		PresetNameInput.PlaceholderText = isEn and "New outfit preset name..." or "Tên bộ preset outfit mới..."
+	end
+	if PresetSaveBtn then PresetSaveBtn.Text = isEn and "+ Save Preset" or "+ Lưu Preset" end
 	if AvtOutfitCard then AvtOutfitCard.BackgroundColor3 = t.Card end
 	if AvtActivityCard then AvtActivityCard.BackgroundColor3 = t.Card end
 	if AvtNameBox then
@@ -1652,11 +3407,19 @@ table.insert(S.updaters, function()
 		AvtFindBtn.BackgroundColor3 = vibrantAccent(t, 0.04)
 	end
 	if AvtSelfBtn then AvtSelfBtn.Text = isEn and "Myself" or "Của tôi" end
+	if AvtPreviewOutfitBtn then AvtPreviewOutfitBtn.Text = isEn and "Preview" or "Preview" end
+	if AvtWearAllBtn then AvtWearAllBtn.Text = isEn and "Wear All" or "Mặc hết" end
+	if AvtUnwearAllBtn then AvtUnwearAllBtn.Text = isEn and "Clear Mod" or "Đóng mod" end
 	if AvtPortrait then AvtPortrait.BackgroundColor3 = t.Bg end
 	if AvtMetaLbl then AvtMetaLbl.TextColor3 = t.Text end
 	if AvtOutfitLbl then AvtOutfitLbl.TextColor3 = t.Stroke end
+	if ShopSearchBox then
+		ShopSearchBox.PlaceholderText = isEn and "Search item name, clothes, accs or ID..." or "Tìm tên món đồ, áo, quần, phụ kiện hoặc ID..."
+	end
 	rebuildServerPlayerList()
 	renderPlayerLookup(false)
+	rebuildPresetList()
+	rebuildShopList()
 end)
 
 --// Điều khiển Ngôn ngữ, Tháng, Hiệu Ứng & Thanh chọn 12 tháng
@@ -1710,11 +3473,11 @@ local function refreshThemeLang()
 	if EnvCtrl then EnvCtrl.BackgroundColor3 = t.Card end
 	if MonthQuickBar then MonthQuickBar.BackgroundColor3 = t.Card end
 
-	TitleLbl.Text = t.Icon .. " LNQHUB v7.8.1 • " .. monthStr(m)
+	TitleLbl.Text = t.Icon .. " LNQHUB v7.8.7 • " .. monthStr(m)
 	DateClockLbl.Text = "📅 " .. formatRealDateTime()
 	DateClockLbl.TextColor3 = t.Stroke
 
-	if SplashTitle then SplashTitle.Text = t.Icon .. " LNQHUB v7.8.1 • " .. monthStr(m); SplashTitle.TextColor3 = t.Text end
+	if SplashTitle then SplashTitle.Text = t.Icon .. " LNQHUB v7.8.7 • " .. monthStr(m); SplashTitle.TextColor3 = t.Text end
 	if SplashSub then SplashSub.Text = seasonVibeText(m); SplashSub.TextColor3 = t.Stroke end
 	if SplashBarFill then SplashBarFill.BackgroundColor3 = vibrantAccent(t, 0.16) end
 	if SplashSkipBtn then SplashSkipBtn.Text = isEn and "SKIP" or "BỎ QUA"; SplashSkipBtn.BackgroundColor3 = t.Header end
@@ -1842,6 +3605,7 @@ dragFrame(Header, Win)
 dragFrame(MiniBtn, MiniBtn, function() setMenuState(true) end)
 dragFrame(DbgHeader, DebugFrame)
 dragFrame(SplashFrame, SplashFrame)
+dragFrame(PreviewHeader, PreviewModal)
 
 if HeaderAvatarBtn then track(HeaderAvatarBtn.MouseButton1Click:Connect(function() setMenuState(false) end)) end
 track(LockBtn.MouseButton1Click:Connect(function() Cfg.Locked = not Cfg.Locked; refreshThemeLang() end))
@@ -1882,8 +3646,14 @@ if UserInputService then
 end
 
 if RunService then
-	track(RunService.RenderStepped:Connect(function()
+	track(RunService.RenderStepped:Connect(function(dt)
 		if not S.alive then return end
+		if previewState.open and previewState.model and previewState.model.PrimaryPart then
+			previewState.angle = (previewState.angle + (dt or 0.016) * 1.1) % (math.pi * 2)
+			pcall(function()
+				previewState.model:PivotTo(previewState.pivot * CFrame.Angles(0, previewState.angle, 0))
+			end)
+		end
 		S.fpsFrames += 1
 		local t = nowClock()
 		if (t - S.fpsLast) >= 1 then
@@ -1952,6 +3722,8 @@ runStep("InitialLayout", function()
 	openTab(Cfg.Tab)
 	refreshThemeLang()
 	rebuildServerPlayerList()
+	rebuildPresetList()
+	rebuildShopList()
 end)
 
 selfHealGui()
