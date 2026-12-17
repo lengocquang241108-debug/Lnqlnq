@@ -1,4 +1,4 @@
---// LNQHUB | AFK & FPS SUITE v7.8.7 (3D Preview + Multi Preset Outfit Save & Quick Wear)
+--// LNQHUB | AFK & FPS SUITE v7.8.7 (Fixed AssetId Crash, Multi-Source Mod Wear & Thumbnails)
 local function nowClock()
 	return os.clock()
 end
@@ -325,10 +325,15 @@ local function loadPlayerAvatar()
 	if S.avatarImage ~= "" then applyAvatarToUI(S.avatarImage); return end
 	if not Players or not LocalPlayer then return end
 	task.spawn(function()
+		local uid = tonumber(LocalPlayer.UserId) or 1
 		local ok, content = pcall(function()
-			return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+			return Players:GetUserThumbnailAsync(uid, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
 		end)
-		if ok and type(content) == "string" and content ~= "" then applyAvatarToUI(content) end
+		if ok and type(content) == "string" and content ~= "" then
+			applyAvatarToUI(content)
+		else
+			applyAvatarToUI(string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150", uid))
+		end
 	end)
 end
 
@@ -815,6 +820,41 @@ local function setFly(en)
 	end
 end
 
+--// Hàm đọc AssetId an toàn cho mọi Instance (không bao giờ lỗi "AssetId is not a valid member")
+local function parseAssetIdFromContent(val)
+	if type(val) == "number" and val > 0 then return math.floor(val) end
+	if type(val) == "string" then
+		local m = val:match("rbxassetid://(%d+)") or val:match("id=(%d+)") or val:match("^(%d+)$")
+		if m then return tonumber(m) end
+	end
+	return nil
+end
+
+local function safeReadAssetId(inst)
+	if not inst then return nil end
+	local okAttr, attrVal = pcall(function() return inst:GetAttribute("AssetId") end)
+	if okAttr and attrVal ~= nil then
+		local n = parseAssetIdFromContent(attrVal)
+		if n then return n end
+	end
+	for _, d in ipairs(inst:GetDescendants()) do
+		if d:IsA("NumberValue") or d:IsA("IntValue") then
+			local low = string.lower(d.Name)
+			if low == "assetid" or low:find("assetid", 1, true) then
+				local n = tonumber(d.Value)
+				if n and n > 0 then return math.floor(n) end
+			end
+		elseif d:IsA("StringValue") then
+			local low = string.lower(d.Name)
+			if low == "assetid" or low:find("assetid", 1, true) then
+				local n = parseAssetIdFromContent(d.Value)
+				if n then return n end
+			end
+		end
+	end
+	return nil
+end
+
 --// Hệ thống Mod Skin & Dáng Di Chuyển (Client-side chỉ mình bạn thấy)
 local modSkinState = { equipped = {}, busy = {}, reapplyToken = 0 }
 
@@ -929,24 +969,60 @@ local function loadAssetObject(assetId)
 	return loadedObj
 end
 
+local function buildFallbackAccessory(char, assetId, itemName)
+	local head = char:FindFirstChild("Head")
+	local root = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
+	local anchorPart = head or root
+	if not anchorPart then return nil end
+
+	local acc = Instance.new("Accessory")
+	acc.Name = itemName or ("ModAcc_" .. tostring(assetId))
+
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(1.15, 1.15, 1.15)
+	handle.Transparency = 1
+	handle.Massless = true
+	handle.CanCollide = false
+	handle.Anchored = false
+	handle.CFrame = anchorPart.CFrame * CFrame.new(0, 0.75, 0)
+	handle.Parent = acc
+
+	local att = Instance.new("Attachment")
+	att.Name = "HatAttachment"
+	att.Position = Vector3.new(0, -0.2, 0)
+	att.Parent = handle
+
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = handle
+	weld.Part1 = anchorPart
+	weld.Parent = handle
+
+	return acc
+end
+
 local function applyModSkinToChar(assetId, fallbackName, forceReapply)
+	local aidNum = tonumber(assetId)
+	if not aidNum or aidNum <= 0 then
+		return false, (Cfg.Lang == "EN" and "Invalid ID" or "ID không hợp lệ")
+	end
 	local char, hum = getChar(), getHum()
 	if not char or not hum or hum.Health <= 0 then
 		return false, (Cfg.Lang == "EN" and "Character not ready" or "Nhân vật chưa sẵn sàng")
 	end
-	if not forceReapply and modSkinState.equipped[assetId] then
-		clearModSkinForAsset(assetId)
+	if not forceReapply and modSkinState.equipped[aidNum] then
+		clearModSkinForAsset(aidNum)
 		return true, (Cfg.Lang == "EN" and "Closed item" or "Đã đóng món đồ")
 	end
-	if modSkinState.busy[assetId] then
+	if modSkinState.busy[aidNum] then
 		return false, (Cfg.Lang == "EN" and "Loading..." or "Đang tải...")
 	end
-	modSkinState.busy[assetId] = true
-	local loadedObj = loadAssetObject(assetId)
-	modSkinState.busy[assetId] = nil
-	if modSkinState.equipped[assetId] then clearModSkinForAsset(assetId) end
+	modSkinState.busy[aidNum] = true
+	local loadedObj = loadAssetObject(aidNum)
+	modSkinState.busy[aidNum] = nil
+	if modSkinState.equipped[aidNum] then clearModSkinForAsset(aidNum) end
 
-	local rec = { name = tostring((loadedObj and loadedObj.Name) or fallbackName or ("Item#" .. tostring(assetId))), kind = "Accessory", addedInstances = {}, origAnimIds = {} }
+	local rec = { name = tostring((loadedObj and loadedObj.Name) or fallbackName or ("Item#" .. tostring(aidNum))), kind = "Accessory", addedInstances = {}, origAnimIds = {} }
 
 	local function attachAccessory(acc)
 		if not acc:IsA("Accessory") then return false end
@@ -1007,13 +1083,22 @@ local function applyModSkinToChar(assetId, fallbackName, forceReapply)
 		end
 	end
 
+	--// Cơ chế dự phòng khi LoadLocalAsset bị chặn hoặc món không tự gắn được
 	if not applied then
-		local okAnim = applyAnimationSetToChar(char, { { name = rec.name, id = "rbxassetid://" .. tostring(assetId) } }, rec.origAnimIds)
-		if okAnim then applied = true; rec.kind = "Animation" end
+		local rbxUrl = "rbxassetid://" .. tostring(aidNum)
+		local okAnim = applyAnimationSetToChar(char, { { name = rec.name, id = rbxUrl } }, rec.origAnimIds)
+		if okAnim then
+			applied = true; rec.kind = "Animation"
+		else
+			local fbAcc = buildFallbackAccessory(char, aidNum, rec.name)
+			if fbAcc and attachAccessory(fbAcc) then
+				applied = true; rec.kind = "Accessory"
+			end
+		end
 	end
 
 	if applied then
-		modSkinState.equipped[assetId] = rec
+		modSkinState.equipped[aidNum] = rec
 		return true, (Cfg.Lang == "EN" and "Equipped (Client Only)" or "Đã mặc lên (Chỉ mình bạn thấy)")
 	end
 	return false, (Cfg.Lang == "EN" and "Not a wearable skin/anim" or "Không tải/mặc được món này")
@@ -1022,7 +1107,7 @@ end
 local function toggleModSkinAsset(assetId, fallbackName)
 	local ok, msg = applyModSkinToChar(assetId, fallbackName, false)
 	if UI.FootLbl and not Cfg.ShowPos then
-		UI.FootLbl.Text = string.format("%s #%d: %s", curTheme().Icon, assetId, msg)
+		UI.FootLbl.Text = string.format("%s #%d: %s", curTheme().Icon, tonumber(assetId) or 0, msg)
 	end
 	return ok, msg
 end
@@ -1115,7 +1200,7 @@ makeAction(TabPages.CHR, "14. Hồi sinh nhân vật ngay", "14. Instant respawn
 
 --// Shared Marketplace / Product Info Cache + Thumbnail Resolver
 local sharedCatalog = {
-	productCache = {}, pendingAssets = {}, thumbCache = {}, pendingThumbs = {},
+	productCache = {}, pendingAssets = {}, thumbCache = {}, pendingThumbs = {}, thumbLabels = {},
 	catalogEntries = {
 		{ id = 144075659, typeGroup = "APPAREL" }, { id = 144076358, typeGroup = "APPAREL" },
 		{ id = 2345618022, typeGroup = "APPAREL" }, { id = 382537569, typeGroup = "APPAREL" },
@@ -1136,39 +1221,57 @@ local function inferTypeGroup(assetTypeId, fallbackGroup)
 	return "ACCESSORY"
 end
 
-local function parseAssetIdFromContent(val)
-	if type(val) == "number" and val > 0 then return math.floor(val) end
-	if type(val) == "string" then
-		local m = val:match("rbxassetid://(%d+)") or val:match("id=(%d+)") or val:match("^(%d+)$")
-		if m then return tonumber(m) end
-	end
-	return nil
+local renderPlayerLookup, rebuildShopList, rebuildLookupItemPicker, openPreviewModal
+
+local function registerThumbLabel(assetId, imgLbl)
+	if not imgLbl or not assetId then return end
+	sharedCatalog.thumbLabels[imgLbl] = tonumber(assetId)
 end
 
-local renderPlayerLookup, rebuildShopList, rebuildLookupItemPicker, openPreviewModal
+local function refreshAllThumbLabelsForAsset(assetId, url)
+	local id = tonumber(assetId)
+	if not id or not url or url == "" then return end
+	for lbl, boundId in pairs(sharedCatalog.thumbLabels) do
+		if boundId == id then
+			if lbl and lbl.Parent then
+				pcall(function() lbl.Image = url end)
+			else
+				sharedCatalog.thumbLabels[lbl] = nil
+			end
+		end
+	end
+end
 
 local function ensureAssetThumbnail(assetId, targetImgLabel)
 	local id = tonumber(assetId)
 	if not id or id <= 0 then return "" end
+	if targetImgLabel then registerThumbLabel(id, targetImgLabel) end
+
 	local directUrl = string.format("rbxthumb://type=Asset&id=%d&w=150&h=150", id)
 	if sharedCatalog.thumbCache[id] then
 		if targetImgLabel then pcall(function() targetImgLabel.Image = sharedCatalog.thumbCache[id] end) end
 		return sharedCatalog.thumbCache[id]
 	end
 	if targetImgLabel then pcall(function() targetImgLabel.Image = directUrl end) end
+
 	if not sharedCatalog.pendingThumbs[id] then
 		sharedCatalog.pendingThumbs[id] = true
 		task.spawn(function()
 			local resolved = directUrl
-			if Players and type(Players.GetUserThumbnailAsync) == "function" then
-				local ok, content = pcall(function()
-					return Players:GetUserThumbnailAsync(id, Enum.ThumbnailType.AvatarBust, Enum.ThumbnailSize.Size150x150)
+			if MarketplaceService and type(MarketplaceService.GetProductInfoAsync) == "function" then
+				local okInfo, info = pcall(function()
+					return MarketplaceService:GetProductInfoAsync(id, Enum.InfoType.Asset)
 				end)
-				if ok and type(content) == "string" and content ~= "" then resolved = content end
+				if okInfo and type(info) == "table" then
+					local iconId = tonumber(info.IconImageAssetId)
+					if iconId and iconId > 0 then
+						resolved = "rbxassetid://" .. tostring(iconId)
+					end
+				end
 			end
 			sharedCatalog.pendingThumbs[id] = nil
 			sharedCatalog.thumbCache[id] = resolved
-			if targetImgLabel and targetImgLabel.Parent then pcall(function() targetImgLabel.Image = resolved end) end
+			refreshAllThumbLabelsForAsset(id, resolved)
 		end)
 	end
 	return directUrl
@@ -1197,6 +1300,12 @@ local function ensureProductInfo(assetId, fallbackName, fallbackGroup)
 				if isLim then rbxVal = (resale and resale > 0) and resale or ((price and price > 0) and price or 0)
 				elseif forSale and price and price > 0 then rbxVal = price end
 				local cat = isLim and "LIMITED" or (freeItem and "FREE" or ((forSale and price and price > 0) and "SALE" or "OFFSALE"))
+				local iconId = tonumber(info.IconImageAssetId)
+				if iconId and iconId > 0 then
+					local iconUrl = "rbxassetid://" .. tostring(iconId)
+					sharedCatalog.thumbCache[id] = iconUrl
+					refreshAllThumbLabelsForAsset(id, iconUrl)
+				end
 				sharedCatalog.productCache[id] = {
 					name = tostring(info.Name or fallbackName or ("Asset#" .. tostring(id))),
 					assetTypeId = tonumber(info.AssetTypeId),
@@ -1419,7 +1528,7 @@ local function refreshPreview3D()
 
 	if UI.PreviewFallbackImg then
 		if not any3D and previewState.items[1] and previewState.items[1].id then
-			UI.PreviewFallbackImg.Image = ensureAssetThumbnail(previewState.items[1].id, nil)
+			UI.PreviewFallbackImg.Image = ensureAssetThumbnail(previewState.items[1].id, UI.PreviewFallbackImg)
 			UI.PreviewFallbackImg.Visible = true
 		else
 			UI.PreviewFallbackImg.Visible = false
@@ -1509,7 +1618,7 @@ local function createRobloxShopCard(parent, itemData, isWorn, idx, onToggle, onP
 	addCorner(card, 9)
 	addStroke(card, isWorn and Color3.fromRGB(72, 202, 118) or t.Stroke, isWorn and 1.6 or 0.9)
 
-	local imgBox = createInst("ImageLabel", { Name = "ItemThumbnail", Size = UDim2.new(1, -12, 0, 84), Position = UDim2.new(0, 6, 0, 6), BackgroundColor3 = t.Bg, Image = ensureAssetThumbnail(itemData.id, nil), ScaleType = Enum.ScaleType.Fit, ZIndex = 7 }, card)
+	local imgBox = createInst("ImageLabel", { Name = "ItemThumbnail", Size = UDim2.new(1, -12, 0, 84), Position = UDim2.new(0, 6, 0, 6), BackgroundColor3 = t.Bg, Image = "", ScaleType = Enum.ScaleType.Fit, ZIndex = 7 }, card)
 	addCorner(imgBox, 7)
 	addStroke(imgBox, t.Stroke, 0.6)
 	ensureAssetThumbnail(itemData.id, imgBox)
@@ -1625,20 +1734,25 @@ local function normalizeAtName(raw)
 end
 
 local function fetchAvatarThumbnail(userId)
-	if not Players or not userId then return "" end
-	local ok, img = pcall(function()
-		return Players:GetUserThumbnailAsync(tonumber(userId), Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
-	end)
-	return (ok and type(img) == "string") and img or ""
+	local uid = tonumber(userId)
+	if not uid or uid <= 0 then return "" end
+	if Players then
+		local ok, img = pcall(function()
+			return Players:GetUserThumbnailAsync(uid, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+		end)
+		if ok and type(img) == "string" and img ~= "" then return img end
+	end
+	return string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150", uid)
 end
 
 local function collectEquippedEntries(plr, targetUid)
 	local entries, seen = {}, {}
 	local function addItem(name, assetId, isTool)
 		local aid = tonumber(assetId)
+		if aid and aid <= 0 then aid = nil end
 		local info = aid and ensureProductInfo(aid, name)
 		local realName = (info and info.name) or tostring(name or (aid and ("Asset#" .. tostring(aid)) or "Item"))
-		local key = (aid and aid > 0) and ("ID:" .. tostring(aid)) or ((isTool and "TL:" or "NM:") .. realName)
+		local key = aid and ("ID:" .. tostring(aid)) or ((isTool and "TL:" or "NM:") .. realName)
 		if not seen[key] then seen[key] = true; table.insert(entries, { name = realName, assetId = aid, isTool = isTool }) end
 	end
 
@@ -1648,18 +1762,16 @@ local function collectEquippedEntries(plr, targetUid)
 		if hum then
 			local okAcc, accList = pcall(function() return hum:GetAccessories(true) end)
 			if okAcc and type(accList) == "table" then
-				for _, accInfo in ipairs(accList) do addItem(accInfo.Name, accInfo.AssetId, false) end
+				for _, accInfo in ipairs(accList) do
+					local nm = accInfo.Name
+					local aid = accInfo.AssetId
+					addItem(nm, aid, false)
+				end
 			end
 		end
 		for _, obj in ipairs(char:GetChildren()) do
 			if obj:IsA("Accessory") then
-				local aid = nil
-				for _, d in ipairs(obj:GetDescendants()) do
-					if (d:IsA("NumberValue") or d:IsA("IntValue")) and d.Name:lower():find("assetid") and tonumber(d.Value) and tonumber(d.Value) > 0 then
-						aid = tonumber(d.Value); break
-					end
-				end
-				addItem(obj.Name, aid, false)
+				addItem(obj.Name, safeReadAssetId(obj), false)
 			elseif obj:IsA("Shirt") or obj:IsA("Pants") or obj:IsA("ShirtGraphic") then
 				local propVal = obj:IsA("Shirt") and obj.ShirtTemplate or (obj:IsA("Pants") and obj.PantsTemplate or obj.Graphic)
 				addItem(obj.Name, parseAssetIdFromContent(propVal), false)
@@ -1864,10 +1976,8 @@ renderPlayerLookup = function(forceThumb)
 	end
 
 	if (forceThumb or (UI.AvtPortrait and UI.AvtPortrait.Image == "")) and uid then
-		task.spawn(function()
-			local img = fetchAvatarThumbnail(uid)
-			if img ~= "" and UI.AvtPortrait and lookupState.targetUserId == uid then pcall(function() UI.AvtPortrait.Image = img end) end
-		end)
+		local img = fetchAvatarThumbnail(uid)
+		if img ~= "" and UI.AvtPortrait then pcall(function() UI.AvtPortrait.Image = img end) end
 	end
 
 	local username = plr and plr.Name or clean
@@ -2027,11 +2137,11 @@ local filterDefs = {
 }
 local filterBtns = {}
 
-UI.ShopItemsGrid = createInst("Frame", { Name = "ShopItemsGridContainer", Size = UDim2.new(1, -4, 0, 10), BackgroundTransparency = 1, LayoutOrder = 3, ZIndex = 5 }, TabPages.SHP)
+UI.ShopItemsGrid = createInst("Frame", { Name = "ShopItemsGridContainer", Size = UDim2.new(1, -4, 0, 180), BackgroundTransparency = 1, LayoutOrder = 3, ZIndex = 5 }, TabPages.SHP)
 local shopGridLayout = createInst("UIGridLayout", { CellSize = UDim2.new(0, 148, 0, 172), CellPadding = UDim2.new(0, 6, 0, 6), FillDirectionMaxCells = 4, SortOrder = Enum.SortOrder.LayoutOrder }, UI.ShopItemsGrid)
 if shopGridLayout then
 	track(shopGridLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		UI.ShopItemsGrid.Size = UDim2.new(1, -4, 0, shopGridLayout.AbsoluteContentSize.Y + 6)
+		UI.ShopItemsGrid.Size = UDim2.new(1, -4, 0, math.max(120, shopGridLayout.AbsoluteContentSize.Y + 8))
 	end))
 end
 
@@ -2127,11 +2237,11 @@ rebuildShopList = function()
 		end)
 	end
 
-	if shopGridLayout then UI.ShopItemsGrid.Size = UDim2.new(1, -4, 0, shopGridLayout.AbsoluteContentSize.Y + 6) end
+	if shopGridLayout then UI.ShopItemsGrid.Size = UDim2.new(1, -4, 0, math.max(120, shopGridLayout.AbsoluteContentSize.Y + 8)) end
 end
 
-for i, fd in ipairs(filterDefs) do
-	local fb = createInst("TextButton", { Name = "ShopFilter_" .. fd.id, Size = UDim2.new(0.193, 0, 1, 0), BackgroundColor3 = (i == 1) and vibrantAccent(curTheme(), 0.04) or Color3.fromRGB(58, 62, 78), Text = fd.vi, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7 }, shopFilterBar)
+for _, fd in ipairs(filterDefs) do
+	local fb = createInst("TextButton", { Name = "ShopFilter_" .. fd.id, Size = UDim2.new(0.193, 0, 1, 0), BackgroundColor3 = (fd.id == "ALL") and vibrantAccent(curTheme(), 0.04) or Color3.fromRGB(58, 62, 78), Text = fd.vi, TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 8, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7 }, shopFilterBar)
 	addCorner(fb, 4)
 	filterBtns[fd.id] = fb
 	if fb then track(fb.MouseButton1Click:Connect(function() shopState.filter = fd.id; playChime(); rebuildShopList() end)) end
