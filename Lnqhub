@@ -1,104 +1,84 @@
--- Delta Executor: Safe UI + Force Local Skin/Accessory + Live Emote & Animation Player
+-- Delta Executor: Complete Fixed Local Mod (Skin, Accessories, Emote, Animations)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local AvatarEditorService = game:GetService("AvatarEditorService")
-local AssetService = game:GetService("AssetService")
 local InsertService = game:GetService("InsertService")
-local MarketplaceService = game:GetService("MarketplaceService")
 
-local player = Players.LocalPlayer
-if not player then
+local LocalPlayer = Players.LocalPlayer
+if not LocalPlayer then
 	repeat
 		task.wait(0.1)
-		player = Players.LocalPlayer
-	until player
+		LocalPlayer = Players.LocalPlayer
+	until LocalPlayer
 end
 
-local function attachScreenGuiSafely(gui)
+local MOD_TYPES = {
+	{ label = "Phụ kiện (Tóc/Mũ/Lưng)", mode = "Accessory" },
+	{ label = "Áo (Shirt)", mode = "Shirt" },
+	{ label = "Quần (Pants)", mode = "Pants" },
+	{ label = "Khuôn mặt (Face)", mode = "Face" },
+	{ label = "Emote (Phát ngay)", mode = "Emote" },
+	{ label = "Animation (Chuyển động)", mode = "Animation" },
+}
+
+local SLOT_CONFIG = {
+	partName = "Head",
+	offset = CFrame.new(0, 0.35, 0),
+	size = Vector3.new(1.0, 0.7, 1.0),
+	color = Color3.fromRGB(70, 145, 255),
+}
+
+local ANIM_STATES = { "Idle", "Walk", "Run", "Jump", "Fall", "Climb", "Swim" }
+
+local state = {
+	selectedModeIndex = 1,
+	stackAccessories = false,
+	shirtId = nil,
+	pantsId = nil,
+	faceId = nil,
+	accessories = {},
+	animId = nil,
+	emoteTrack = nil,
+	animTrack = nil,
+}
+
+local function mountGui(gui)
 	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 10
+	gui.DisplayOrder = 50
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-	local candidates = {}
+	local targets = {}
 	pcall(function()
 		if type(gethui) == "function" then
 			local h = gethui()
-			if h then table.insert(candidates, h) end
+			if h then table.insert(targets, h) end
 		end
 	end)
 	pcall(function()
-		local pg = player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui", 6)
-		if pg then table.insert(candidates, pg) end
+		local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 6)
+		if pg then table.insert(targets, pg) end
 	end)
 	pcall(function()
 		local cg = game:GetService("CoreGui")
-		if cg then table.insert(candidates, cg) end
+		if cg then table.insert(targets, cg) end
 	end)
 
-	for _, container in ipairs(candidates) do
+	for _, target in ipairs(targets) do
 		local ok = pcall(function()
-			gui.Parent = container
+			gui.Parent = target
 		end)
-		if ok and gui.Parent == container then
+		if ok and gui.Parent == target then
 			return true
 		end
 	end
 	return false
 end
 
-local CATEGORIES = {
-	{ label = "Tất cả", key = "All", assetType = nil, isBundle = false, isAll = true },
-	{ label = "Tóc", key = "HairAccessory", assetType = Enum.AvatarAssetType.HairAccessory, isBundle = false, isAll = false },
-	{ label = "Áo", key = "Shirt", assetType = Enum.AvatarAssetType.Shirt, isBundle = false, isAll = false },
-	{ label = "Quần", key = "Pants", assetType = Enum.AvatarAssetType.Pants, isBundle = false, isAll = false },
-	{ label = "Mũ", key = "Hat", assetType = Enum.AvatarAssetType.Hat, isBundle = false, isAll = false },
-	{ label = "Phụ kiện lưng", key = "BackAccessory", assetType = Enum.AvatarAssetType.BackAccessory, isBundle = false, isAll = false },
-	{ label = "Phụ kiện mặt", key = "FaceAccessory", assetType = Enum.AvatarAssetType.FaceAccessory, isBundle = false, isAll = false },
-	{ label = "Phụ kiện eo", key = "WaistAccessory", assetType = Enum.AvatarAssetType.WaistAccessory, isBundle = false, isAll = false },
-	{ label = "Khuôn mặt", key = "Face", assetType = Enum.AvatarAssetType.Face, isBundle = false, isAll = false },
-	{ label = "Emote", key = "EmoteAnimation", assetType = Enum.AvatarAssetType.EmoteAnimation, isBundle = false, isAll = false },
-	{ label = "Bộ hoạt ảnh", key = "BundleAnimation", assetType = Enum.AvatarAssetType.ClimbAnimation, isBundle = true, isAll = false },
-}
-
-local SLOT_OFFSETS = {
-	HairAccessory = { partName = "Head", offset = CFrame.new(0, 0.35, 0), size = Vector3.new(1.0, 0.7, 1.0), color = Color3.fromRGB(95, 145, 255) },
-	Hat = { partName = "Head", offset = CFrame.new(0, 0.62, 0), size = Vector3.new(1.1, 0.5, 1.1), color = Color3.fromRGB(255, 195, 70) },
-	BackAccessory = { partName = "UpperTorso", offset = CFrame.new(0, 0.1, 0.65), size = Vector3.new(1.05, 1.15, 0.3), color = Color3.fromRGB(165, 105, 255) },
-	FaceAccessory = { partName = "Head", offset = CFrame.new(0, 0.05, -0.56), size = Vector3.new(0.9, 0.42, 0.22), color = Color3.fromRGB(85, 215, 185) },
-	WaistAccessory = { partName = "LowerTorso", offset = CFrame.new(0, -0.1, 0), size = Vector3.new(1.2, 0.32, 0.8), color = Color3.fromRGB(255, 115, 135) },
-}
-
-local ANIM_STATES = { "Idle", "Walk", "Run", "Jump", "Fall", "Climb", "Swim" }
-
-local PAGE_SIZE = 30
-local currentCategoryIndex = 1
-local currentQueryText = ""
-local stackEnabled = false
-local isLoadingPage = false
-local lastRequestClock = 0
-local activeGenerationToken = 0
-local hasMorePages = false
-local activeCatalogPages = nil
-local loadedItemIds = {}
-local totalLoadedCount = 0
-local cachePages = {}
-
-local modState = {
-	shirtId = nil,
-	pantsId = nil,
-	faceId = nil,
-	accessories = {},
-	animMap = {},
-	activeEmoteTrack = nil,
-	activeMoveTracks = {},
-}
-
-local function getCharacter()
-	return player.Character
+local function getChar()
+	return LocalPlayer.Character
 end
 
-local function getHumanoid(rig)
+local function getHum(rig)
 	if not rig then return nil end
 	return rig:FindFirstChildOfClass("Humanoid")
 end
@@ -115,16 +95,13 @@ local function getAnimator(hum)
 	return animator
 end
 
-local function clearModSlot(rig, catKey)
-	if not rig then return end
-	for _, obj in ipairs(rig:GetChildren()) do
-		if obj:IsA("Accessory") and obj:GetAttribute("ModCat") == catKey then
-			pcall(function() obj:Destroy() end)
-		end
+local function safeDestroy(inst)
+	if inst and inst.Parent then
+		pcall(function() inst:Destroy() end)
 	end
 end
 
-local function tryLoadAsset(assetId)
+local function tryFetchAssetModel(assetId)
 	local ok, res = pcall(function()
 		return InsertService:LoadAsset(assetId)
 	end)
@@ -132,31 +109,28 @@ local function tryLoadAsset(assetId)
 		if res:IsA("Model") then
 			return res
 		end
-		local model = Instance.new("Model")
-		pcall(function() res.Parent = model end)
-		return model
+		local wrapper = Instance.new("Model")
+		pcall(function() res.Parent = wrapper end)
+		return wrapper
 	end
 	return nil
 end
 
-local function createAccessoryMesh(assetId, catKey, labelText)
+local function buildFallbackAcc(assetId, labelText)
 	local acc = Instance.new("Accessory")
-	acc.Name = "LocalMod_" .. tostring(assetId)
-	acc:SetAttribute("ModCat", catKey)
-	acc:SetAttribute("ModId", assetId)
-	acc:SetAttribute("ModLabel", labelText)
+	acc.Name = "FixedModAcc_" .. tostring(assetId)
+	acc:SetAttribute("FixedModId", assetId)
+	acc:SetAttribute("FixedModLabel", labelText)
 
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
-	handle.CanCollide = false
-	handle.Anchored = false
-	handle.Massless = true
-
-	local cfg = SLOT_OFFSETS[catKey] or SLOT_OFFSETS.HairAccessory
-	handle.Size = cfg.size
-	handle.Color = cfg.color
+	handle.Size = SLOT_CONFIG.size
+	handle.Color = SLOT_CONFIG.color
 	handle.Material = Enum.Material.SmoothPlastic
 	handle.Transparency = 0.2
+	handle.Anchored = false
+	handle.CanCollide = false
+	handle.Massless = true
 	handle.Parent = acc
 
 	local mesh = Instance.new("SpecialMesh")
@@ -165,70 +139,66 @@ local function createAccessoryMesh(assetId, catKey, labelText)
 	mesh.TextureId = "rbxthumb://type=Asset&id=" .. tostring(assetId) .. "&w=420&h=420"
 	mesh.Parent = handle
 
-	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.fromOffset(105, 22)
-	bb.StudsOffset = Vector3.new(0, 1.15, 0)
-	bb.AlwaysOnTop = false
-	bb.Parent = handle
+	local tagGui = Instance.new("BillboardGui")
+	tagGui.Size = UDim2.fromOffset(100, 20)
+	tagGui.StudsOffset = Vector3.new(0, 1.1, 0)
+	tagGui.AlwaysOnTop = false
+	tagGui.Parent = handle
 
-	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.fromScale(1, 1)
-	lbl.BackgroundColor3 = Color3.fromRGB(18, 22, 30)
-	lbl.BackgroundTransparency = 0.3
-	lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-	lbl.Font = Enum.Font.GothamBold
-	lbl.TextSize = 10
-	lbl.Text = labelText
-	lbl.Parent = bb
+	local tagLbl = Instance.new("TextLabel")
+	tagLbl.Size = UDim2.fromScale(1, 1)
+	tagLbl.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
+	tagLbl.BackgroundTransparency = 0.3
+	tagLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	tagLbl.Font = Enum.Font.GothamBold
+	tagLbl.TextSize = 10
+	tagLbl.Text = labelText
+	tagLbl.Parent = tagGui
 
 	return acc
 end
 
-local function attachAccessoryLocal(rig, assetId, catKey, labelText, templateAcc)
+local function attachAccessoryToRig(rig, assetId, labelText, templateAcc)
 	if not rig or not rig.Parent then return false end
 
 	local acc
 	if templateAcc then
-		local okC, clone = pcall(function()
-			return templateAcc:Clone()
-		end)
-		if okC and clone then
-			acc = clone
-			acc:SetAttribute("ModCat", catKey)
-			acc:SetAttribute("ModId", assetId)
-			acc:SetAttribute("ModLabel", labelText)
+		local okC, cloned = pcall(function() return templateAcc:Clone() end)
+		if okC and cloned then
+			acc = cloned
+			acc:SetAttribute("FixedModId", assetId)
+			acc:SetAttribute("FixedModLabel", labelText)
 		else
-			acc = createAccessoryMesh(assetId, catKey, labelText)
+			acc = buildFallbackAcc(assetId, labelText)
 		end
 	else
-		acc = createAccessoryMesh(assetId, catKey, labelText)
+		acc = buildFallbackAcc(assetId, labelText)
 	end
 
-	local hum = getHumanoid(rig)
-	local placed = false
+	local hum = getHum(rig)
+	local added = false
 	if hum then
 		pcall(function()
 			hum:AddAccessory(acc)
 			if acc.Parent == rig then
-				placed = true
+				added = true
 			end
 		end)
 	end
 
-	if not placed or not acc.Parent then
+	if not added or not acc.Parent then
 		acc.Parent = rig
 		local handle = acc:FindFirstChild("Handle")
 		if handle and handle:IsA("BasePart") then
-			local cfg = SLOT_OFFSETS[catKey] or SLOT_OFFSETS.HairAccessory
-			local target = rig:FindFirstChild(cfg.partName) or rig:FindFirstChild("Head") or rig:FindFirstChild("UpperTorso") or rig:FindFirstChild("Torso") or rig:FindFirstChild("HumanoidRootPart")
-			if target and target:IsA("BasePart") then
+			local targetPart = rig:FindFirstChild("Head") or rig:FindFirstChild("UpperTorso") or rig:FindFirstChild("Torso") or rig:FindFirstChild("HumanoidRootPart")
+			if targetPart and targetPart:IsA("BasePart") then
 				handle.Anchored = false
 				handle.CanCollide = false
 				handle.Massless = true
-				handle.CFrame = target.CFrame * cfg.offset
+				handle.CFrame = targetPart.CFrame * SLOT_CONFIG.offset
 
 				local weld = Instance.new("WeldConstraint")
-				weld.Part0 = target
+				weld.Part0 = targetPart
 				weld.Part1 = handle
 				weld.Parent = handle
 			end
@@ -238,32 +208,32 @@ local function attachAccessoryLocal(rig, assetId, catKey, labelText, templateAcc
 	return acc.Parent == rig
 end
 
-local function applySkinPartLocal(rig, assetId, catKey, loadedModel)
+local function applySkinToRig(rig, mode, assetId, loadedModel)
 	if not rig or not rig.Parent then return false end
-	local url = "rbxassetid://" .. tostring(assetId)
-	local okDone = false
+	local assetUrl = "rbxassetid://" .. tostring(assetId)
+	local applied = false
 
-	if catKey == "Shirt" then
-		for _, c in ipairs(rig:GetChildren()) do
-			if c:IsA("Shirt") then pcall(function() c:Destroy() end) end
+	if mode == "Shirt" then
+		for _, child in ipairs(rig:GetChildren()) do
+			if child:IsA("Shirt") then safeDestroy(child) end
 		end
 		local tpl = loadedModel and loadedModel:FindFirstChildWhichIsA("Shirt", true)
 		local shirt = tpl and tpl:Clone() or Instance.new("Shirt")
-		if not tpl then shirt.ShirtTemplate = url end
+		if not tpl then shirt.ShirtTemplate = assetUrl end
 		shirt.Parent = rig
-		okDone = true
+		applied = true
 
-	elseif catKey == "Pants" then
-		for _, c in ipairs(rig:GetChildren()) do
-			if c:IsA("Pants") then pcall(function() c:Destroy() end) end
+	elseif mode == "Pants" then
+		for _, child in ipairs(rig:GetChildren()) do
+			if child:IsA("Pants") then safeDestroy(child) end
 		end
 		local tpl = loadedModel and loadedModel:FindFirstChildWhichIsA("Pants", true)
 		local pants = tpl and tpl:Clone() or Instance.new("Pants")
-		if not tpl then pants.PantsTemplate = url end
+		if not tpl then pants.PantsTemplate = assetUrl end
 		pants.Parent = rig
-		okDone = true
+		applied = true
 
-	elseif catKey == "Face" then
+	elseif mode == "Face" then
 		local head = rig:FindFirstChild("Head")
 		if head then
 			local face = head:FindFirstChild("face") or head:FindFirstChildWhichIsA("Decal")
@@ -272,7 +242,7 @@ local function applySkinPartLocal(rig, assetId, catKey, loadedModel)
 				face.Name = "face"
 				face.Parent = head
 			end
-			local tex = url
+			local tex = assetUrl
 			if loadedModel then
 				local dec = loadedModel:FindFirstChildWhichIsA("Decal", true)
 				if dec and dec.Texture ~= "" then
@@ -280,49 +250,40 @@ local function applySkinPartLocal(rig, assetId, catKey, loadedModel)
 				end
 			end
 			face.Texture = tex
-			okDone = true
+			applied = true
 		end
 	end
 
-	local hum = getHumanoid(rig)
+	local hum = getHum(rig)
 	if hum then
 		pcall(function()
 			local desc = hum:GetAppliedDescription()
 			if desc then
-				if catKey == "Shirt" then desc.Shirt = assetId
-				elseif catKey == "Pants" then desc.Pants = assetId
-				elseif catKey == "Face" then desc.Face = assetId end
+				if mode == "Shirt" then desc.Shirt = assetId
+				elseif mode == "Pants" then desc.Pants = assetId
+				elseif mode == "Face" then desc.Face = assetId end
 				hum:ApplyDescription(desc)
-				okDone = true
+				applied = true
 			end
 		end)
 	end
 
-	return okDone
+	return applied
 end
 
-local function stopActiveMoveTracks()
-	for stateName, track in pairs(modState.activeMoveTracks) do
-		if track then
-			pcall(function() track:Stop(0.15) end)
-		end
-		modState.activeMoveTracks[stateName] = nil
-	end
-end
-
-local function playEmoteNow(rig, emoteId)
-	local hum = getHumanoid(rig)
+local function playEmoteOnRig(rig, emoteId)
+	local hum = getHum(rig)
 	if not hum then return false end
 
-	if modState.activeEmoteTrack then
-		pcall(function() modState.activeEmoteTrack:Stop(0.1) end)
-		modState.activeEmoteTrack = nil
+	if state.emoteTrack then
+		pcall(function() state.emoteTrack:Stop(0.15) end)
+		state.emoteTrack = nil
 	end
 
 	pcall(function()
 		local desc = hum:GetAppliedDescription()
 		if desc then
-			desc:AddEmote("ModEmote_" .. tostring(emoteId), emoteId)
+			desc:AddEmote("FixedEmote_" .. tostring(emoteId), emoteId)
 			hum:ApplyDescription(desc)
 		end
 	end)
@@ -333,110 +294,94 @@ local function playEmoteNow(rig, emoteId)
 	local anim = Instance.new("Animation")
 	anim.AnimationId = "rbxassetid://" .. tostring(emoteId)
 
-	local okLoad, track = pcall(function()
+	local ok, track = pcall(function()
 		return animator:LoadAnimation(anim)
 	end)
-	anim:Destroy()
+	safeDestroy(anim)
 
-	if okLoad and track then
+	if ok and track then
 		track.Priority = Enum.AnimationPriority.Action
 		track.Looped = false
 		pcall(function() track:Play(0.15) end)
-		modState.activeEmoteTrack = track
+		state.emoteTrack = track
 		return true
 	end
 	return false
 end
 
-local function applyAnimationSetLocal(rig, animMap)
+local function applyAnimationOnRig(rig, animId)
 	if not rig or not rig.Parent then return false end
-	local changed = false
+	local okAny = false
+	local url = "rbxassetid://" .. tostring(animId)
 
 	local animate = rig:FindFirstChild("Animate")
 	if animate then
-		for stateName, animId in pairs(animMap) do
-			local folder = animate:FindFirstChild(stateName)
+		for _, sName in ipairs(ANIM_STATES) do
+			local folder = animate:FindFirstChild(sName)
 			if folder then
 				local animObj = folder:FindFirstChildWhichIsA("Animation")
 				if animObj then
-					animObj.AnimationId = "rbxassetid://" .. tostring(animId)
-					changed = true
+					animObj.AnimationId = url
+					okAny = true
 				end
 			end
 		end
 	end
 
-	local hum = getHumanoid(rig)
+	local hum = getHum(rig)
 	if hum then
 		pcall(function()
 			local desc = hum:GetAppliedDescription()
 			if desc then
-				if animMap.Idle then desc.IdleAnimation = animMap.Idle end
-				if animMap.Walk then desc.WalkAnimation = animMap.Walk end
-				if animMap.Run then desc.RunAnimation = animMap.Run end
-				if animMap.Jump then desc.JumpAnimation = animMap.Jump end
-				if animMap.Fall then desc.FallAnimation = animMap.Fall end
-				if animMap.Climb then desc.ClimbAnimation = animMap.Climb end
-				if animMap.Swim then desc.SwimAnimation = animMap.Swim end
+				desc.IdleAnimation = animId
+				desc.WalkAnimation = animId
+				desc.RunAnimation = animId
+				desc.JumpAnimation = animId
+				desc.FallAnimation = animId
+				desc.ClimbAnimation = animId
+				desc.SwimAnimation = animId
 				hum:ApplyDescription(desc)
-				changed = true
+				okAny = true
 			end
 		end)
 
 		local animator = getAnimator(hum)
 		if animator then
-			stopActiveMoveTracks()
-			local sampleId = animMap.Idle or animMap.Walk or animMap.Run
-			if sampleId then
-				local anim = Instance.new("Animation")
-				anim.AnimationId = "rbxassetid://" .. tostring(sampleId)
-				local okT, track = pcall(function()
-					return animator:LoadAnimation(anim)
-				end)
-				anim:Destroy()
-				if okT and track then
-					track.Priority = Enum.AnimationPriority.Movement
-					track.Looped = true
-					pcall(function() track:Play(0.2) end)
-					modState.activeMoveTracks.Idle = track
-					changed = true
-				end
+			if state.animTrack then
+				pcall(function() state.animTrack:Stop(0.15) end)
+				state.animTrack = nil
+			end
+			local anim = Instance.new("Animation")
+			anim.AnimationId = url
+			local okT, track = pcall(function()
+				return animator:LoadAnimation(anim)
+			end)
+			safeDestroy(anim)
+			if okT and track then
+				track.Priority = Enum.AnimationPriority.Movement
+				track.Looped = true
+				pcall(function() track:Play(0.2) end)
+				state.animTrack = track
+				okAny = true
 			end
 		end
 	end
 
-	return changed
+	return okAny
 end
 
-local function extractAnimationsFromRoot(root)
-	local found = {}
-	for _, stateName in ipairs(ANIM_STATES) do
-		local folder = root:FindFirstChild(stateName, true)
-		if folder then
-			local animObj = folder:FindFirstChildWhichIsA("Animation", true)
-			if animObj and animObj.AnimationId ~= "" then
-				local num = tonumber(string.match(animObj.AnimationId, "%d+"))
-				if num then
-					found[stateName] = num
-				end
-			end
-		end
-	end
-	return found
-end
-
-local function makeDraggable(handle, target)
+local function makeDraggable(handle, frame)
 	local dragging = false
-	local activeInput = nil
+	local dragInput = nil
 	local dragStart = Vector2.zero
-	local originPos = target.Position
+	local startPos = frame.Position
 
 	handle.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			dragging = true
 			dragStart = input.Position
-			originPos = target.Position
-			activeInput = input
+			startPos = frame.Position
+			dragInput = input
 
 			input.Changed:Connect(function()
 				if input.UserInputState == Enum.UserInputState.End then
@@ -448,68 +393,58 @@ local function makeDraggable(handle, target)
 
 	handle.InputChanged:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-			activeInput = input
+			dragInput = input
 		end
 	end)
 
 	UserInputService.InputChanged:Connect(function(input)
-		if dragging and input == activeInput then
+		if dragging and input == dragInput then
 			local delta = input.Position - dragStart
-			target.Position = UDim2.new(
-				originPos.X.Scale,
-				originPos.X.Offset + delta.X,
-				originPos.Y.Scale,
-				originPos.Y.Offset + delta.Y
+			frame.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
 			)
 		end
 	end)
 end
 
-local function buildUi()
+local function createInterface()
 	local gui = Instance.new("ScreenGui")
-	gui.Name = "DeltaCatalogModGui"
-
-	local okAttached = attachScreenGuiSafely(gui)
-	if not okAttached then
-		warn("[DeltaCatalogMod] Không thể gắn ScreenGui vào UI container.")
-	end
+	gui.Name = "DeltaFixedModUI"
+	mountGui(gui)
 
 	local openBtn = Instance.new("TextButton")
-	openBtn.Name = "OpenModButton"
+	openBtn.Name = "OpenModBtn"
 	openBtn.Size = UDim2.fromOffset(124, 38)
-	openBtn.Position = UDim2.fromOffset(14, 90)
-	openBtn.BackgroundColor3 = Color3.fromRGB(38, 102, 224)
+	openBtn.Position = UDim2.fromOffset(14, 96)
+	openBtn.BackgroundColor3 = Color3.fromRGB(36, 98, 220)
 	openBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	openBtn.Font = Enum.Font.GothamBold
 	openBtn.TextSize = 12
-	openBtn.Text = "MOD AVATAR"
-	openBtn.Visible = true
+	openBtn.Text = "MOD PANEL"
 	openBtn.Parent = gui
 	Instance.new("UICorner", openBtn).CornerRadius = UDim.new(0, 8)
 
-	local previewPanel = Instance.new("Frame")
-	previewPanel.Name = "Preview3D"
-	previewPanel.Size = UDim2.new(0.24, 0, 0.62, 0)
-	previewPanel.Position = UDim2.new(0.02, 0, 0.20, 0)
-	previewPanel.BackgroundColor3 = Color3.fromRGB(20, 23, 30)
-	previewPanel.BorderSizePixel = 0
-	previewPanel.Visible = false
-	previewPanel.Parent = gui
-	Instance.new("UICorner", previewPanel).CornerRadius = UDim.new(0, 12)
-
-	local pConstraint = Instance.new("UISizeConstraint")
-	pConstraint.MinSize = Vector2.new(130, 200)
-	pConstraint.MaxSize = Vector2.new(330, 600)
-	pConstraint.Parent = previewPanel
+	local previewBox = Instance.new("Frame")
+	previewBox.Name = "Preview3DBox"
+	previewBox.Size = UDim2.new(0.24, 0, 0.58, 0)
+	previewBox.Position = UDim2.new(0.02, 0, 0.21, 0)
+	previewBox.BackgroundColor3 = Color3.fromRGB(20, 23, 30)
+	previewBox.BorderSizePixel = 0
+	previewBox.Visible = false
+	previewBox.Parent = gui
+	Instance.new("UICorner", previewBox).CornerRadius = UDim.new(0, 12)
 
 	local pHeader = Instance.new("Frame")
-	pHeader.Size = UDim2.new(1, 0, 0, 32)
-	pHeader.BackgroundColor3 = Color3.fromRGB(28, 32, 42)
-	pHeader.Parent = previewPanel
+	pHeader.Size = UDim2.new(1, 0, 0, 30)
+	pHeader.BackgroundColor3 = Color3.fromRGB(29, 34, 44)
+	pHeader.Parent = previewBox
 	Instance.new("UICorner", pHeader).CornerRadius = UDim.new(0, 10)
 
 	local pTitle = Instance.new("TextLabel")
-	pTitle.Size = UDim2.new(1, -12, 1, 0)
+	pTitle.Size = UDim2.new(1, -10, 1, 0)
 	pTitle.Position = UDim2.fromOffset(8, 0)
 	pTitle.BackgroundTransparency = 1
 	pTitle.TextColor3 = Color3.fromRGB(235, 242, 255)
@@ -520,13 +455,13 @@ local function buildUi()
 	pTitle.Parent = pHeader
 
 	local viewport = Instance.new("ViewportFrame")
-	viewport.Size = UDim2.new(1, -12, 1, -44)
-	viewport.Position = UDim2.fromOffset(6, 38)
+	viewport.Size = UDim2.new(1, -12, 1, -42)
+	viewport.Position = UDim2.fromOffset(6, 36)
 	viewport.BackgroundColor3 = Color3.fromRGB(15, 18, 24)
-	viewport.Ambient = Color3.fromRGB(205, 205, 215)
+	viewport.Ambient = Color3.fromRGB(210, 210, 220)
 	viewport.LightColor = Color3.fromRGB(255, 255, 255)
 	viewport.LightDirection = Vector3.new(-1, -1, -1)
-	viewport.Parent = previewPanel
+	viewport.Parent = previewBox
 	Instance.new("UICorner", viewport).CornerRadius = UDim.new(0, 8)
 
 	local vpCam = Instance.new("Camera")
@@ -537,201 +472,186 @@ local function buildUi()
 	local worldModel = Instance.new("WorldModel")
 	worldModel.Parent = viewport
 
-	local mainFrame = Instance.new("Frame")
-	mainFrame.Name = "MainPanel"
-	mainFrame.Size = UDim2.new(0.68, 0, 0.80, 0)
-	mainFrame.Position = UDim2.new(0.28, 0, 0.10, 0)
-	mainFrame.BackgroundColor3 = Color3.fromRGB(22, 25, 31)
-	mainFrame.BorderSizePixel = 0
-	mainFrame.Visible = false
-	mainFrame.Parent = gui
-	Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 12)
+	local mainPanel = Instance.new("Frame")
+	mainPanel.Name = "MainModPanel"
+	mainPanel.Size = UDim2.new(0.46, 0, 0.58, 0)
+	mainPanel.Position = UDim2.new(0.29, 0, 0.21, 0)
+	mainPanel.BackgroundColor3 = Color3.fromRGB(22, 25, 31)
+	mainPanel.BorderSizePixel = 0
+	mainPanel.Visible = false
+	mainPanel.Parent = gui
+	Instance.new("UICorner", mainPanel).CornerRadius = UDim.new(0, 12)
 
 	local mConstraint = Instance.new("UISizeConstraint")
-	mConstraint.MinSize = Vector2.new(290, 300)
-	mConstraint.MaxSize = Vector2.new(1050, 780)
-	mConstraint.Parent = mainFrame
+	mConstraint.MinSize = Vector2.new(280, 280)
+	mConstraint.MaxSize = Vector2.new(680, 560)
+	mConstraint.Parent = mainPanel
 
-	local titleBar = Instance.new("Frame")
-	titleBar.Size = UDim2.new(1, -24, 0, 36)
-	titleBar.Position = UDim2.fromOffset(12, 8)
-	titleBar.BackgroundColor3 = Color3.fromRGB(29, 33, 42)
-	titleBar.Parent = mainFrame
-	Instance.new("UICorner", titleBar).CornerRadius = UDim.new(0, 8)
+	local topBar = Instance.new("Frame")
+	topBar.Size = UDim2.new(1, -20, 0, 34)
+	topBar.Position = UDim2.fromOffset(10, 10)
+	topBar.BackgroundColor3 = Color3.fromRGB(30, 35, 45)
+	topBar.Parent = mainPanel
+	Instance.new("UICorner", topBar).CornerRadius = UDim.new(0, 8)
 
-	local titleLbl = Instance.new("TextLabel")
-	titleLbl.Size = UDim2.new(1, -80, 1, 0)
-	titleLbl.Position = UDim2.fromOffset(10, 0)
-	titleLbl.BackgroundTransparency = 1
-	titleLbl.TextColor3 = Color3.fromRGB(240, 245, 255)
-	titleLbl.Font = Enum.Font.GothamBold
-	titleLbl.TextSize = 12
-	titleLbl.TextXAlignment = Enum.TextXAlignment.Left
-	titleLbl.Text = "LOCAL SKIN + EMOTE + ANIM MOD (Kéo để di chuyển)"
-	titleLbl.Parent = titleBar
+	local topTitle = Instance.new("TextLabel")
+	topTitle.Size = UDim2.new(1, -74, 1, 0)
+	topTitle.Position = UDim2.fromOffset(10, 0)
+	topTitle.BackgroundTransparency = 1
+	topTitle.TextColor3 = Color3.fromRGB(240, 245, 255)
+	topTitle.Font = Enum.Font.GothamBold
+	topTitle.TextSize = 12
+	topTitle.TextXAlignment = Enum.TextXAlignment.Left
+	topTitle.Text = "LOCAL SKIN / EMOTE / ANIM MOD"
+	topTitle.Parent = topBar
 
 	local closeBtn = Instance.new("TextButton")
-	closeBtn.Size = UDim2.fromOffset(58, 26)
-	closeBtn.Position = UDim2.new(1, -64, 0.5, -13)
+	closeBtn.Size = UDim2.fromOffset(56, 24)
+	closeBtn.Position = UDim2.new(1, -62, 0.5, -12)
 	closeBtn.BackgroundColor3 = Color3.fromRGB(185, 52, 52)
 	closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	closeBtn.Font = Enum.Font.GothamBold
 	closeBtn.TextSize = 11
 	closeBtn.Text = "Đóng"
-	closeBtn.Parent = titleBar
+	closeBtn.Parent = topBar
 	Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
 
-	local topBar = Instance.new("Frame")
-	topBar.Size = UDim2.new(1, -24, 0, 38)
-	topBar.Position = UDim2.fromOffset(12, 50)
-	topBar.BackgroundTransparency = 1
-	topBar.Parent = mainFrame
+	local modeScroll = Instance.new("ScrollingFrame")
+	modeScroll.Size = UDim2.new(1, -20, 0, 36)
+	modeScroll.Position = UDim2.fromOffset(10, 52)
+	modeScroll.BackgroundColor3 = Color3.fromRGB(27, 31, 39)
+	modeScroll.ScrollBarThickness = 3
+	modeScroll.ScrollingDirection = Enum.ScrollingDirection.X
+	modeScroll.CanvasSize = UDim2.fromOffset(0, 0)
+	modeScroll.AutomaticCanvasSize = Enum.AutomaticSize.X
+	modeScroll.Parent = mainPanel
+	Instance.new("UICorner", modeScroll).CornerRadius = UDim.new(0, 8)
 
-	local searchBox = Instance.new("TextBox")
-	searchBox.Size = UDim2.new(0.48, -8, 1, 0)
-	searchBox.Position = UDim2.fromOffset(0, 0)
-	searchBox.BackgroundColor3 = Color3.fromRGB(35, 39, 48)
-	searchBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-	searchBox.PlaceholderColor3 = Color3.fromRGB(150, 160, 175)
-	searchBox.PlaceholderText = "Tìm tên hoặc gõ ID để mod ngay..."
-	searchBox.Font = Enum.Font.Gotham
-	searchBox.TextSize = 11
-	searchBox.ClearTextOnFocus = false
-	searchBox.Text = ""
-	searchBox.Parent = topBar
-	Instance.new("UICorner", searchBox).CornerRadius = UDim.new(0, 8)
+	local modeList = Instance.new("UIListLayout")
+	modeList.FillDirection = Enum.FillDirection.Horizontal
+	modeList.Padding = UDim.new(0, 6)
+	modeList.VerticalAlignment = Enum.VerticalAlignment.Center
+	modeList.Parent = modeScroll
+
+	local modePad = Instance.new("UIPadding")
+	modePad.PaddingLeft = UDim.new(0, 6)
+	modePad.PaddingRight = UDim.new(0, 6)
+	modePad.Parent = modeScroll
+
+	local idBox = Instance.new("TextBox")
+	idBox.Size = UDim2.new(1, -20, 0, 38)
+	idBox.Position = UDim2.fromOffset(10, 96)
+	idBox.BackgroundColor3 = Color3.fromRGB(34, 39, 49)
+	idBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+	idBox.PlaceholderColor3 = Color3.fromRGB(150, 162, 180)
+	idBox.PlaceholderText = "Nhập Asset ID / Emote ID / Animation ID (ví dụ: 123456789)..."
+	idBox.Font = Enum.Font.Gotham
+	idBox.TextSize = 12
+	idBox.ClearTextOnFocus = false
+	idBox.Text = ""
+	idBox.Parent = mainPanel
+	Instance.new("UICorner", idBox).CornerRadius = UDim.new(0, 8)
+
+	local applyBtn = Instance.new("TextButton")
+	applyBtn.Size = UDim2.new(0.5, -14, 0, 38)
+	applyBtn.Position = UDim2.fromOffset(10, 142)
+	applyBtn.BackgroundColor3 = Color3.fromRGB(46, 139, 87)
+	applyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	applyBtn.Font = Enum.Font.GothamBold
+	applyBtn.TextSize = 12
+	applyBtn.Text = "Áp dụng mod"
+	applyBtn.Parent = mainPanel
+	Instance.new("UICorner", applyBtn).CornerRadius = UDim.new(0, 8)
 
 	local stackBtn = Instance.new("TextButton")
-	stackBtn.Size = UDim2.new(0.24, -8, 1, 0)
-	stackBtn.Position = UDim2.new(0.48, 0, 0, 0)
+	stackBtn.Size = UDim2.new(0.25, -6, 0, 38)
+	stackBtn.Position = UDim2.new(0.5, 4, 0, 142)
 	stackBtn.BackgroundColor3 = Color3.fromRGB(55, 62, 76)
 	stackBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	stackBtn.Font = Enum.Font.GothamBold
 	stackBtn.TextSize = 11
 	stackBtn.Text = "Stack: TẮT"
-	stackBtn.Parent = topBar
+	stackBtn.Parent = mainPanel
 	Instance.new("UICorner", stackBtn).CornerRadius = UDim.new(0, 8)
 
 	local resetBtn = Instance.new("TextButton")
-	resetBtn.Size = UDim2.new(0.28, 0, 1, 0)
-	resetBtn.Position = UDim2.new(0.72, 0, 0, 0)
+	resetBtn.Size = UDim2.new(0.25, -6, 0, 38)
+	resetBtn.Position = UDim2.new(0.75, 2, 0, 142)
 	resetBtn.BackgroundColor3 = Color3.fromRGB(165, 58, 58)
 	resetBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	resetBtn.Font = Enum.Font.GothamBold
 	resetBtn.TextSize = 11
-	resetBtn.Text = "Reset"
-	resetBtn.Parent = topBar
+	resetBtn.Text = "Gỡ hết"
+	resetBtn.Parent = mainPanel
 	Instance.new("UICorner", resetBtn).CornerRadius = UDim.new(0, 8)
 
-	local tabScroll = Instance.new("ScrollingFrame")
-	tabScroll.Size = UDim2.new(1, -24, 0, 36)
-	tabScroll.Position = UDim2.fromOffset(12, 94)
-	tabScroll.BackgroundColor3 = Color3.fromRGB(28, 32, 40)
-	tabScroll.ScrollBarThickness = 4
-	tabScroll.ScrollingDirection = Enum.ScrollingDirection.X
-	tabScroll.CanvasSize = UDim2.fromOffset(0, 0)
-	tabScroll.AutomaticCanvasSize = Enum.AutomaticSize.X
-	tabScroll.Parent = mainFrame
-	Instance.new("UICorner", tabScroll).CornerRadius = UDim.new(0, 8)
-
-	local tabLayout = Instance.new("UIListLayout")
-	tabLayout.FillDirection = Enum.FillDirection.Horizontal
-	tabLayout.Padding = UDim.new(0, 6)
-	tabLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	tabLayout.Parent = tabScroll
-
-	local tabPad = Instance.new("UIPadding")
-	tabPad.PaddingLeft = UDim.new(0, 6)
-	tabPad.PaddingRight = UDim.new(0, 6)
-	tabPad.Parent = tabScroll
-
 	local statusLbl = Instance.new("TextLabel")
-	statusLbl.Size = UDim2.new(1, -24, 0, 20)
-	statusLbl.Position = UDim2.fromOffset(12, 134)
-	statusLbl.BackgroundTransparency = 1
-	statusLbl.TextColor3 = Color3.fromRGB(175, 188, 210)
+	statusLbl.Size = UDim2.new(1, -20, 0, 44)
+	statusLbl.Position = UDim2.fromOffset(10, 188)
+	statusLbl.BackgroundColor3 = Color3.fromRGB(18, 21, 27)
+	statusLbl.TextColor3 = Color3.fromRGB(185, 200, 225)
 	statusLbl.Font = Enum.Font.Gotham
 	statusLbl.TextSize = 11
+	statusLbl.TextWrapped = true
 	statusLbl.TextXAlignment = Enum.TextXAlignment.Left
-	statusLbl.Text = "Sẵn sàng - Vuốt xuống cuối để tải thêm."
-	statusLbl.Parent = mainFrame
+	statusLbl.Text = "Sẵn sàng. Chọn loại mod, nhập ID số rồi bấm Áp dụng mod."
+	statusLbl.Parent = mainPanel
+	Instance.new("UICorner", statusLbl).CornerRadius = UDim.new(0, 8)
 
-	local itemsScroll = Instance.new("ScrollingFrame")
-	itemsScroll.Size = UDim2.new(1, -24, 1, -166)
-	itemsScroll.Position = UDim2.fromOffset(12, 158)
-	itemsScroll.BackgroundColor3 = Color3.fromRGB(18, 20, 25)
-	itemsScroll.ScrollBarThickness = 6
-	itemsScroll.CanvasSize = UDim2.fromOffset(0, 0)
-	itemsScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	itemsScroll.Parent = mainFrame
-	Instance.new("UICorner", itemsScroll).CornerRadius = UDim.new(0, 8)
-
-	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromOffset(148, 212)
-	grid.CellPadding = UDim2.fromOffset(10, 10)
-	grid.Parent = itemsScroll
-
-	local gridPad = Instance.new("UIPadding")
-	gridPad.PaddingTop = UDim.new(0, 10)
-	gridPad.PaddingLeft = UDim.new(0, 10)
-	gridPad.PaddingRight = UDim.new(0, 10)
-	gridPad.PaddingBottom = UDim.new(0, 18)
-	gridPad.Parent = itemsScroll
-
-	makeDraggable(titleBar, mainFrame)
-	makeDraggable(pHeader, previewPanel)
+	makeDraggable(topBar, mainPanel)
+	makeDraggable(pHeader, previewBox)
 	makeDraggable(openBtn, openBtn)
 
 	return {
 		gui = gui,
 		openBtn = openBtn,
-		previewPanel = previewPanel,
+		previewBox = previewBox,
 		viewport = viewport,
 		vpCam = vpCam,
 		worldModel = worldModel,
-		mainFrame = mainFrame,
+		mainPanel = mainPanel,
 		closeBtn = closeBtn,
-		searchBox = searchBox,
+		modeScroll = modeScroll,
+		idBox = idBox,
+		applyBtn = applyBtn,
 		stackBtn = stackBtn,
 		resetBtn = resetBtn,
-		tabScroll = tabScroll,
 		statusLbl = statusLbl,
-		itemsScroll = itemsScroll,
 	}
 end
 
-local ui = buildUi()
+local ui = createInterface()
 
-local function setStatus(msg, isErr)
+local function setStatus(text, isErr)
 	pcall(function()
-		ui.statusLbl.Text = tostring(msg)
-		ui.statusLbl.TextColor3 = isErr and Color3.fromRGB(255, 115, 115) or Color3.fromRGB(175, 188, 210)
+		ui.statusLbl.Text = tostring(text)
+		ui.statusLbl.TextColor3 = isErr and Color3.fromRGB(255, 115, 115) or Color3.fromRGB(185, 200, 225)
 	end)
 end
 
 local previewRig = nil
 local previewYaw = 0.25
 
-local function reapplyAllMods(rig)
+local function syncModsToRig(rig)
 	if not rig or not rig.Parent then return end
-	if modState.shirtId then applySkinPartLocal(rig, modState.shirtId, "Shirt", nil) end
-	if modState.pantsId then applySkinPartLocal(rig, modState.pantsId, "Pants", nil) end
-	if modState.faceId then applySkinPartLocal(rig, modState.faceId, "Face", nil) end
-	for _, entry in ipairs(modState.accessories) do
-		attachAccessoryLocal(rig, entry.id, entry.cat, entry.name, nil)
+	if state.shirtId then applySkinToRig(rig, "Shirt", state.shirtId, nil) end
+	if state.pantsId then applySkinToRig(rig, "Pants", state.pantsId, nil) end
+	if state.faceId then applySkinToRig(rig, "Face", state.faceId, nil) end
+	for _, accInfo in ipairs(state.accessories) do
+		attachAccessoryToRig(rig, accInfo.id, accInfo.label, nil)
 	end
-	if next(modState.animMap) ~= nil then
-		applyAnimationSetLocal(rig, modState.animMap)
+	if state.animId then
+		applyAnimationOnRig(rig, state.animId)
 	end
 end
 
 local function rebuildPreview()
-	for _, c in ipairs(ui.worldModel:GetChildren()) do
-		pcall(function() c:Destroy() end)
+	for _, child in ipairs(ui.worldModel:GetChildren()) do
+		safeDestroy(child)
 	end
 	previewRig = nil
 
-	local realChar = getCharacter()
+	local realChar = getChar()
 	if not realChar then return end
 
 	pcall(function() realChar.Archivable = true end)
@@ -742,7 +662,7 @@ local function rebuildPreview()
 
 	for _, desc in ipairs(clone:GetDescendants()) do
 		if desc:IsA("Script") or desc:IsA("LocalScript") or desc:IsA("Sound") or desc:IsA("ForceField") then
-			pcall(function() desc:Destroy() end)
+			safeDestroy(desc)
 		elseif desc:IsA("BasePart") then
 			desc.Anchored = true
 			desc.CanCollide = false
@@ -755,7 +675,7 @@ local function rebuildPreview()
 		clone.Parent = ui.worldModel
 	end)
 	previewRig = clone
-	reapplyAllMods(previewRig)
+	syncModsToRig(previewRig)
 end
 
 local function updatePreviewCam()
@@ -770,11 +690,11 @@ local function updatePreviewCam()
 end
 
 local vpDrag = false
-local vpX = 0
+local vpLastX = 0
 ui.viewport.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 		vpDrag = true
-		vpX = input.Position.X
+		vpLastX = input.Position.X
 	end
 end)
 ui.viewport.InputEnded:Connect(function(input)
@@ -784,15 +704,15 @@ ui.viewport.InputEnded:Connect(function(input)
 end)
 UserInputService.InputChanged:Connect(function(input)
 	if vpDrag and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-		local dx = input.Position.X - vpX
-		vpX = input.Position.X
+		local dx = input.Position.X - vpLastX
+		vpLastX = input.Position.X
 		previewYaw -= dx * 0.012
 		updatePreviewCam()
 	end
 end)
 
 RunService.RenderStepped:Connect(function()
-	if ui.previewPanel.Visible then
+	if ui.previewBox.Visible then
 		if not previewRig or not previewRig.Parent then
 			rebuildPreview()
 		end
@@ -800,27 +720,27 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
--- Tự giữ skin & phụ kiện local trên cơ thể nếu game xóa/ghi đè
+-- Tự giữ phụ kiện & skin local nếu game xóa/ghi đè
 task.spawn(function()
 	while task.wait(0.65) do
-		local char = getCharacter()
+		local char = getChar()
 		if char and char.Parent then
-			if modState.shirtId and not char:FindFirstChildOfClass("Shirt") then
-				applySkinPartLocal(char, modState.shirtId, "Shirt", nil)
+			if state.shirtId and not char:FindFirstChildOfClass("Shirt") then
+				applySkinToRig(char, "Shirt", state.shirtId, nil)
 			end
-			if modState.pantsId and not char:FindFirstChildOfClass("Pants") then
-				applySkinPartLocal(char, modState.pantsId, "Pants", nil)
+			if state.pantsId and not char:FindFirstChildOfClass("Pants") then
+				applySkinToRig(char, "Pants", state.pantsId, nil)
 			end
-			if #modState.accessories > 0 then
+			if #state.accessories > 0 then
 				local present = {}
 				for _, child in ipairs(char:GetChildren()) do
-					if child:IsA("Accessory") and child:GetAttribute("ModId") then
-						present[tostring(child:GetAttribute("ModId"))] = true
+					if child:IsA("Accessory") and child:GetAttribute("FixedModId") then
+						present[tostring(child:GetAttribute("FixedModId"))] = true
 					end
 				end
-				for _, item in ipairs(modState.accessories) do
-					if not present[tostring(item.id)] then
-						attachAccessoryLocal(char, item.id, item.cat, item.name, nil)
+				for _, entry in ipairs(state.accessories) do
+					if not present[tostring(entry.id)] then
+						attachAccessoryToRig(char, entry.id, entry.label, nil)
 					end
 				end
 			end
@@ -828,475 +748,167 @@ task.spawn(function()
 	end
 end)
 
-local function applyItemMod(assetId, catKey)
-	local char = getCharacter()
+local function executeMod(idNum)
+	local char = getChar()
 	if not char then
-		char = player.CharacterAdded:Wait()
+		char = LocalPlayer.CharacterAdded:Wait()
 	end
 	if not char then
-		setStatus("Chưa tìm thấy nhân vật.", true)
+		setStatus("Không tìm thấy nhân vật.", true)
 		return false
 	end
 
-	local itemName = "ID " .. tostring(assetId)
-	local resolvedCat = catKey
+	local modeInfo = MOD_TYPES[state.selectedModeIndex]
+	local mode = modeInfo.mode
+	local labelText = "ID " .. tostring(idNum)
+	local loadedModel = tryFetchAssetModel(idNum)
 
-	local okInfo, info = pcall(function()
-		return MarketplaceService:GetProductInfoAsync(assetId)
-	end)
-	if okInfo and type(info) == "table" then
-		if info.Name then itemName = tostring(info.Name) end
-		if not resolvedCat or resolvedCat == "All" then
-			local t = info.AssetTypeId
-			if t == Enum.AssetType.HairAccessory.Value then resolvedCat = "HairAccessory"
-			elseif t == Enum.AssetType.Shirt.Value then resolvedCat = "Shirt"
-			elseif t == Enum.AssetType.Pants.Value then resolvedCat = "Pants"
-			elseif t == Enum.AssetType.Hat.Value then resolvedCat = "Hat"
-			elseif t == Enum.AssetType.BackAccessory.Value then resolvedCat = "BackAccessory"
-			elseif t == Enum.AssetType.FaceAccessory.Value then resolvedCat = "FaceAccessory"
-			elseif t == Enum.AssetType.WaistAccessory.Value then resolvedCat = "WaistAccessory"
-			elseif t == Enum.AssetType.Face.Value then resolvedCat = "Face"
-			elseif t == Enum.AssetType.EmoteAnimation.Value then resolvedCat = "EmoteAnimation"
-			end
-		end
-	end
+	if mode == "Shirt" or mode == "Pants" or mode == "Face" then
+		if mode == "Shirt" then state.shirtId = idNum
+		elseif mode == "Pants" then state.pantsId = idNum
+		elseif mode == "Face" then state.faceId = idNum end
 
-	local finalCat = resolvedCat or "HairAccessory"
-	local loadedModel = tryLoadAsset(assetId)
-
-	if finalCat == "Shirt" then
-		modState.shirtId = assetId
-		applySkinPartLocal(char, assetId, "Shirt", loadedModel)
-		applySkinPartLocal(previewRig, assetId, "Shirt", loadedModel)
-		if loadedModel then pcall(function() loadedModel:Destroy() end) end
-		setStatus("Đã mod Áo: " .. itemName, false)
+		applySkinToRig(char, mode, idNum, loadedModel)
+		applySkinToRig(previewRig, mode, idNum, loadedModel)
+		safeDestroy(loadedModel)
+		setStatus("Đã áp dụng " .. mode .. " (" .. labelText .. ") lên người & 3D.", false)
 		return true
 
-	elseif finalCat == "Pants" then
-		modState.pantsId = assetId
-		applySkinPartLocal(char, assetId, "Pants", loadedModel)
-		applySkinPartLocal(previewRig, assetId, "Pants", loadedModel)
-		if loadedModel then pcall(function() loadedModel:Destroy() end) end
-		setStatus("Đã mod Quần: " .. itemName, false)
+	elseif mode == "Emote" then
+		local okE = playEmoteOnRig(char, idNum)
+		playEmoteOnRig(previewRig, idNum)
+		safeDestroy(loadedModel)
+		setStatus(okE and ("Đang diễn Emote " .. labelText) or ("Đã gửi Emote " .. labelText), false)
 		return true
 
-	elseif finalCat == "Face" then
-		modState.faceId = assetId
-		applySkinPartLocal(char, assetId, "Face", loadedModel)
-		applySkinPartLocal(previewRig, assetId, "Face", loadedModel)
-		if loadedModel then pcall(function() loadedModel:Destroy() end) end
-		setStatus("Đã mod Mặt: " .. itemName, false)
-		return true
-
-	elseif finalCat == "EmoteAnimation" then
-		local okEmote = playEmoteNow(char, assetId)
-		playEmoteNow(previewRig, assetId)
-		if loadedModel then pcall(function() loadedModel:Destroy() end) end
-		setStatus(okEmote and ("Đang diễn Emote: " .. itemName) or ("Đã nạp Emote ID: " .. tostring(assetId)), not okEmote)
+	elseif mode == "Animation" then
+		state.animId = idNum
+		applyAnimationOnRig(char, idNum)
+		applyAnimationOnRig(previewRig, idNum)
+		safeDestroy(loadedModel)
+		setStatus("Đã áp dụng chuyển động " .. labelText .. " cho nhân vật.", false)
 		return true
 
 	else
-		if not stackEnabled then
-			clearModSlot(char, finalCat)
-			clearModSlot(previewRig, finalCat)
-			local kept = {}
-			for _, item in ipairs(modState.accessories) do
-				if item.cat ~= finalCat then table.insert(kept, item) end
+		if not state.stackAccessories then
+			for _, obj in ipairs(char:GetChildren()) do
+				if obj:IsA("Accessory") and obj:GetAttribute("FixedModId") then
+					safeDestroy(obj)
+				end
 			end
-			modState.accessories = kept
+			if previewRig then
+				for _, obj in ipairs(previewRig:GetChildren()) do
+					if obj:IsA("Accessory") and obj:GetAttribute("FixedModId") then
+						safeDestroy(obj)
+					end
+				end
+			end
+			state.accessories = {}
 		end
 
-		table.insert(modState.accessories, { id = assetId, cat = finalCat, name = itemName })
+		table.insert(state.accessories, { id = idNum, label = labelText })
 		local tplAcc = loadedModel and loadedModel:FindFirstChildWhichIsA("Accessory", true)
-		attachAccessoryLocal(char, assetId, finalCat, itemName, tplAcc)
-		attachAccessoryLocal(previewRig, assetId, finalCat, itemName, tplAcc)
-		if loadedModel then pcall(function() loadedModel:Destroy() end) end
-		setStatus("Đã mod lên người & 3D: " .. itemName, false)
+		attachAccessoryToRig(char, idNum, labelText, tplAcc)
+		attachAccessoryToRig(previewRig, idNum, labelText, tplAcc)
+		safeDestroy(loadedModel)
+		setStatus("Đã gắn phụ kiện " .. labelText .. " lên người & 3D.", false)
 		return true
 	end
 end
 
-local function applyBundleAnimationMod(bundleId)
-	local char = getCharacter()
-	if not char then
-		char = player.CharacterAdded:Wait()
-	end
-	if not char then
-		setStatus("Chưa tìm thấy nhân vật.", true)
-		return false
-	end
-
-	local animMap = {}
-	local okB, details = pcall(function()
-		return AssetService:GetBundleDetailsAsync(bundleId)
-	end)
-
-	if okB and type(details) == "table" and type(details.Items) == "table" then
-		for _, sub in ipairs(details.Items) do
-			if sub.Type == "Asset" and tonumber(sub.Id) then
-				local m = tryLoadAsset(tonumber(sub.Id))
-				if m then
-					local extracted = extractAnimationsFromRoot(m)
-					for k, v in pairs(extracted) do animMap[k] = v end
-					pcall(function() m:Destroy() end)
-				end
-			end
-		end
-	end
-
-	if next(animMap) == nil then
-		animMap = {
-			Idle = bundleId,
-			Walk = bundleId,
-			Run = bundleId,
-			Jump = bundleId,
-			Fall = bundleId,
-			Climb = bundleId,
-			Swim = bundleId,
-		}
-	end
-
-	modState.animMap = animMap
-	applyAnimationSetLocal(char, animMap)
-	applyAnimationSetLocal(previewRig, animMap)
-	setStatus("Đã mod bộ hoạt ảnh lên người.", false)
-	return true
-end
-
-local function clearCards()
-	loadedItemIds = {}
-	totalLoadedCount = 0
-	for _, c in ipairs(ui.itemsScroll:GetChildren()) do
-		if c:IsA("Frame") then
-			pcall(function() c:Destroy() end)
-		end
-	end
-end
-
-local function priceLabel(item)
-	if type(item.Price) == "number" then
-		return item.Price <= 0 and "Miễn phí" or ("R$ " .. tostring(item.Price))
-	end
-	return "Catalog"
-end
-
-local function thumbUrl(idNum, isBundle)
-	if isBundle then
-		return ("rbxthumb://type=BundleThumbnail&id=%d&w=150&h=150"):format(idNum)
-	end
-	return ("rbxthumb://type=Asset&id=%d&w=150&h=150"):format(idNum)
-end
-
-local function renderCards(items, appendMode)
-	if not appendMode then
-		clearCards()
-	end
-
-	local cat = CATEGORIES[currentCategoryIndex]
-	for _, item in ipairs(items) do
-		local idNum = tonumber(item.Id)
-		if idNum then
-			local isBundle = (item.ItemType == "Bundle") or cat.isBundle
-			local key = (isBundle and "B_" or "A_") .. tostring(idNum)
-			if not loadedItemIds[key] then
-				loadedItemIds[key] = true
-				totalLoadedCount += 1
-
-				local card = Instance.new("Frame")
-				card.BackgroundColor3 = Color3.fromRGB(32, 36, 45)
-				card.Parent = ui.itemsScroll
-				Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
-
-				local img = Instance.new("ImageLabel")
-				img.Size = UDim2.new(1, -16, 0, 102)
-				img.Position = UDim2.fromOffset(8, 8)
-				img.BackgroundColor3 = Color3.fromRGB(24, 27, 34)
-				img.Image = thumbUrl(idNum, isBundle)
-				img.ScaleType = Enum.ScaleType.Fit
-				img.Parent = card
-				Instance.new("UICorner", img).CornerRadius = UDim.new(0, 6)
-
-				local nameLbl = Instance.new("TextLabel")
-				nameLbl.Size = UDim2.new(1, -16, 0, 28)
-				nameLbl.Position = UDim2.fromOffset(8, 112)
-				nameLbl.BackgroundTransparency = 1
-				nameLbl.TextColor3 = Color3.fromRGB(240, 244, 250)
-				nameLbl.Font = Enum.Font.GothamMedium
-				nameLbl.TextSize = 11
-				nameLbl.TextWrapped = true
-				nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
-				nameLbl.Text = tostring(item.Name or ("Item #" .. idNum))
-				nameLbl.Parent = card
-
-				local metaLbl = Instance.new("TextLabel")
-				metaLbl.Size = UDim2.new(1, -16, 0, 18)
-				metaLbl.Position = UDim2.fromOffset(8, 140)
-				metaLbl.BackgroundTransparency = 1
-				metaLbl.TextColor3 = Color3.fromRGB(150, 175, 210)
-				metaLbl.Font = Enum.Font.Gotham
-				metaLbl.TextSize = 10
-				metaLbl.TextTruncate = Enum.TextTruncate.AtEnd
-				metaLbl.Text = ("%s • %s"):format(priceLabel(item), tostring(item.CreatorName or "Roblox"))
-				metaLbl.Parent = card
-
-				local actBtn = Instance.new("TextButton")
-				actBtn.Size = UDim2.new(1, -16, 0, 28)
-				actBtn.Position = UDim2.fromOffset(8, 174)
-				actBtn.BackgroundColor3 = Color3.fromRGB(58, 134, 255)
-				actBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-				actBtn.Font = Enum.Font.GothamBold
-				actBtn.TextSize = 11
-				actBtn.Text = isBundle and "Phát Anim" or (cat.key == "EmoteAnimation" and "Diễn Emote" or "Mặc ngay")
-				actBtn.Parent = card
-				Instance.new("UICorner", actBtn).CornerRadius = UDim.new(0, 6)
-
-				actBtn.MouseButton1Click:Connect(function()
-					if actBtn.Active == false then return end
-					actBtn.Active = false
-					actBtn.Text = "Đang áp dụng..."
-
-					task.spawn(function()
-						local okMod = false
-						if isBundle then
-							okMod = applyBundleAnimationMod(idNum)
-						else
-							okMod = applyItemMod(idNum, cat.isAll and nil or cat.key)
-						end
-
-						if okMod then
-							actBtn.BackgroundColor3 = Color3.fromRGB(46, 139, 87)
-							actBtn.Text = "Đã mod"
-						else
-							actBtn.BackgroundColor3 = Color3.fromRGB(165, 58, 58)
-							actBtn.Text = "Thử lại"
-						end
-
-						task.wait(0.8)
-						actBtn.BackgroundColor3 = Color3.fromRGB(58, 134, 255)
-						actBtn.Text = isBundle and "Phát Anim" or (cat.key == "EmoteAnimation" and "Diễn Emote" or "Mặc ngay")
-						actBtn.Active = true
-					end)
-				end)
-			end
-		end
-	end
-end
-
-local function fetchPage(isNextPage)
-	if isLoadingPage then return end
-	if isNextPage and not hasMorePages then return end
-
-	local now = os.clock()
-	if not isNextPage and (now - lastRequestClock < 0.45) then
-		return
-	end
-	lastRequestClock = now
-
-	activeGenerationToken += 1
-	local token = activeGenerationToken
-	local cat = CATEGORIES[currentCategoryIndex]
-	local query = string.match(currentQueryText, "^%s*(.-)%s*$") or ""
-	local cacheKey = ("%s::%s"):format(cat.key, string.lower(query))
-
-	if not isNextPage then
-		local cached = cachePages[cacheKey]
-		if cached then
-			activeCatalogPages = cached.pagesObj
-			hasMorePages = cached.hasMore
-			renderCards(cached.items, false)
-			setStatus(("Cache %s: %d món%s"):format(cat.label, totalLoadedCount, hasMorePages and " • Vuốt xuống tải tiếp" or ""), false)
-			return
-		end
-	end
-
-	isLoadingPage = true
-	setStatus(isNextPage and "Đang tải thêm..." or ("Đang tải " .. cat.label .. "..."), false)
-
-	task.spawn(function()
-		local batch = {}
-
-		if isNextPage and activeCatalogPages then
-			local okAdv = pcall(function() activeCatalogPages:AdvanceToNextPageAsync() end)
-			if token ~= activeGenerationToken then isLoadingPage = false return end
-
-			if okAdv then
-				local okCur, cur = pcall(function() return activeCatalogPages:GetCurrentPage() end)
-				if okCur and type(cur) == "table" then batch = cur end
-				local okFin, fin = pcall(function() return activeCatalogPages.IsFinished end)
-				hasMorePages = okFin and (fin == false) or (#batch >= PAGE_SIZE)
-
-				if cachePages[cacheKey] then
-					for _, row in ipairs(batch) do table.insert(cachePages[cacheKey].items, row) end
-					cachePages[cacheKey].hasMore = hasMorePages
-				end
-			else
-				hasMorePages = false
-				setStatus("Tạm dừng tải thêm (hết trang hoặc HTTP 429).", true)
-			end
+local modeButtons = {}
+local function refreshModeButtons()
+	for idx, btn in ipairs(modeButtons) do
+		if idx == state.selectedModeIndex then
+			btn.BackgroundColor3 = Color3.fromRGB(58, 134, 255)
+			btn.TextColor3 = Color3.fromRGB(255, 255, 255)
 		else
-			local params = CatalogSearchParams.new()
-			params.Limit = PAGE_SIZE
-			if query ~= "" then params.SearchKeyword = query end
-			if cat.isBundle then
-				params.BundleTypes = { Enum.BundleType.Animations }
-			elseif not cat.isAll and cat.assetType then
-				params.AssetTypes = { cat.assetType }
-			end
-
-			local okS, pages = pcall(function() return AvatarEditorService:SearchCatalog(params) end)
-			if token ~= activeGenerationToken then isLoadingPage = false return end
-
-			if okS and pages then
-				activeCatalogPages = pages
-				local okCur, cur = pcall(function() return pages:GetCurrentPage() end)
-				if okCur and type(cur) == "table" then batch = cur end
-				local okFin, fin = pcall(function() return pages.IsFinished end)
-				hasMorePages = okFin and (fin == false) or (#batch >= PAGE_SIZE)
-
-				local copy = {}
-				for _, row in ipairs(batch) do table.insert(copy, row) end
-				cachePages[cacheKey] = { items = copy, pagesObj = pages, hasMore = hasMorePages }
-			else
-				hasMorePages = false
-				setStatus("Không tải được Catalog (bạn vẫn có thể gõ ID số trực tiếp để mod).", true)
-				isLoadingPage = false
-				return
-			end
-		end
-
-		if token ~= activeGenerationToken then isLoadingPage = false return end
-
-		renderCards(batch, isNextPage)
-		setStatus(("%s: %d món%s"):format(cat.label, totalLoadedCount, hasMorePages and " • Vuốt xuống tải tiếp" or " • Đã hết"), false)
-		isLoadingPage = false
-	end)
-end
-
-ui.itemsScroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
-	if isLoadingPage or not hasMorePages then return end
-	local canvasY = ui.itemsScroll.CanvasSize.Y.Offset
-	local viewY = ui.itemsScroll.AbsoluteWindowSize.Y
-	local scrollY = ui.itemsScroll.CanvasPosition.Y
-	if canvasY > viewY and (scrollY + viewY) >= (canvasY - 220) then
-		fetchPage(true)
-	end
-end)
-
-local tabBtns = {}
-local function refreshTabs()
-	for i, b in ipairs(tabBtns) do
-		if i == currentCategoryIndex then
-			b.BackgroundColor3 = Color3.fromRGB(58, 134, 255)
-			b.TextColor3 = Color3.fromRGB(255, 255, 255)
-		else
-			b.BackgroundColor3 = Color3.fromRGB(40, 45, 56)
-			b.TextColor3 = Color3.fromRGB(205, 214, 228)
+			btn.BackgroundColor3 = Color3.fromRGB(40, 46, 58)
+			btn.TextColor3 = Color3.fromRGB(205, 215, 230)
 		end
 	end
 end
 
-for idx, cat in ipairs(CATEGORIES) do
+for idx, info in ipairs(MOD_TYPES) do
 	local b = Instance.new("TextButton")
-	b.Name = "Tab_" .. cat.key
-	b.Size = UDim2.fromOffset(116, 28)
+	b.Size = UDim2.fromOffset(146, 28)
 	b.Font = Enum.Font.GothamBold
 	b.TextSize = 11
-	b.Text = cat.label
-	b.Parent = ui.tabScroll
+	b.Text = info.label
+	b.Parent = ui.modeScroll
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
-	table.insert(tabBtns, b)
+	table.insert(modeButtons, b)
 
 	b.MouseButton1Click:Connect(function()
-		if currentCategoryIndex == idx then return end
-		currentCategoryIndex = idx
-		ui.itemsScroll.CanvasPosition = Vector2.zero
-		refreshTabs()
-		fetchPage(false)
+		state.selectedModeIndex = idx
+		refreshModeButtons()
+		setStatus("Đã chọn chế độ: " .. info.label, false)
 	end)
 end
+refreshModeButtons()
 
-refreshTabs()
-
-local function setOpen(open)
-	ui.mainFrame.Visible = open
-	ui.previewPanel.Visible = open
-	ui.openBtn.Visible = not open
-	if open then
+local function setPanelOpen(isOpen)
+	ui.mainPanel.Visible = isOpen
+	ui.previewBox.Visible = isOpen
+	ui.openBtn.Visible = not isOpen
+	if isOpen then
 		rebuildPreview()
 		updatePreviewCam()
-		if totalLoadedCount == 0 then
-			fetchPage(false)
-		end
 	end
 end
 
-ui.openBtn.MouseButton1Click:Connect(function() setOpen(true) end)
-ui.closeBtn.MouseButton1Click:Connect(function() setOpen(false) end)
+ui.openBtn.MouseButton1Click:Connect(function() setPanelOpen(true) end)
+ui.closeBtn.MouseButton1Click:Connect(function() setPanelOpen(false) end)
 
 ui.stackBtn.MouseButton1Click:Connect(function()
-	stackEnabled = not stackEnabled
-	ui.stackBtn.Text = stackEnabled and "Stack: BẬT" or "Stack: TẮT"
-	ui.stackBtn.BackgroundColor3 = stackEnabled and Color3.fromRGB(46, 139, 87) or Color3.fromRGB(55, 62, 76)
-	setStatus("Chế độ Stack: " .. (stackEnabled and "BẬT" or "TẮT"), false)
+	state.stackAccessories = not state.stackAccessories
+	ui.stackBtn.Text = state.stackAccessories and "Stack: BẬT" or "Stack: TẮT"
+	ui.stackBtn.BackgroundColor3 = state.stackAccessories and Color3.fromRGB(46, 139, 87) or Color3.fromRGB(55, 62, 76)
+	setStatus("Chế độ chồng phụ kiện: " .. (state.stackAccessories and "BẬT" or "TẮT"), false)
 end)
 
 ui.resetBtn.MouseButton1Click:Connect(function()
-	modState.shirtId = nil
-	modState.pantsId = nil
-	modState.faceId = nil
-	modState.accessories = {}
-	modState.animMap = {}
-	stopActiveMoveTracks()
-	if modState.activeEmoteTrack then
-		pcall(function() modState.activeEmoteTrack:Stop(0.1) end)
-		modState.activeEmoteTrack = nil
+	state.shirtId = nil
+	state.pantsId = nil
+	state.faceId = nil
+	state.accessories = {}
+	state.animId = nil
+	if state.emoteTrack then
+		pcall(function() state.emoteTrack:Stop(0.1) end)
+		state.emoteTrack = nil
+	end
+	if state.animTrack then
+		pcall(function() state.animTrack:Stop(0.1) end)
+		state.animTrack = nil
 	end
 
-	local char = getCharacter()
+	local char = getChar()
 	if char then
 		for _, obj in ipairs(char:GetChildren()) do
-			if obj:IsA("Accessory") and obj:GetAttribute("ModCat") then
-				pcall(function() obj:Destroy() end)
+			if obj:IsA("Accessory") and obj:GetAttribute("FixedModId") then
+				safeDestroy(obj)
 			end
 		end
 	end
 	rebuildPreview()
-	setStatus("Đã gỡ toàn bộ mod trên người.", false)
+	setStatus("Đã gỡ toàn bộ mod trên nhân vật.", false)
 end)
 
-local searchTimer = nil
-ui.searchBox:GetPropertyChangedSignal("Text"):Connect(function()
-	local trimmed = string.match(ui.searchBox.Text, "^%s*(.-)%s*$") or ""
-	if searchTimer then
-		task.cancel(searchTimer)
-		searchTimer = nil
+ui.applyBtn.MouseButton1Click:Connect(function()
+	local raw = tostring(ui.idBox.Text or "")
+	local digits = string.match(raw, "%d+")
+	local idNum = digits and tonumber(digits) or nil
+	if not idNum then
+		setStatus("Vui lòng nhập ID số hợp lệ vào ô nhập ID.", true)
+		return
 	end
-	searchTimer = task.delay(0.35, function()
-		if trimmed ~= "" and string.match(trimmed, "^%d+$") then
-			local idNum = tonumber(trimmed)
-			if idNum then
-				local cat = CATEGORIES[currentCategoryIndex]
-				setStatus("Đang mod ID " .. tostring(idNum) .. "...", false)
-				task.spawn(function()
-					if cat.isBundle then
-						applyBundleAnimationMod(idNum)
-					else
-						applyItemMod(idNum, cat.isAll and nil or cat.key)
-					end
-				end)
-				return
-			end
-		end
-		currentQueryText = trimmed
-		ui.itemsScroll.CanvasPosition = Vector2.zero
-		fetchPage(false)
-	end)
+	executeMod(idNum)
 end)
 
-player.CharacterAdded:Connect(function(newChar)
-	task.wait(0.6)
-	if ui.previewPanel.Visible then
+LocalPlayer.CharacterAdded:Connect(function(newChar)
+	task.wait(0.5)
+	if ui.previewBox.Visible then
 		rebuildPreview()
 	end
-	reapplyAllMods(newChar)
+	syncModsToRig(newChar)
 end)
