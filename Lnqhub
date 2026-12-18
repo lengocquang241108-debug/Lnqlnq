@@ -1,4 +1,4 @@
--- // ROBLOX CATALOG SHOP V25.9 - NON-BLOCKING BODY & ANIM + MOVEMENT SAFE (DELTA)
+-- // ROBLOX CATALOG SHOP V26.0 - REBUILT WORN THUMBS + CLEANUP + ANIM ENGINE (DELTA)
 if _G.DeltaCatalogForceKill then
     _G.DeltaCatalogForceKill = nil
 end
@@ -16,11 +16,12 @@ local function SafeRun()
         local t0 = os.clock()
         repeat task.wait(0.1) LocalPlayer = Players.LocalPlayer until LocalPlayer or (os.clock() - t0 > 15)
     end
-    if not LocalPlayer then warn("[V25.9] Không tìm thấy LocalPlayer") return end
+    if not LocalPlayer then warn("[V26.0] Không tìm thấy LocalPlayer") return end
 
     local PlayerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 15)
-    if not PlayerGui then warn("[V25.9] Không tìm thấy PlayerGui") return end
+    if not PlayerGui then warn("[V26.0] Không tìm thấy PlayerGui") return end
 
+    -- // Dọn sạch mọi GUI / tệp cũ không làm được
     local OldNames = {
         "DeltaCatalogFullV4", "DeltaCatalogFullV5", "DeltaCatalogFullV6",
         "DeltaCatalogV7", "DeltaCatalogV8", "DeltaCatalogV9", "DeltaCatalogV10",
@@ -29,7 +30,7 @@ local function SafeRun()
         "DeltaCatalogV19", "DeltaCatalogV20", "DeltaCatalogV21", "DeltaCatalogV22",
         "DeltaCatalogV23", "DeltaCatalogV24", "DeltaCatalogV25", "DeltaCatalogV252",
         "DeltaCatalogV253", "DeltaCatalogV254", "DeltaCatalogV255", "DeltaCatalogV256",
-        "DeltaCatalogV257", "DeltaCatalogV258", "DeltaCatalogV259"
+        "DeltaCatalogV257", "DeltaCatalogV258", "DeltaCatalogV259", "DeltaCatalogV260"
     }
     for _, root in ipairs({ PlayerGui, (gethui and gethui()) or nil }) do
         if root then
@@ -44,7 +45,7 @@ local function SafeRun()
     local Lang = "VN"
     local I18N = {
         VN = {
-            ModPanel = "CATALOG", WindowTitle = "CATALOG GÓC • V25.9 SMOOTH",
+            ModPanel = "CATALOG", WindowTitle = "CATALOG GÓC • V26.0 REBUILT",
             DockMode = "Góc", WideMode = "Rộng", CopyUser = "Copy User",
             StopAnim = "Tắt Anim", Close = "Đóng", KillReset = "Đóng vĩnh viễn & Reset", Cancel = "Hủy",
             SearchPh = "Link roblox.com/catalog, ID hoặc tên...", SearchBtn = "Ép mặc",
@@ -54,9 +55,9 @@ local function SafeRun()
             CountMore = " món (cuộn)", CountEnd = " món (hết)",
             NoCatalog = "List chặn (vẫn dán link/ID Roblox để ép mặc & anim).", NoChar = "Chưa có nhân vật.",
             EquipAll = "Dùng tất cả", ApplyPart = "Ép mặc", PlayClip = "Chạy ID",
-            Applied = "Đã đổi (giữ di chuyển): ", ApplyFail = "Bỏ qua ID chặn: ",
+            Applied = "Đã áp dụng: ", ApplyFail = "ID lỗi/bị chặn: ",
             Removed = "Đã gỡ: ", Stripped = "Đã gỡ sạch đồ & Anim.",
-            AnimOn = "Đang chạy Anim ID ", EmoteOn = "Emote ngay ID ", AnimOff = "Đã tắt Anim.",
+            AnimOn = "Anim đang chạy: ", EmoteOn = "Emote ngay ID ", AnimOff = "Đã tắt Anim.",
             AuraOn = "Đã bật Aura: ", GearOn = "Đã nhận Gear: ",
             CopiedUser = "Đã ép skin: ", BoostOn = "FPS Boost: BẬT",
             TestTitle = "ID Anim riêng từng trạng thái (dán ID/Link rồi bấm Test)",
@@ -83,7 +84,7 @@ local function SafeRun()
             }
         },
         EN = {
-            ModPanel = "CATALOG", WindowTitle = "CORNER CATALOG • V25.9 SMOOTH",
+            ModPanel = "CATALOG", WindowTitle = "CORNER CATALOG • V26.0 REBUILT",
             DockMode = "Dock", WideMode = "Wide", CopyUser = "Copy User",
             StopAnim = "Stop Anim", Close = "Close", KillReset = "Kill Forever & Reset", Cancel = "Cancel",
             SearchPh = "roblox.com/catalog link, ID or name...", SearchBtn = "Force",
@@ -93,9 +94,9 @@ local function SafeRun()
             CountMore = " items (scroll)", CountEnd = " items (end)",
             NoCatalog = "List blocked (paste Roblox link/ID to force equip & anim).", NoChar = "Character missing.",
             EquipAll = "Use All", ApplyPart = "Force", PlayClip = "Play ID",
-            Applied = "Applied (move safe): ", ApplyFail = "Skipped blocked ID: ",
+            Applied = "Applied: ", ApplyFail = "Invalid/blocked ID: ",
             Removed = "Removed: ", Stripped = "Stripped all & Anim.",
-            AnimOn = "Playing Anim ID ", EmoteOn = "Instant Emote ID ", AnimOff = "Anim stopped.",
+            AnimOn = "Anim playing: ", EmoteOn = "Instant Emote ID ", AnimOff = "Anim stopped.",
             AuraOn = "Aura enabled: ", GearOn = "Gear added: ",
             CopiedUser = "Forced avatar: ", BoostOn = "FPS Boost: ON",
             TestTitle = "Per-state Anim IDs (paste ID/Link then Test)",
@@ -194,7 +195,7 @@ local function SafeRun()
     local PagesObj, IsLoading, HasMore = nil, false, true
     local SessionId, AnimSession, LastScroll, TotalLoaded = 0, 0, 0, 0
     local SeenKeys, AppliedObjs, AppliedAuras, EmoteTracks, Conns = {}, {}, {}, {}, {}
-    local AssetCache, BundleCache, FailedAssetCache = {}, {}, {}
+    local AssetIdMap, AssetCache, BundleCache, FailedAssetCache = {}, {}, {}, {}
     local ActiveAnimMap, ActiveFallbackUrl, StateTrack, StateUrl, StateName = {}, nil, nil, nil, nil
     local AnimConn, StateConn, DisabledAnim = nil, nil, {}
     local InspAllConn = nil
@@ -242,13 +243,49 @@ local function SafeRun()
         return nil, nil
     end
 
+    local function ExtractIdFromUrl(v)
+        local n = tonumber(string.match(tostring(v or ""), "(%d+)"))
+        return n
+    end
+
     local function ThumbUrl(id, isBundle, w)
-        local n = tonumber(id) if not n then return "" end
+        local n = tonumber(id)
         local sz = w or 150
+        if not n or n <= 0 then
+            return string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=%d&h=%d", LocalPlayer.UserId, sz, sz)
+        end
         return isBundle
             and string.format("rbxthumb://type=BundleThumbnail&id=%d&w=%d&h=%d", n, sz, sz)
             or string.format("rbxthumb://type=Asset&id=%d&w=%d&h=%d", n, sz, sz)
     end
+
+    local function ResolveWornThumb(inst)
+        if not inst then return ThumbUrl(0, false, 150) end
+        local attrId = inst:GetAttribute("CatalogAssetId")
+        if attrId then return ThumbUrl(attrId, false, 150) end
+        if AssetIdMap[inst] then return ThumbUrl(AssetIdMap[inst], false, 150) end
+        if inst:IsA("Shirt") then
+            local id = ExtractIdFromUrl(inst.ShirtTemplate)
+            if id then return ThumbUrl(id, false, 150) end
+        elseif inst:IsA("Pants") then
+            local id = ExtractIdFromUrl(inst.PantsTemplate)
+            if id then return ThumbUrl(id, false, 150) end
+        elseif inst:IsA("ShirtGraphic") then
+            local id = ExtractIdFromUrl(inst.Graphic)
+            if id then return ThumbUrl(id, false, 150) end
+        elseif inst:IsA("Accessory") then
+            local hd = inst:FindFirstChild("Handle")
+            if hd then
+                local mesh = hd:FindFirstChildOfClass("SpecialMesh")
+                if mesh then
+                    local id = ExtractIdFromUrl(mesh.MeshId) or ExtractIdFromUrl(mesh.TextureId)
+                    if id then return ThumbUrl(id, false, 150) end
+                end
+            end
+        end
+        return ThumbUrl(0, false, 150)
+    end
+
     local function CloneCached(list)
         local out = {}
         for _, o in ipairs(list or {}) do
@@ -257,10 +294,11 @@ local function SafeRun()
         end
         return out
     end
+
     local function LoadAssetObjs(id)
         local n = tonumber(id) if not n then return {} end
         if AssetCache[n] then return CloneCached(AssetCache[n]) end
-        if FailedAssetCache[n] and (os.clock() - FailedAssetCache[n] < 20) then return {} end
+        if FailedAssetCache[n] and (os.clock() - FailedAssetCache[n] < 15) then return {} end
         local raw = {}
         local ok, o = pcall(function() return game:GetObjects("rbxassetid://" .. n) end)
         if ok and type(o) == "table" and #o > 0 then
@@ -276,6 +314,7 @@ local function SafeRun()
         FailedAssetCache[n] = os.clock()
         return {}
     end
+
     local function GetBundleCached(id)
         local n = tonumber(id) if not n then return nil end
         if BundleCache[n] then return BundleCache[n] end
@@ -284,20 +323,32 @@ local function SafeRun()
         return nil
     end
 
+    local function NormalizeAnimUrl(idOrUrl)
+        local raw = tostring(idOrUrl or "")
+        if raw == "" then return nil end
+        if string.find(raw, "^rbxassetid://") or string.find(raw, "^http") then
+            return raw
+        end
+        local num = string.match(raw, "(%d+)")
+        return num and ("rbxassetid://" .. num) or nil
+    end
+
     local function ExtractAnimClips(objs, fallbackId)
         local clips, seen = {}, {}
         local function addClip(idStr, label, stateHint)
-            local s = tostring(idStr or "")
-            if s == "" then return end
-            if not string.find(s, "://") then s = "rbxassetid://" .. s end
-            if seen[s] then return end
-            seen[s] = true
-            table.insert(clips, { Url = s, Name = label or s, State = stateHint })
+            local url = NormalizeAnimUrl(idStr)
+            if not url or seen[url] then return end
+            seen[url] = true
+            table.insert(clips, { Url = url, Name = label or url, State = stateHint })
         end
         for _, o in ipairs(objs or {}) do
-            if o:IsA("Animation") and o.AnimationId ~= "" then addClip(o.AnimationId, o.Name, string.lower(o.Name)) end
+            if o:IsA("Animation") and o.AnimationId ~= "" then
+                addClip(o.AnimationId, o.Name, string.lower(o.Name))
+            end
             for _, d in ipairs(o:GetDescendants()) do
-                if d:IsA("Animation") and d.AnimationId ~= "" then addClip(d.AnimationId, d.Name, string.lower(d.Name)) end
+                if d:IsA("Animation") and d.AnimationId ~= "" then
+                    addClip(d.AnimationId, d.Name, string.lower(d.Name))
+                end
             end
         end
         if #clips == 0 and fallbackId then addClip(fallbackId, "ID " .. tostring(fallbackId), nil) end
@@ -372,21 +423,24 @@ local function SafeRun()
     end
 
     local function TryLoadTrack(an, url, looped)
+        local norm = NormalizeAnimUrl(url)
+        if not norm then return nil end
         local ok, tr = pcall(function()
             local anim = Instance.new("Animation")
-            anim.AnimationId = url
+            anim.AnimationId = norm
             local loaded = an:LoadAnimation(anim)
-            loaded.Priority = Enum.AnimationPriority.Action4
+            loaded.Priority = looped and Enum.AnimationPriority.Movement or Enum.AnimationPriority.Action4
             loaded.Looped = looped
-            loaded:Play(0.05, 1, 1)
-            pcall(function() loaded:AdjustWeight(1, 0.05) end)
+            loaded:Play(0.08, 1, 1)
+            pcall(function() loaded:AdjustWeight(1, 0.08) end)
             return loaded
         end)
         return ok and tr or nil
     end
 
     local function PlayAnim(c, h, url, loopAnim, forcedState, stateMap)
-        if not h or not url or url == "" then return false, "" end
+        local norm = NormalizeAnimUrl(url)
+        if not h or not norm then return false, "" end
         EnsureMovementSafe(c, h)
         local a = Animator(h) if not a then return false, "" end
         if loopAnim ~= false then
@@ -394,16 +448,15 @@ local function SafeRun()
             AnimSession += 1
             local myS = AnimSession
             ActiveAnimMap = stateMap or {}
-            ActiveFallbackUrl = url
+            ActiveFallbackUrl = norm
             LockDefaultAnimate(c, true)
 
             local function sync(force)
                 if IsDestroyed or myS ~= AnimSession then return end
                 local ch, hm = Char(), Hum() if not ch or not hm then return end
                 EnsureMovementSafe(ch, hm)
-                LockDefaultAnimate(ch, true)
                 local st = forcedState or DetectMoveState(hm)
-                local chosenUrl = ActiveAnimMap[st] or ActiveAnimMap.idle or ActiveFallbackUrl
+                local chosenUrl = NormalizeAnimUrl(ActiveAnimMap[st] or ActiveAnimMap.idle or ActiveFallbackUrl)
                 if not chosenUrl then return end
                 if not force and StateName == st and StateUrl == chosenUrl and StateTrack and StateTrack.IsPlaying then return end
                 local an = Animator(hm) if not an then return end
@@ -413,7 +466,7 @@ local function SafeRun()
                     StateTrack = tr
                     StateUrl = chosenUrl
                     StateName = st
-                    if old and old ~= tr then pcall(function() old:Stop(0.05) old:Destroy() end) end
+                    if old and old ~= tr then pcall(function() old:Stop(0.08) old:Destroy() end) end
                 end
             end
 
@@ -422,14 +475,14 @@ local function SafeRun()
             AnimConn = RunService.Heartbeat:Connect(function(dt)
                 if IsDestroyed or myS ~= AnimSession then return end
                 acc += dt
-                if acc >= 0.25 then acc = 0 sync(false) end
+                if acc >= 0.35 then acc = 0 sync(false) end
             end)
             sync(true)
-            return StateTrack ~= nil, tostring(StateUrl or url)
+            return StateTrack ~= nil, tostring(StateUrl or norm)
         else
-            local tr = TryLoadTrack(a, url, false)
-            if tr then table.insert(EmoteTracks, tr) return true, tostring(url) end
-            return false, tostring(url)
+            local tr = TryLoadTrack(a, norm, false)
+            if tr then table.insert(EmoteTracks, tr) return true, norm end
+            return false, norm
         end
     end
 
@@ -492,8 +545,9 @@ local function SafeRun()
         return part, nil, cfg.Offset
     end
 
-    local function ForceAttachObj(c, h, obj, slotHint)
+    local function ForceAttachObj(c, h, obj, slotHint, assetId)
         if not obj then return false end
+        if assetId then pcall(function() obj:SetAttribute("CatalogAssetId", assetId) end) AssetIdMap[obj] = assetId end
         if obj:IsA("Tool") then
             return pcall(function() obj.Parent = LocalPlayer.Backpack table.insert(AppliedObjs, obj) end)
         elseif obj:IsA("Accessory") then
@@ -613,7 +667,7 @@ local function SafeRun()
         EnsureMovementSafe(c, h)
         local objs = LoadAssetObjs(id)
         local attached = 0
-        for _, o in ipairs(objs) do if ForceAttachObj(c, h, o, slotHint) then attached += 1 end end
+        for _, o in ipairs(objs) do if ForceAttachObj(c, h, o, slotHint, id) then attached += 1 end end
         if attached > 0 then return true end
         if slotHint == "Shirt" or slotHint == "Pants" or slotHint == "TShirt" then
             return pcall(function()
@@ -623,6 +677,8 @@ local function SafeRun()
                 if cls == "Shirt" then inst.ShirtTemplate = "rbxassetid://" .. id
                 elseif cls == "Pants" then inst.PantsTemplate = "rbxassetid://" .. id
                 else inst.Graphic = "rbxassetid://" .. id end
+                inst:SetAttribute("CatalogAssetId", id)
+                AssetIdMap[inst] = id
                 inst.Parent = c table.insert(AppliedObjs, inst)
             end)
         end
@@ -631,7 +687,10 @@ local function SafeRun()
             if head then
                 return pcall(function()
                     local decal = head:FindFirstChildOfClass("Decal") or Instance.new("Decal", head)
-                    decal.Texture = "rbxassetid://" .. id table.insert(AppliedObjs, decal)
+                    decal.Texture = "rbxassetid://" .. id
+                    decal:SetAttribute("CatalogAssetId", id)
+                    AssetIdMap[decal] = id
+                    table.insert(AppliedObjs, decal)
                 end)
             end
         end
@@ -639,6 +698,8 @@ local function SafeRun()
         if anchorPart then
             return pcall(function()
                 local acc = Instance.new("Accessory") acc.Name = "ClientMod_" .. (slotHint or "Hat") .. "_" .. id
+                acc:SetAttribute("CatalogAssetId", id)
+                AssetIdMap[acc] = id
                 local hd = Instance.new("Part") hd.Name = "Handle" hd.Size = Vector3.new(0.8, 0.8, 0.8) hd.Transparency = 0.25 hd.CanCollide = false hd.Massless = true hd.Parent = acc
                 local mesh = Instance.new("SpecialMesh") mesh.MeshType = Enum.MeshType.Head mesh.TextureId = ThumbUrl(id, false, 420) mesh.Parent = hd
                 acc.Parent = c
@@ -651,7 +712,7 @@ local function SafeRun()
     end
 
     local ScreenGui = Instance.new("ScreenGui")
-    ScreenGui.Name = "DeltaCatalogV259"
+    ScreenGui.Name = "DeltaCatalogV260"
     ScreenGui.ResetOnSpawn = false ScreenGui.IgnoreGuiInset = true ScreenGui.DisplayOrder = 999999
     ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     local okGui = pcall(function() ScreenGui.Parent = (gethui and gethui()) or PlayerGui end)
@@ -831,7 +892,7 @@ local function SafeRun()
             local idNum = ParseCatalogInput(box.Text)
             if not idNum then StatusLbl.Text = T("ApplyFail") .. stKey return end
             local url = "rbxassetid://" .. tostring(idNum)
-            local ok = PlayAnim(c, h, url, true, stKey, { [stKey] = url })
+            local ok, used = PlayAnim(c, h, url, true, stKey, { [stKey] = url })
             StatusLbl.Text = (ok and T("AnimOn") or T("ApplyFail")) .. tostring(idNum) .. " [" .. TState(stKey) .. "]"
         end))
     end
@@ -961,11 +1022,17 @@ local function SafeRun()
     local function AddCard(item)
         local card = Instance.new("TextButton") card.BackgroundColor3 = Color3.fromRGB(34, 38, 48) card.Text = "" card.Parent = GridScroll
         Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
-        local img = Instance.new("ImageLabel") img.Size = UDim2.new(1, -8, 1, -30) img.Position = UDim2.new(0, 4, 0, 4) img.BackgroundColor3 = Color3.fromRGB(22, 25, 32) img.Image = ThumbUrl(item.Id, item.ItemType == "Bundle", 150) img.ScaleType = Enum.ScaleType.Fit img.Parent = card
+        local img = Instance.new("ImageLabel") img.Size = UDim2.new(1, -8, 1, -30) img.Position = UDim2.new(0, 4, 0, 4) img.BackgroundColor3 = Color3.fromRGB(22, 25, 32) img.Image = item.Thumb or ThumbUrl(item.Id, item.ItemType == "Bundle", 150) img.ScaleType = Enum.ScaleType.Fit img.Parent = card
         Instance.new("UICorner", img).CornerRadius = UDim.new(0, 6)
         local name = Instance.new("TextLabel") name.Size = UDim2.new(1, -4, 0, 22) name.Position = UDim2.new(0, 2, 1, -24) name.BackgroundTransparency = 1 name.Text = item.Name name.TextColor3 = Color3.fromRGB(240, 244, 250) name.Font = Enum.Font.GothamSemibold name.TextSize = 9 name.TextTruncate = Enum.TextTruncate.AtEnd name.Parent = card
         Track(card.MouseButton1Click:Connect(function()
-            if item.Kind == "WornRemove" and item.Ref then pcall(function() item.Ref:Destroy() end) StatusLbl.Text = T("Removed") .. item.Name Schedule3D() return end
+            if item.Kind == "WornRemove" and item.Ref then
+                pcall(function() AssetIdMap[item.Ref] = nil item.Ref:Destroy() end)
+                StatusLbl.Text = T("Removed") .. item.Name
+                Schedule3D()
+                task.defer(function() if CurrentTab == "Worn" then LoadPage(true) end end)
+                return
+            end
             if item.Kind == "Emote" then
                 local ok = PlayEmoteNow(item.Id)
                 StatusLbl.Text = (ok and T("EmoteOn") or T("ApplyFail")) .. tostring(item.Id) .. " • " .. item.Name
@@ -1016,7 +1083,13 @@ local function SafeRun()
         if tab.Mode == "Worn" then
             ClearGrid() HasMore = false local c = Char() if not c then StatusLbl.Text = T("NoChar") return end
             local n = 0
-            for _, ch in ipairs(c:GetChildren()) do if ch:IsA("Accessory") or ch:IsA("Shirt") or ch:IsA("Pants") or ch:IsA("ShirtGraphic") then AddCard({ Id = 0, Name = ch.Name, ItemType = "Asset", Kind = "WornRemove", Ref = ch }) n += 1 end end
+            for _, ch in ipairs(c:GetChildren()) do
+                if ch:IsA("Accessory") or ch:IsA("Shirt") or ch:IsA("Pants") or ch:IsA("ShirtGraphic") then
+                    local aid = ch:GetAttribute("CatalogAssetId") or AssetIdMap[ch] or 0
+                    AddCard({ Id = aid, Thumb = ResolveWornThumb(ch), Name = ch.Name, ItemType = "Asset", Kind = "WornRemove", Ref = ch })
+                    n += 1
+                end
+            end
             FitGrid() StatusLbl.Text = TTab("Worn") .. ": " .. n return
         end
         IsLoading = true StatusLbl.Text = reset and (T("Loading") .. TTab(CurrentTab) .. "...") or T("More")
@@ -1165,16 +1238,17 @@ local function SafeRun()
         StopAnimSystem()
         for _, o in ipairs(AppliedObjs) do if o and o.Parent then pcall(function() o:Destroy() end) end end
         for _, o in ipairs(AppliedAuras) do if o and o.Parent then pcall(function() o:Destroy() end) end end
-        AppliedObjs, AppliedAuras = {}, {}
+        AppliedObjs, AppliedAuras, AssetIdMap = {}, {}, {}
         local c = Char() if c then for _, ch in ipairs(c:GetChildren()) do if ch:IsA("Accessory") or ch:IsA("Shirt") or ch:IsA("Pants") or ch:IsA("ShirtGraphic") then pcall(function() ch:Destroy() end) end end end
         StatusLbl.Text = T("Stripped") Schedule3D()
+        task.defer(function() if CurrentTab == "Worn" then LoadPage(true) end end)
     end))
 
-    Track(LocalPlayer.CharacterAdded:Connect(function() AppliedObjs, AppliedAuras = {}, {} StopAnimSystem() task.wait(0.5) Schedule3D() end))
+    Track(LocalPlayer.CharacterAdded:Connect(function() AppliedObjs, AppliedAuras, AssetIdMap = {}, {}, {} StopAnimSystem() task.wait(0.5) Schedule3D() end))
 
     RebuildSubs() ApplyDockLayout()
     task.defer(function() Refresh3DNow() LoadPage(true) end)
 end
 
 local okBoot, errBoot = xpcall(SafeRun, debug.traceback)
-if not okBoot then warn("[V25.9] Boot error:\n" .. tostring(errBoot)) end
+if not okBoot then warn("[V26.0] Boot error:\n" .. tostring(errBoot)) end
