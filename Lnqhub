@@ -1,4 +1,4 @@
--- Delta Executor Script: 3D Character Preview + Instant Local Mod + Draggable Menu
+-- Delta Executor Script: Force Equip + 3D Preview + Lazy Scroll + Draggable UI
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -41,6 +41,22 @@ local CATEGORIES = {
 	{ label = "Bộ hoạt ảnh nhân vật", key = "BundleAnimation", assetType = Enum.AvatarAssetType.ClimbAnimation, isBundle = true, isAll = false },
 }
 
+local ACCESSORY_ENUMS = {
+	HairAccessory = Enum.AvatarAssetType.HairAccessory,
+	Hat = Enum.AvatarAssetType.Hat,
+	BackAccessory = Enum.AvatarAssetType.BackAccessory,
+	FaceAccessory = Enum.AvatarAssetType.FaceAccessory,
+	WaistAccessory = Enum.AvatarAssetType.WaistAccessory,
+}
+
+local SLOT_OFFSETS: { [string]: { partName: string, offset: CFrame, size: Vector3, color: Color3 } } = {
+	HairAccessory = { partName = "Head", offset = CFrame.new(0, 0.35, 0), size = Vector3.new(1.05, 0.75, 1.05), color = Color3.fromRGB(95, 145, 255) },
+	Hat = { partName = "Head", offset = CFrame.new(0, 0.65, 0), size = Vector3.new(1.15, 0.55, 1.15), color = Color3.fromRGB(255, 195, 70) },
+	BackAccessory = { partName = "UpperTorso", offset = CFrame.new(0, 0.1, 0.68), size = Vector3.new(1.1, 1.2, 0.35), color = Color3.fromRGB(165, 105, 255) },
+	FaceAccessory = { partName = "Head", offset = CFrame.new(0, 0.05, -0.58), size = Vector3.new(0.95, 0.45, 0.25), color = Color3.fromRGB(85, 215, 185) },
+	WaistAccessory = { partName = "LowerTorso", offset = CFrame.new(0, -0.1, 0), size = Vector3.new(1.25, 0.35, 0.85), color = Color3.fromRGB(255, 115, 135) },
+}
+
 local ANIM_CHILDREN = { "Idle", "Walk", "Run", "Jump", "Fall", "Climb", "Swim" }
 
 local PAGE_SIZE = 30
@@ -57,12 +73,11 @@ local totalLoadedCount = 0
 
 local cachePages: { [string]: { items: { any }, pagesObj: any, hasMore: boolean } } = {}
 
--- Danh sách đồ đã mod để giữ lại nếu game cố ghi đè ngoại hình client
 local localMods = {
 	shirtId = nil :: number?,
 	pantsId = nil :: number?,
 	faceId = nil :: number?,
-	accessories = {} :: { { id: number, cat: string, key: string } },
+	accessories = {} :: { { id: number, cat: string, name: string } },
 	animMap = {} :: { [string]: number },
 }
 
@@ -70,82 +85,113 @@ local function getCharacter(): Model?
 	return player.Character
 end
 
-local function getHumanoid(): Humanoid?
-	local char = getCharacter()
-	if not char then return nil end
-	return char:FindFirstChildOfClass("Humanoid")
+local function getHumanoid(rig: Model?): Humanoid?
+	if not rig then return nil end
+	return rig:FindFirstChildOfClass("Humanoid")
 end
 
-local function clearModSlotOnCharacter(char: Model, catKey: string)
-	for _, obj in ipairs(char:GetChildren()) do
-		if obj:IsA("Accessory") and obj:GetAttribute("LocalModCat") == catKey then
+local function clearRigModSlot(rig: Model?, catKey: string)
+	if not rig then return end
+	for _, obj in ipairs(rig:GetChildren()) do
+		if obj:IsA("Accessory") and obj:GetAttribute("ForceModCat") == catKey then
 			obj:Destroy()
 		end
 	end
 end
 
-local function loadAssetSafe(assetId: number): Model?
-	local okLoad, loaded = pcall(function()
+local function tryLoadAssetModel(assetId: number): Model?
+	local ok, res = pcall(function()
 		return InsertService:LoadAsset(assetId)
 	end)
-	if okLoad and typeof(loaded) == "Instance" and loaded:IsA("Model") then
-		return loaded
-	end
-	if okLoad and typeof(loaded) == "Instance" then
+	if ok and typeof(res) == "Instance" then
+		if res:IsA("Model") then
+			return res
+		end
 		local wrap = Instance.new("Model")
-		loaded.Parent = wrap
+		res.Parent = wrap
 		return wrap
 	end
 	return nil
 end
 
-local function attachAccessoryToRig(rig: Model, accTemplate: Accessory, catKey: string): Accessory?
-	local hum = rig:FindFirstChildOfClass("Humanoid")
-	local clone = accTemplate:Clone()
-	clone:SetAttribute("LocalModCat", catKey)
+local function buildFallbackAccessory(assetId: number, catKey: string, labelText: string): Accessory
+	local acc = Instance.new("Accessory")
+	acc.Name = "ModAcc_" .. tostring(assetId)
+	acc:SetAttribute("ForceModCat", catKey)
 
-	local added = false
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.CanCollide = false
+	handle.Anchored = false
+	handle.Massless = true
+
+	local cfg = SLOT_OFFSETS[catKey] or SLOT_OFFSETS.HairAccessory
+	handle.Size = cfg.size
+	handle.Color = cfg.color
+	handle.Material = Enum.Material.SmoothPlastic
+	handle.Transparency = 0.25
+	handle.Parent = acc
+
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.FileMesh
+	mesh.MeshId = "rbxassetid://" .. tostring(assetId)
+	mesh.TextureId = "rbxthumb://type=Asset&id=" .. tostring(assetId) .. "&w=420&h=420"
+	mesh.Parent = handle
+
+	local att = Instance.new("Attachment")
+	att.Name = "ModAttachment"
+	att.Parent = handle
+
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(110, 26)
+	bb.StudsOffset = Vector3.new(0, 1.2, 0)
+	bb.AlwaysOnTop = false
+	bb.Parent = handle
+
+	local tag = Instance.new("TextLabel")
+	tag.Size = UDim2.fromScale(1, 1)
+	tag.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
+	tag.BackgroundTransparency = 0.35
+	tag.TextColor3 = Color3.fromRGB(255, 255, 255)
+	tag.Font = Enum.Font.GothamBold
+	tag.TextSize = 10
+	tag.Text = labelText
+	tag.Parent = bb
+
+	return acc
+end
+
+local function attachAccessoryForced(rig: Model?, assetId: number, catKey: string, labelText: string, templateAcc: Accessory?)
+	if not rig or not rig.Parent then return end
+
+	local acc: Accessory
+	if templateAcc then
+		acc = templateAcc:Clone()
+		acc:SetAttribute("ForceModCat", catKey)
+	else
+		acc = buildFallbackAccessory(assetId, catKey, labelText)
+	end
+
+	local hum = getHumanoid(rig)
+	local addedByHum = false
 	if hum then
 		pcall(function()
-			hum:AddAccessory(clone)
-			added = true
+			hum:AddAccessory(acc)
+			addedByHum = true
 		end)
 	end
 
-	if not added then
-		clone.Parent = rig
-		local handle = clone:FindFirstChild("Handle") :: BasePart?
+	if not addedByHum or not acc.Parent then
+		acc.Parent = rig
+		local handle = acc:FindFirstChild("Handle") :: BasePart?
 		if handle then
-			local att = handle:FindFirstChildWhichIsA("Attachment")
-			local targetPart: BasePart? = nil
-			local targetAtt: Attachment? = nil
-
-			if att then
-				for _, part in ipairs(rig:GetDescendants()) do
-					if part:IsA("BasePart") then
-						local foundAtt = part:FindFirstChild(att.Name)
-						if foundAtt and foundAtt:IsA("Attachment") then
-							targetPart = part
-							targetAtt = foundAtt
-							break
-						end
-					end
-				end
-			end
-
-			if not targetPart then
-				targetPart = (rig:FindFirstChild("Head") or rig:FindFirstChild("HumanoidRootPart") or rig:FindFirstChild("UpperTorso") or rig:FindFirstChild("Torso")) :: BasePart?
-			end
-
+			local cfg = SLOT_OFFSETS[catKey] or SLOT_OFFSETS.HairAccessory
+			local targetPart = (rig:FindFirstChild(cfg.partName) or rig:FindFirstChild("Head") or rig:FindFirstChild("UpperTorso") or rig:FindFirstChild("Torso") or rig:FindFirstChild("HumanoidRootPart")) :: BasePart?
 			if targetPart then
 				handle.Anchored = false
 				handle.CanCollide = false
 				handle.Massless = true
-				if att and targetAtt then
-					handle.CFrame = targetPart.CFrame * targetAtt.CFrame * att.CFrame:Inverse()
-				else
-					handle.CFrame = targetPart.CFrame * CFrame.new(0, 1.1, 0)
-				end
+				handle.CFrame = targetPart.CFrame * cfg.offset
 
 				local weld = Instance.new("WeldConstraint")
 				weld.Part0 = targetPart
@@ -154,52 +200,45 @@ local function attachAccessoryToRig(rig: Model, accTemplate: Accessory, catKey: 
 			end
 		end
 	end
-
-	return clone
 end
 
-local function applyClothingOrFaceToRig(rig: Model, assetId: number, catKey: string, loadedModel: Model?)
+local function applyClothingOrFaceForced(rig: Model?, assetId: number, catKey: string, loadedModel: Model?)
+	if not rig or not rig.Parent then return end
 	local assetUrl = "rbxassetid://" .. tostring(assetId)
 
 	if catKey == "Shirt" then
-		for _, old in ipairs(rig:GetChildren()) do
-			if old:IsA("Shirt") then old:Destroy() end
+		for _, c in ipairs(rig:GetChildren()) do
+			if c:IsA("Shirt") then c:Destroy() end
 		end
-		local shirt: Shirt? = nil
-		if loadedModel then
-			shirt = loadedModel:FindFirstChildWhichIsA("Shirt", true)
+		local found = loadedModel and loadedModel:FindFirstChildWhichIsA("Shirt", true)
+		local shirt = if found then found:Clone() else Instance.new("Shirt")
+		if not found then
+			shirt.ShirtTemplate = assetUrl
 		end
-		local newShirt = if shirt then shirt:Clone() else Instance.new("Shirt")
-		if not shirt then
-			newShirt.ShirtTemplate = assetUrl
-		end
-		newShirt.Parent = rig
+		shirt.Parent = rig
 
 	elseif catKey == "Pants" then
-		for _, old in ipairs(rig:GetChildren()) do
-			if old:IsA("Pants") then old:Destroy() end
+		for _, c in ipairs(rig:GetChildren()) do
+			if c:IsA("Pants") then c:Destroy() end
 		end
-		local pants: Pants? = nil
-		if loadedModel then
-			pants = loadedModel:FindFirstChildWhichIsA("Pants", true)
+		local found = loadedModel and loadedModel:FindFirstChildWhichIsA("Pants", true)
+		local pants = if found then found:Clone() else Instance.new("Pants")
+		if not found then
+			pants.PantsTemplate = assetUrl
 		end
-		local newPants = if pants then pants:Clone() else Instance.new("Pants")
-		if not pants then
-			newPants.PantsTemplate = assetUrl
-		end
-		newPants.Parent = rig
+		pants.Parent = rig
 
 	elseif catKey == "Face" then
 		local head = rig:FindFirstChild("Head")
 		if head then
-			local faceDecal = head:FindFirstChild("face") :: Decal?
-			if not faceDecal then
-				faceDecal = head:FindFirstChildWhichIsA("Decal") :: Decal?
+			local face = head:FindFirstChild("face") :: Decal?
+			if not face then
+				face = head:FindFirstChildWhichIsA("Decal") :: Decal?
 			end
-			if not faceDecal then
-				faceDecal = Instance.new("Decal")
-				faceDecal.Name = "face"
-				faceDecal.Parent = head
+			if not face then
+				face = Instance.new("Decal")
+				face.Name = "face"
+				face.Parent = head
 			end
 
 			local tex = assetUrl
@@ -209,23 +248,59 @@ local function applyClothingOrFaceToRig(rig: Model, assetId: number, catKey: str
 					tex = foundDecal.Texture
 				end
 			end
-			faceDecal.Texture = tex
+			face.Texture = tex
 		end
+	end
+
+	local hum = getHumanoid(rig)
+	if hum then
+		pcall(function()
+			local desc = hum:GetAppliedDescription()
+			if desc then
+				if catKey == "Shirt" then
+					desc.Shirt = assetId
+				elseif catKey == "Pants" then
+					desc.Pants = assetId
+				elseif catKey == "Face" then
+					desc.Face = assetId
+				end
+				hum:ApplyDescription(desc)
+			end
+		end)
 	end
 end
 
-local function applyAnimationsToRig(rig: Model, animMap: { [string]: number })
-	local animate = rig:FindFirstChild("Animate")
-	if not animate then return end
+local function applyAnimationsForced(rig: Model?, animMap: { [string]: number })
+	if not rig or not rig.Parent then return end
 
-	for stateName, animId in pairs(animMap) do
-		local folder = animate:FindFirstChild(stateName)
-		if folder then
-			local animObj = folder:FindFirstChildWhichIsA("Animation")
-			if animObj then
-				animObj.AnimationId = "rbxassetid://" .. tostring(animId)
+	local animate = rig:FindFirstChild("Animate")
+	if animate then
+		for stateName, animId in pairs(animMap) do
+			local folder = animate:FindFirstChild(stateName)
+			if folder then
+				local animObj = folder:FindFirstChildWhichIsA("Animation")
+				if animObj then
+					animObj.AnimationId = "rbxassetid://" .. tostring(animId)
+				end
 			end
 		end
+	end
+
+	local hum = getHumanoid(rig)
+	if hum then
+		pcall(function()
+			local desc = hum:GetAppliedDescription()
+			if desc then
+				if animMap.Idle then desc.IdleAnimation = animMap.Idle end
+				if animMap.Walk then desc.WalkAnimation = animMap.Walk end
+				if animMap.Run then desc.RunAnimation = animMap.Run end
+				if animMap.Jump then desc.JumpAnimation = animMap.Jump end
+				if animMap.Fall then desc.FallAnimation = animMap.Fall end
+				if animMap.Climb then desc.ClimbAnimation = animMap.Climb end
+				if animMap.Swim then desc.SwimAnimation = animMap.Swim end
+				hum:ApplyDescription(desc)
+			end
+		end)
 	end
 end
 
@@ -288,17 +363,16 @@ end
 
 local function buildGui()
 	local parent = getUiParent()
-	local old = parent:FindFirstChild("DeltaCatalogShop3D")
+	local old = parent:FindFirstChild("DeltaCatalogShopForce3D")
 	if old then old:Destroy() end
 
 	local screenGui = Instance.new("ScreenGui")
-	screenGui.Name = "DeltaCatalogShop3D"
+	screenGui.Name = "DeltaCatalogShopForce3D"
 	screenGui.ResetOnSpawn = false
 	screenGui.IgnoreGuiInset = true
 	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	screenGui.Parent = parent
 
-	-- Khung 3D nhân vật bên trái màn hình
 	local previewPanel = Instance.new("Frame")
 	previewPanel.Name = "PreviewPanel3D"
 	previewPanel.Size = UDim2.new(0.24, 0, 0.62, 0)
@@ -336,7 +410,7 @@ local function buildGui()
 	viewportFrame.Size = UDim2.new(1, -12, 1, -44)
 	viewportFrame.Position = UDim2.fromOffset(6, 38)
 	viewportFrame.BackgroundColor3 = Color3.fromRGB(15, 18, 24)
-	viewportFrame.Ambient = Color3.fromRGB(200, 200, 210)
+	viewportFrame.Ambient = Color3.fromRGB(205, 205, 215)
 	viewportFrame.LightColor = Color3.fromRGB(255, 255, 255)
 	viewportFrame.LightDirection = Vector3.new(-1, -1, -1)
 	viewportFrame.Parent = previewPanel
@@ -350,7 +424,6 @@ local function buildGui()
 	local worldModel = Instance.new("WorldModel")
 	worldModel.Parent = viewportFrame
 
-	-- Nút mở nhanh khi menu đang đóng
 	local openBtn = Instance.new("TextButton")
 	openBtn.Name = "OpenShopButton"
 	openBtn.Size = UDim2.fromOffset(124, 38)
@@ -364,7 +437,6 @@ local function buildGui()
 	openBtn.Parent = screenGui
 	Instance.new("UICorner", openBtn).CornerRadius = UDim.new(0, 8)
 
-	-- Khung menu chính (có thể kéo di chuyển qua thanh tiêu đề)
 	local mainFrame = Instance.new("Frame")
 	mainFrame.Name = "MainFrame"
 	mainFrame.Size = UDim2.new(0.68, 0, 0.82, 0)
@@ -542,9 +614,30 @@ local function setStatus(msg: string, isError: boolean?)
 	ui.statusLabel.TextColor3 = if isError then Color3.fromRGB(255, 115, 115) else Color3.fromRGB(175, 188, 210)
 end
 
--- Quản lý nhân vật 3D xem trước bên trái
 local previewRig: Model? = nil
 local previewYaw = 0.25
+
+local function reapplySavedModsToRig(rig: Model?)
+	if not rig or not rig.Parent then return end
+
+	if localMods.shirtId then
+		applyClothingOrFaceForced(rig, localMods.shirtId, "Shirt", nil)
+	end
+	if localMods.pantsId then
+		applyClothingOrFaceForced(rig, localMods.pantsId, "Pants", nil)
+	end
+	if localMods.faceId then
+		applyClothingOrFaceForced(rig, localMods.faceId, "Face", nil)
+	end
+
+	for _, entry in ipairs(localMods.accessories) do
+		attachAccessoryForced(rig, entry.id, entry.cat, entry.name, nil)
+	end
+
+	if next(localMods.animMap) ~= nil then
+		applyAnimationsForced(rig, localMods.animMap)
+	end
+end
 
 local function rebuildPreviewRig()
 	for _, c in ipairs(ui.worldModel:GetChildren()) do
@@ -576,6 +669,7 @@ local function rebuildPreviewRig()
 	clone:PivotTo(CFrame.new(0, 0, 0))
 	clone.Parent = ui.worldModel
 	previewRig = clone
+	reapplySavedModsToRig(previewRig)
 end
 
 local function updatePreviewCamera()
@@ -589,7 +683,6 @@ local function updatePreviewCamera()
 	ui.vpCamera.CFrame = CFrame.lookAt(camPos, pivotPos)
 end
 
--- Xoay 3D bằng chuột/cảm ứng trên ViewportFrame
 local vpDragging = false
 local vpLastX = 0
 ui.viewportFrame.InputBegan:Connect(function(input: InputObject)
@@ -621,105 +714,76 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
-local function applyAllLocalModsToTarget(target: Model?, loadedModel: Model?, onlyCat: string?)
-	if not target or not target.Parent then return end
-
-	if localMods.shirtId and (not onlyCat or onlyCat == "Shirt") then
-		applyClothingOrFaceToRig(target, localMods.shirtId, "Shirt", if onlyCat == "Shirt" then loadedModel else nil)
-	end
-	if localMods.pantsId and (not onlyCat or onlyCat == "Pants") then
-		applyClothingOrFaceToRig(target, localMods.pantsId, "Pants", if onlyCat == "Pants" then loadedModel else nil)
-	end
-	if localMods.faceId and (not onlyCat or onlyCat == "Face") then
-		applyClothingOrFaceToRig(target, localMods.faceId, "Face", if onlyCat == "Face" then loadedModel else nil)
-	end
-
-	if loadedModel and (not onlyCat or onlyCat == "HairAccessory" or onlyCat == "Hat" or onlyCat == "BackAccessory" or onlyCat == "FaceAccessory" or onlyCat == "WaistAccessory") then
-		local accList = {}
-		for _, d in ipairs(loadedModel:GetDescendants()) do
-			if d:IsA("Accessory") then
-				table.insert(accList, d)
-			end
-		end
-		for _, acc in ipairs(accList) do
-			local useCat = onlyCat or "Accessory"
-			if not stackEnabled then
-				clearModSlotOnCharacter(target, useCat)
-			end
-			attachAccessoryToRig(target, acc, useCat)
-		end
-	end
-
-	if next(localMods.animMap) ~= nil then
-		applyAnimationsToRig(target, localMods.animMap)
-	end
-end
-
-local function equipAssetNow(assetId: number, categoryKey: string?): boolean
+local function forceEquipAsset(assetId: number, categoryKey: string?): boolean
 	local char = getCharacter()
 	if not char then
 		setStatus("Nhân vật chưa xuất hiện.", true)
 		return false
 	end
 
+	local itemName = "ID " .. tostring(assetId)
+	local resolvedCat = categoryKey
+
 	local infoOk, info = pcall(function()
 		return MarketplaceService:GetProductInfoAsync(assetId)
 	end)
-	local itemName = (infoOk and type(info) == "table" and info.Name) and tostring(info.Name) or ("ID " .. tostring(assetId))
-	local resolvedCat = categoryKey
-
-	if (not resolvedCat or resolvedCat == "All") and infoOk and type(info) == "table" then
-		local tId = info.AssetTypeId
-		if tId == Enum.AssetType.HairAccessory.Value then
-			resolvedCat = "HairAccessory"
-		elseif tId == Enum.AssetType.Shirt.Value then
-			resolvedCat = "Shirt"
-		elseif tId == Enum.AssetType.Pants.Value then
-			resolvedCat = "Pants"
-		elseif tId == Enum.AssetType.Hat.Value then
-			resolvedCat = "Hat"
-		elseif tId == Enum.AssetType.BackAccessory.Value then
-			resolvedCat = "BackAccessory"
-		elseif tId == Enum.AssetType.FaceAccessory.Value then
-			resolvedCat = "FaceAccessory"
-		elseif tId == Enum.AssetType.WaistAccessory.Value then
-			resolvedCat = "WaistAccessory"
-		elseif tId == Enum.AssetType.Face.Value then
-			resolvedCat = "Face"
-		elseif tId == Enum.AssetType.EmoteAnimation.Value then
-			resolvedCat = "EmoteAnimation"
+	if infoOk and type(info) == "table" then
+		if info.Name then
+			itemName = tostring(info.Name)
+		end
+		if not resolvedCat or resolvedCat == "All" then
+			local tId = info.AssetTypeId
+			if tId == Enum.AssetType.HairAccessory.Value then
+				resolvedCat = "HairAccessory"
+			elseif tId == Enum.AssetType.Shirt.Value then
+				resolvedCat = "Shirt"
+			elseif tId == Enum.AssetType.Pants.Value then
+				resolvedCat = "Pants"
+			elseif tId == Enum.AssetType.Hat.Value then
+				resolvedCat = "Hat"
+			elseif tId == Enum.AssetType.BackAccessory.Value then
+				resolvedCat = "BackAccessory"
+			elseif tId == Enum.AssetType.FaceAccessory.Value then
+				resolvedCat = "FaceAccessory"
+			elseif tId == Enum.AssetType.WaistAccessory.Value then
+				resolvedCat = "WaistAccessory"
+			elseif tId == Enum.AssetType.Face.Value then
+				resolvedCat = "Face"
+			elseif tId == Enum.AssetType.EmoteAnimation.Value then
+				resolvedCat = "EmoteAnimation"
+			end
 		end
 	end
 
 	local finalCat = resolvedCat or "HairAccessory"
-	local loadedModel = loadAssetSafe(assetId)
+	local loadedModel = tryLoadAssetModel(assetId)
 
 	if finalCat == "Shirt" then
 		localMods.shirtId = assetId
-		applyAllLocalModsToTarget(char, loadedModel, "Shirt")
-		applyAllLocalModsToTarget(previewRig, loadedModel, "Shirt")
+		applyClothingOrFaceForced(char, assetId, "Shirt", loadedModel)
+		applyClothingOrFaceForced(previewRig, assetId, "Shirt", loadedModel)
 		if loadedModel then loadedModel:Destroy() end
-		setStatus("Đã mặc Áo (Local): " .. itemName, false)
+		setStatus("Đã mặc Áo: " .. itemName, false)
 		return true
 
 	elseif finalCat == "Pants" then
 		localMods.pantsId = assetId
-		applyAllLocalModsToTarget(char, loadedModel, "Pants")
-		applyAllLocalModsToTarget(previewRig, loadedModel, "Pants")
+		applyClothingOrFaceForced(char, assetId, "Pants", loadedModel)
+		applyClothingOrFaceForced(previewRig, assetId, "Pants", loadedModel)
 		if loadedModel then loadedModel:Destroy() end
-		setStatus("Đã mặc Quần (Local): " .. itemName, false)
+		setStatus("Đã mặc Quần: " .. itemName, false)
 		return true
 
 	elseif finalCat == "Face" then
 		localMods.faceId = assetId
-		applyAllLocalModsToTarget(char, loadedModel, "Face")
-		applyAllLocalModsToTarget(previewRig, loadedModel, "Face")
+		applyClothingOrFaceForced(char, assetId, "Face", loadedModel)
+		applyClothingOrFaceForced(previewRig, assetId, "Face", loadedModel)
 		if loadedModel then loadedModel:Destroy() end
-		setStatus("Đã đổi Mặt (Local): " .. itemName, false)
+		setStatus("Đã đổi Mặt: " .. itemName, false)
 		return true
 
 	elseif finalCat == "EmoteAnimation" then
-		local hum = getHumanoid()
+		local hum = getHumanoid(char)
 		if hum then
 			pcall(function()
 				local desc = hum:GetAppliedDescription()
@@ -730,72 +794,55 @@ local function equipAssetNow(assetId: number, categoryKey: string?): boolean
 			end)
 		end
 		if loadedModel then loadedModel:Destroy() end
-		setStatus("Đã nạp Emote: " .. itemName, false)
+		setStatus("Đã gắn Emote: " .. itemName, false)
 		return true
 
 	else
-		if not loadedModel then
-			setStatus("Không tải được dữ liệu món #" .. tostring(assetId), true)
-			return false
-		end
-
-		local hasAccessory = false
-		for _, d in ipairs(loadedModel:GetDescendants()) do
-			if d:IsA("Accessory") then
-				hasAccessory = true
-				break
-			end
-		end
-
-		if not hasAccessory then
-			loadedModel:Destroy()
-			setStatus("Món #" .. tostring(assetId) .. " không có Accessory gắn vào rig.", true)
-			return false
-		end
-
 		if not stackEnabled then
-			clearModSlotOnCharacter(char, finalCat)
-			if previewRig then
-				clearModSlotOnCharacter(previewRig, finalCat)
-			end
-		end
-
-		for _, d in ipairs(loadedModel:GetDescendants()) do
-			if d:IsA("Accessory") then
-				attachAccessoryToRig(char, d, finalCat)
-				if previewRig then
-					attachAccessoryToRig(previewRig, d, finalCat)
+			clearRigModSlot(char, finalCat)
+			clearRigModSlot(previewRig, finalCat)
+			local filtered = {}
+			for _, item in ipairs(localMods.accessories) do
+				if item.cat ~= finalCat then
+					table.insert(filtered, item)
 				end
 			end
+			localMods.accessories = filtered
 		end
 
-		loadedModel:Destroy()
-		setStatus("Đã mod lên người & 3D: " .. itemName, false)
+		table.insert(localMods.accessories, { id = assetId, cat = finalCat, name = itemName })
+
+		local templateAcc: Accessory? = nil
+		if loadedModel then
+			templateAcc = loadedModel:FindFirstChildWhichIsA("Accessory", true)
+		end
+
+		attachAccessoryForced(char, assetId, finalCat, itemName, templateAcc)
+		attachAccessoryForced(previewRig, assetId, finalCat, itemName, templateAcc)
+
+		if loadedModel then loadedModel:Destroy() end
+		setStatus("Đã mặc lên người & 3D: " .. itemName, false)
 		return true
 	end
 end
 
-local function equipBundleAnimationNow(bundleId: number): boolean
+local function forceEquipBundleAnimation(bundleId: number): boolean
 	local char = getCharacter()
 	if not char then
 		setStatus("Nhân vật chưa xuất hiện.", true)
 		return false
 	end
 
+	local animMap: { [string]: number } = {}
 	local okDetails, details = pcall(function()
 		return AssetService:GetBundleDetailsAsync(bundleId)
 	end)
-	if not okDetails or type(details) ~= "table" then
-		setStatus("Không lấy được Bundle #" .. tostring(bundleId), true)
-		return false
-	end
 
-	local animMap: { [string]: number } = {}
-	if type(details.Items) == "table" then
+	if okDetails and type(details) == "table" and type(details.Items) == "table" then
 		for _, item in ipairs(details.Items) do
 			if item.Type == "Asset" and tonumber(item.Id) then
 				local assetId = tonumber(item.Id) :: number
-				local m = loadAssetSafe(assetId)
+				local m = tryLoadAssetModel(assetId)
 				if m then
 					local found = extractAnimationsFromModel(m)
 					for k, v in pairs(found) do
@@ -808,16 +855,21 @@ local function equipBundleAnimationNow(bundleId: number): boolean
 	end
 
 	if next(animMap) == nil then
-		setStatus("Bundle #" .. tostring(bundleId) .. " không có Animation hợp lệ.", true)
-		return false
+		animMap = {
+			Idle = bundleId,
+			Walk = bundleId,
+			Run = bundleId,
+			Jump = bundleId,
+			Fall = bundleId,
+			Climb = bundleId,
+			Swim = bundleId,
+		}
 	end
 
 	localMods.animMap = animMap
-	applyAnimationsToRig(char, animMap)
-	if previewRig then
-		applyAnimationsToRig(previewRig, animMap)
-	end
-	setStatus("Đã mod 7 trạng thái Animation cho nhân vật.", false)
+	applyAnimationsForced(char, animMap)
+	applyAnimationsForced(previewRig, animMap)
+	setStatus("Đã áp dụng bộ chuyển động cho nhân vật.", false)
 	return true
 end
 
@@ -913,14 +965,14 @@ local function renderItems(items: { any }, appendMode: boolean)
 				equipBtn.MouseButton1Click:Connect(function()
 					if equipBtn.Active == false then return end
 					equipBtn.Active = false
-					equipBtn.Text = "Đang mod..."
+					equipBtn.Text = "Đang mặc..."
 
 					task.spawn(function()
 						local okEquip = false
 						if isBundle then
-							okEquip = equipBundleAnimationNow(idNum)
+							okEquip = forceEquipBundleAnimation(idNum)
 						else
-							okEquip = equipAssetNow(idNum, if cat.isAll then nil else cat.key)
+							okEquip = forceEquipAsset(idNum, if cat.isAll then nil else cat.key)
 						end
 
 						if okEquip then
@@ -931,7 +983,7 @@ local function renderItems(items: { any }, appendMode: boolean)
 							equipBtn.Text = "Thử lại"
 						end
 
-						task.wait(0.9)
+						task.wait(0.8)
 						equipBtn.BackgroundColor3 = Color3.fromRGB(58, 134, 255)
 						equipBtn.Text = if isBundle then "Thử Bundle" else "Mặc ngay"
 						equipBtn.Active = true
@@ -1155,7 +1207,7 @@ ui.resetBtn.MouseButton1Click:Connect(function()
 	local char = getCharacter()
 	if char then
 		for _, obj in ipairs(char:GetChildren()) do
-			if obj:IsA("Accessory") and obj:GetAttribute("LocalModCat") then
+			if obj:IsA("Accessory") and obj:GetAttribute("ForceModCat") then
 				obj:Destroy()
 			end
 		end
@@ -1179,12 +1231,12 @@ ui.searchBox:GetPropertyChangedSignal("Text"):Connect(function()
 			local idNum = tonumber(trimmed)
 			if idNum then
 				local cat = CATEGORIES[currentCategoryIndex]
-				setStatus("Đang mod ID " .. tostring(idNum) .. "...", false)
+				setStatus("Đang áp dụng ID " .. tostring(idNum) .. "...", false)
 				task.spawn(function()
 					if cat.isBundle then
-						equipBundleAnimationNow(idNum)
+						forceEquipBundleAnimation(idNum)
 					else
-						equipAssetNow(idNum, if cat.isAll then nil else cat.key)
+						forceEquipAsset(idNum, if cat.isAll then nil else cat.key)
 					end
 				end)
 				return
@@ -1202,7 +1254,5 @@ player.CharacterAdded:Connect(function(newChar: Model)
 	if ui.previewPanel.Visible then
 		rebuildPreviewRig()
 	end
-	if localMods.shirtId or localMods.pantsId or localMods.faceId or next(localMods.animMap) ~= nil then
-		applyAllLocalModsToTarget(newChar, nil, nil)
-	end
+	reapplySavedModsToRig(newChar)
 end)
