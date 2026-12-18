@@ -132,7 +132,6 @@ local KnownBundleR15Map = {
 	[616168032] = { idle = "rbxassetid://616111295", walk = "rbxassetid://616122287", run = "rbxassetid://616117076", jump = "rbxassetid://616115533", fall = "rbxassetid://616108001", climb = "rbxassetid://616104706", swim = "rbxassetid://616119360" },
 }
 
--- Registry động lưu mọi bundle/emote học được trong phiên chạy
 local RuntimeAnimRegistry = {
 	Bundles = {},
 	Emotes = {},
@@ -520,23 +519,13 @@ local ANIM_SLOTS = {
 	jump = "JumpAnimation", fall = "FallAnimation", climb = "ClimbAnimation", swim = "SwimAnimation",
 }
 
-local BODY_DESC_PROPS = { "Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
-local LIMB_NAMES = {
-	Head = true, Torso = true, UpperTorso = true, LowerTorso = true,
-	LeftArm = true, LeftUpperArm = true, LeftLowerArm = true, LeftHand = true,
-	RightArm = true, RightUpperArm = true, RightLowerArm = true, RightHand = true,
-	LeftLeg = true, LeftUpperLeg = true, LeftLowerLeg = true, LeftFoot = true,
-	RightLeg = true, RightUpperLeg = true, RightLowerLeg = true, RightFoot = true,
-}
-
 local CurrentTab, SearchKeyword = "All", ""
 local Session, Pages, Loading, HasMore = 0, nil, false, true
-local LoadedCount, ScrollCooldown, PageBatchSize = 0, 0, 10
-local Seen, AssetIds, AnimBackup, EmoteTracks = {}, {}, {}, {}
-local BundleCache, AssetObjCache, DescCache = {}, {}, {}
-local ActiveAnimConn, CurrentAnimMap = nil, nil
-local AnimLockToken = 0
-local LastDiag, LastSource, LastAnimLog = "OK", "None", "none"
+local LoadedCount, ScrollCooldown = 0, 0
+local Seen, AnimBackup, EmoteTracks = {}, {}, {}
+local BundleCache, DescCache = {}, {}
+local CurrentAnimMap = nil
+local LastDiag, LastAnimLog = "OK", "none"
 local Optimized = false
 
 local MoveLoopConn, MoveTracks, ActiveMoveSlot = nil, {}, nil
@@ -690,6 +679,244 @@ local function StopWatchdog()
 	if WatchdogConn then WatchdogConn:Disconnect(); WatchdogConn = nil end
 end
 
+-- // ROBUST ANIMATION & EMOTE ENGINE + FULL ROBLOX SHOP CATALOG LOADER
+
+local function ExtractAnimIdFromObject(obj)
+	if not obj then return nil end
+	if obj:IsA("Animation") and obj.AnimationId ~= "" then
+		return NormalizeUri(obj.AnimationId)
+	end
+	local anim = obj:FindFirstChildWhichIsA("Animation", true)
+	if anim and anim.AnimationId ~= "" then
+		return NormalizeUri(anim.AnimationId)
+	end
+	return nil
+end
+
+local function ResolveBundleAnimMap(bundleId)
+	bundleId = tonumber(bundleId)
+	if not bundleId then return nil end
+
+	if RuntimeAnimRegistry.Bundles[bundleId] then
+		return RuntimeAnimRegistry.Bundles[bundleId]
+	end
+
+	if KnownBundleR15Map[bundleId] then
+		RegisterBundleMap(bundleId, KnownBundleR15Map[bundleId])
+		return KnownBundleR15Map[bundleId]
+	end
+
+	local details = GetBundleDetailsCached(bundleId)
+	if details and details.Items then
+		local map = {}
+		for _, item in ipairs(details.Items) do
+			if item.Type == "Asset" and item.Name then
+				local lower = item.Name:lower()
+				local slot = nil
+				if lower:find("idle") then slot = "idle"
+				elseif lower:find("walk") then slot = "walk"
+				elseif lower:find("run") then slot = "run"
+				elseif lower:find("jump") then slot = "jump"
+				elseif lower:find("fall") then slot = "fall"
+				elseif lower:find("climb") then slot = "climb"
+				elseif lower:find("swim") then slot = "swim" end
+
+				if slot and item.Id then
+					local okObj, objs = pcall(function()
+						return game:GetObjects("rbxassetid://" .. tostring(item.Id))
+					end)
+					local resolvedUri = nil
+					if okObj and type(objs) == "table" and objs[1] then
+						resolvedUri = ExtractAnimIdFromObject(objs[1])
+						pcall(function() objs[1]:Destroy() end)
+					end
+					map[slot] = resolvedUri or NormalizeUri(item.Id)
+				end
+			end
+		end
+		if next(map) ~= nil then
+			RegisterBundleMap(bundleId, map)
+			return map
+		end
+	end
+
+	local desc = GetBundleDescCached(bundleId)
+	if desc then
+		local map = {}
+		for slot, prop in pairs(ANIM_SLOTS) do
+			local ok, val = pcall(function() return desc[prop] end)
+			if ok and tonumber(val) and tonumber(val) > 0 then
+				map[slot] = NormalizeUri(val)
+			end
+		end
+		if next(map) ~= nil then
+			RegisterBundleMap(bundleId, map)
+			return map
+		end
+	end
+
+	return nil
+end
+
+local function ResolveEmoteUri(emoteAssetId)
+	emoteAssetId = tonumber(emoteAssetId)
+	if not emoteAssetId then return nil end
+	if RuntimeAnimRegistry.Emotes[emoteAssetId] then
+		return RuntimeAnimRegistry.Emotes[emoteAssetId]
+	end
+
+	local okObj, objs = pcall(function()
+		return game:GetObjects("rbxassetid://" .. tostring(emoteAssetId))
+	end)
+	if okObj and type(objs) == "table" and objs[1] then
+		local uri = ExtractAnimIdFromObject(objs[1])
+		pcall(function() objs[1]:Destroy() end)
+		if uri then
+			RuntimeAnimRegistry.Emotes[emoteAssetId] = uri
+			return uri
+		end
+	end
+
+	local direct = NormalizeUri(emoteAssetId)
+	RuntimeAnimRegistry.Emotes[emoteAssetId] = direct
+	return direct
+end
+
+local function BackupDefaultAnims(char)
+	local animate = char:FindFirstChild("Animate")
+	if not animate or next(AnimBackup) ~= nil then return end
+	for _, folder in ipairs(animate:GetChildren()) do
+		if folder:IsA("StringValue") then
+			AnimBackup[folder.Name] = {}
+			for _, anim in ipairs(folder:GetChildren()) do
+				if anim:IsA("Animation") then
+					AnimBackup[folder.Name][anim.Name] = anim.AnimationId
+				end
+			end
+		end
+	end
+end
+
+local function ApplyAnimMapToCharacter(animMap)
+	local char, hum = GetCharHum()
+	if not char or not hum then
+		StatusLbl.Text = T("noChar")
+		return false
+	end
+
+	local animate = char:FindFirstChild("Animate")
+	if not animate then
+		SetAnimLog("Không tìm thấy script Animate")
+		return false
+	end
+
+	BackupDefaultAnims(char)
+	CurrentAnimMap = animMap
+
+	local animator = GetAnimator(hum)
+	if animator then
+		for _, tr in ipairs(animator:GetPlayingAnimationTracks()) do
+			pcall(function() tr:Stop(0) end)
+		end
+	end
+
+	local function setSlot(folderName, uri)
+		if not uri then return end
+		local folder = animate:FindFirstChild(folderName)
+		if not folder then return end
+		for _, child in ipairs(folder:GetChildren()) do
+			if child:IsA("Animation") then
+				child.AnimationId = uri
+			end
+		end
+	end
+
+	setSlot("idle", animMap.idle)
+	setSlot("walk", animMap.walk)
+	setSlot("run", animMap.run)
+	setSlot("jump", animMap.jump)
+	setSlot("fall", animMap.fall)
+	setSlot("climb", animMap.climb)
+	setSlot("swim", animMap.swim)
+	setSlot("swimidle", animMap.swim)
+
+	pcall(function()
+		animate.Disabled = true
+		task.wait(0.05)
+		animate.Disabled = false
+		hum:ChangeState(Enum.HumanoidStateType.Landed)
+	end)
+
+	SetAnimLog("Đã áp dụng Anim Pack")
+	return true
+end
+
+local function PlayEmoteAsset(emoteId, loopFlag)
+	local char, hum = GetCharHum()
+	local animator = hum and GetAnimator(hum)
+	if not char or not animator then
+		StatusLbl.Text = T("noChar")
+		return false
+	end
+
+	local uri = ResolveEmoteUri(emoteId)
+	if not uri then
+		SetAnimLog("Không lấy được URI Emote " .. tostring(emoteId))
+		return false
+	end
+
+	StopTracks()
+	local animObj = Instance.new("Animation")
+	animObj.AnimationId = uri
+
+	local ok, track = pcall(function()
+		return animator:LoadAnimation(animObj)
+	end)
+	animObj:Destroy()
+
+	if not ok or not track then
+		SetAnimLog("LoadAnimation thất bại: " .. tostring(uri))
+		return false
+	end
+
+	track.Priority = Enum.AnimationPriority.Action4
+	track.Looped = (loopFlag ~= false) or ForceMoveLoopAlways
+	track:Play(0.15, 1, 1)
+
+	table.insert(EmoteTracks, track)
+	LockedEmoteSpec = { Id = emoteId, Uri = uri, Loop = track.Looped }
+	return true
+end
+
+local function RestoreDefaultAnims()
+	CurrentAnimMap = nil
+	LockedEmoteSpec = nil
+	StopTracks()
+	StopMoveAnimLoop()
+
+	local char, hum = GetCharHum()
+	local animate = char and char:FindFirstChild("Animate")
+	if animate and next(AnimBackup) ~= nil then
+		for folderName, anims in pairs(AnimBackup) do
+			local folder = animate:FindFirstChild(folderName)
+			if folder then
+				for animName, oldId in pairs(anims) do
+					local anim = folder:FindFirstChild(animName)
+					if anim and anim:IsA("Animation") then
+						anim.AnimationId = oldId
+					end
+				end
+			end
+		end
+		pcall(function()
+			animate.Disabled = true
+			task.wait(0.05)
+			animate.Disabled = false
+		end)
+	end
+	StatusLbl.Text = T("stopped")
+end
+
 local function StartAnimWatchdog()
 	StopWatchdog()
 	local lastCheck = 0
@@ -698,699 +925,244 @@ local function StartAnimWatchdog()
 		local now = os.clock()
 		if now - lastCheck < 0.45 then return end
 		lastCheck = now
+
 		local _, hum = GetCharHum()
 		local animator = hum and GetAnimator(hum)
 		if not animator then return end
-		for i = #EmoteTracks, 1, -1 do
-			local tr = EmoteTracks[i]
-			if not tr or not tr.Parent then
-				table.remove(EmoteTracks, i)
-			elseif tr.IsPlaying then
-				return
-			end
+
+		local isPlaying = false
+		for _, tr in ipairs(EmoteTracks) do
+			if tr.IsPlaying then isPlaying = true break end
 		end
-		local spec = LockedEmoteSpec
-		local anim = Instance.new("Animation")
-		anim.AnimationId = spec.uri
-		local ok, tr = pcall(function() return animator:LoadAnimation(anim) end)
-		anim:Destroy()
-		if ok and tr then
-			pcall(function()
-				tr.Priority = spec.priority
-				tr.Looped = spec.looped
-				tr:Play(0.1, 1, 1)
-			end)
-			table.insert(EmoteTracks, tr)
-			LastSource = "Watchdog"
+		if not isPlaying then
+			PlayEmoteAsset(LockedEmoteSpec.Id, true)
 		end
 	end)
-end
-
-local function GetOrLoadMoveTrack(animator, slot, uri)
-	local cur = MoveTracks[slot]
-	if cur and cur.Animation and cur.Animation.AnimationId == uri then return cur end
-	if cur then pcall(function() cur:Stop(0.08); cur:Destroy() end); MoveTracks[slot] = nil end
-	local anim = Instance.new("Animation")
-	anim.AnimationId = uri
-	local ok, track = pcall(function() return animator:LoadAnimation(anim) end)
-	anim:Destroy()
-	if not (ok and track) then return nil end
-	track.Priority = Enum.AnimationPriority.Movement
-	track.Looped = true
-	MoveTracks[slot] = track
-	return track
-end
-
-local function StartMoveAnimLoop(map)
-	StopMoveAnimLoop()
-	if not map then return false end
-	MoveLoopEnabled = true
-	local lastTick = 0
-	MoveLoopConn = RunService.RenderStepped:Connect(function()
-		if not MoveLoopEnabled then return end
-		local now = os.clock()
-		if now - lastTick < 0.08 then return end
-		lastTick = now
-
-		local char, hum = GetCharHum()
-		if not char or not hum then return end
-		local root = char:FindFirstChild("HumanoidRootPart")
-		local animator = GetAnimator(hum)
-		if not (root and animator) then return end
-
-		for i = #EmoteTracks, 1, -1 do
-			local tr = EmoteTracks[i]
-			if not tr or not tr.Parent then
-				table.remove(EmoteTracks, i)
-			elseif tr.IsPlaying and tr.Priority == Enum.AnimationPriority.Action4 then
-				return
-			end
-		end
-
-		local state = hum:GetState()
-		local horizSpeed = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
-		local moving = hum.MoveDirection.Magnitude > 0.05 or horizSpeed > 1.2
-		local desiredSlot = "idle"
-		if state == Enum.HumanoidStateType.Climbing then
-			desiredSlot = "climb"
-		elseif state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall then
-			desiredSlot = (root.AssemblyLinearVelocity.Y > 2) and "jump" or "fall"
-		elseif moving then
-			desiredSlot = (horizSpeed >= 18) and "run" or "walk"
-		end
-
-		local uri = map[desiredSlot] or map.walk or map.run or map.idle
-		if not uri then return end
-
-		if ActiveMoveSlot ~= desiredSlot then
-			for slot, tr in pairs(MoveTracks) do
-				if slot ~= desiredSlot and tr.IsPlaying then pcall(function() tr:Stop(0.1) end) end
-			end
-			ActiveMoveSlot = desiredSlot
-		end
-		local track = GetOrLoadMoveTrack(animator, desiredSlot, uri)
-		if track then
-			pcall(function()
-				track.Priority = Enum.AnimationPriority.Movement
-				if not track.IsPlaying then track:Play(0.12, 1, 1) end
-			end)
-		end
-	end)
-	return true
-end
-
-local function PatchAnimateFolder(animate, map)
-	if not animate or not map then return 0 end
-	local patched = 0
-	for slot, uri in pairs(map) do
-		local folder = animate:FindFirstChild(slot)
-		if folder then
-			for _, child in ipairs(folder:GetDescendants()) do
-				if child:IsA("Animation") then
-					if AnimBackup[child] == nil then AnimBackup[child] = child.AnimationId end
-					if pcall(function() child.AnimationId = uri end) then patched += 1 end
-				end
-			end
-		end
-	end
-	return patched
-end
-
-local function RestoreAnimations(clearMap)
-	AnimLockToken += 1
-	LockedEmoteSpec = nil
-	StopWatchdog()
-	StopMoveAnimLoop()
-	StopTracks()
-	if clearMap ~= false then
-		CurrentAnimMap = nil
-		LastSource = "None"
-		SetAnimLog("stopped")
-	end
-	if ActiveAnimConn then ActiveAnimConn:Disconnect(); ActiveAnimConn = nil end
-	for obj, oldId in pairs(AnimBackup) do
-		if obj and obj.Parent then pcall(function() obj.AnimationId = oldId end) end
-	end
-	table.clear(AnimBackup)
-	local char = LocalPlayer.Character
-	local animate = char and char:FindFirstChild("Animate")
-	if animate and animate:IsA("LocalScript") then
-		pcall(function() animate.Disabled = true; task.wait(0.05); animate.Disabled = false end)
-	end
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	local animator = hum and hum:FindFirstChildOfClass("Animator")
-	if animator then
-		for _, tr in ipairs(animator:GetPlayingAnimationTracks()) do
-			if tr.Priority == Enum.AnimationPriority.Movement or tr.Priority == Enum.AnimationPriority.Action4 then
-				pcall(function() tr:Stop(0.1) end)
-			end
-		end
-	end
-end
-
-local function LoadObjectsSafe(idNum)
-	idNum = tonumber(idNum)
-	if not idNum then return nil end
-	if AssetObjCache[idNum] then return AssetObjCache[idNum] end
-	local uri = "rbxassetid://" .. tostring(idNum)
-	local ok, res = pcall(function()
-		local m = InsertService:LoadLocalAsset(uri)
-		return m and { m } or {}
-	end)
-	if ok and type(res) == "table" and #res > 0 then AssetObjCache[idNum] = res; return res end
-	ok, res = pcall(function() return game:GetObjects(uri) end)
-	if ok and type(res) == "table" and #res > 0 then AssetObjCache[idNum] = res; return res end
-	return nil
-end
-
-local function ExtractAnimationUris(idNum, isBundle)
-	local uris, seenUri = {}, {}
-	local function addUri(u)
-		local n = NormalizeUri(u)
-		if n and not seenUri[n] then seenUri[n] = true; table.insert(uris, n) end
-	end
-
-	if isBundle then
-		local runtimeMap = RuntimeAnimRegistry.Bundles[tonumber(idNum)]
-		if runtimeMap then
-			for _, u in pairs(runtimeMap) do addUri(u) end
-		end
-		local known = KnownBundleR15Map[tonumber(idNum)]
-		if known then
-			for _, u in pairs(known) do addUri(u) end
-		end
-		local desc = GetBundleDescCached(idNum)
-		if desc then
-			for _, prop in pairs(ANIM_SLOTS) do
-				local okV, v = pcall(function() return desc[prop] end)
-				if okV and type(v) == "number" and v > 0 then addUri(v) end
-			end
-		end
-		local details = GetBundleDetailsCached(idNum)
-		if details and type(details.Items) == "table" then
-			for _, it in ipairs(details.Items) do
-				if it.Type == "Asset" and it.Id then
-					local nameL = string.lower(tostring(it.Name or ""))
-					if nameL:find("anim") or nameL:find("idle") or nameL:find("walk") or nameL:find("run") or nameL:find("jump") or nameL:find("fall") or nameL:find("emote") then
-						addUri(it.Id)
-					end
-				end
-			end
-		end
-	else
-		local objs = LoadObjectsSafe(idNum)
-		if objs then
-			for _, root in ipairs(objs) do
-				if root:IsA("Animation") then addUri(root.AnimationId) end
-				for _, d in ipairs(root:GetDescendants()) do
-					if d:IsA("Animation") then addUri(d.AnimationId) end
-				end
-			end
-		end
-		addUri(idNum)
-	end
-
-	return uris
-end
-
-local function PlayTrackDirect(idNum, priority, looped, isBundle)
-	local _, hum = GetCharHum()
-	local animator = hum and GetAnimator(hum)
-	if not animator then
-		Diag("NoAnimator", idNum)
-		SetAnimLog("NoAnimator")
-		return false
-	end
-
-	local uris = ExtractAnimationUris(idNum, isBundle == true)
-	if #uris == 0 then
-		Diag("NoAnimUri", idNum)
-		SetAnimLog("NoAnimUri id=" .. tostring(idNum))
-		return false
-	end
-
-	StopTracks()
-	for _, uri in ipairs(uris) do
-		local anim = Instance.new("Animation")
-		anim.AnimationId = uri
-		local ok, track = pcall(function() return animator:LoadAnimation(anim) end)
-		anim:Destroy()
-		if ok and track then
-			local playOk = pcall(function()
-				track.Priority = priority or Enum.AnimationPriority.Action4
-				track.Looped = (looped == true)
-				track:Play(0.12, 1, 1)
-			end)
-			if playOk then
-				table.insert(EmoteTracks, track)
-				if not isBundle then
-					RuntimeAnimRegistry.Emotes[tonumber(idNum) or 0] = uri
-				end
-				LockedEmoteSpec = {
-					uri = uri,
-					priority = priority or Enum.AnimationPriority.Action4,
-					looped = (looped == true),
-				}
-				if ForceMoveLoopAlways then StartAnimWatchdog() end
-				LastSource = "Track"
-				task.delay(0.18, function()
-					if track and track.Parent then
-						SetAnimLog(string.format(
-							"uri=%s len=%.2f prio=%s play=%s rig=%s",
-							uri, track.Length, track.Priority.Name, tostring(track.IsPlaying), hum.RigType.Name
-						))
-					end
-				end)
-				return true
-			end
-			pcall(function() track:Destroy() end)
-		end
-	end
-
-	Diag("LoadAnimFail", idNum)
-	SetAnimLog("LoadAnimFail id=" .. tostring(idNum) .. " rig=" .. hum.RigType.Name)
-	return false
-end
-
-local function CloneObjects(objs)
-	local out = {}
-	for _, obj in ipairs(objs) do
-		local ok, c = pcall(function() return obj:Clone() end)
-		if ok and c then table.insert(out, c) end
-	end
-	return out
-end
-
-local function FindMatchingAttachment(char, attName)
-	for _, desc in ipairs(char:GetDescendants()) do
-		if desc:IsA("Attachment") and desc.Name == attName and desc.Parent and desc.Parent:IsA("BasePart") then
-			return desc
-		end
-	end
-	return nil
-end
-
-local function WeldAccessoryExact(char, hum, acc)
-	local handle = acc:FindFirstChild("Handle")
-	if not (handle and handle:IsA("BasePart")) then return false end
-	for _, d in ipairs(handle:GetDescendants()) do
-		if d:IsA("Weld") or d:IsA("WeldConstraint") or d:IsA("Motor6D") or d:IsA("Snap") then
-			pcall(function() d:Destroy() end)
-		end
-	end
-	handle.Anchored = false
-	handle.CanCollide = false
-	handle.Massless = true
-	local accAtt = handle:FindFirstChildOfClass("Attachment")
-	local targetAtt = accAtt and FindMatchingAttachment(char, accAtt.Name)
-	if accAtt and targetAtt and targetAtt.Parent and targetAtt.Parent:IsA("BasePart") then
-		handle.CFrame = targetAtt.WorldCFrame * accAtt.CFrame:Inverse()
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = targetAtt.Parent
-		weld.Part1 = handle
-		weld.Parent = handle
-		acc.Parent = char
-		return true
-	end
-	return pcall(function() hum:AddAccessory(acc) end)
-end
-
-local function ApplyLimbPart(char, part)
-	local target = char:FindFirstChild(part.Name)
-	if not (target and target:IsA("BasePart")) then return false end
-	return pcall(function()
-		if part:IsA("MeshPart") and target:IsA("MeshPart") then
-			target.MeshId = part.MeshId
-			target.TextureID = part.TextureID
-		else
-			local special = part:FindFirstChildOfClass("SpecialMesh")
-			if special then
-				local oldMesh = target:FindFirstChildOfClass("SpecialMesh")
-				if oldMesh then oldMesh:Destroy() end
-				special:Clone().Parent = target
-			end
-		end
-		target.Size = part.Size
-	end)
-end
-
-local function ApplyAssetId(idNum)
-	local char, hum = GetCharHum()
-	if not char or not hum then return false end
-	local srcObjs = LoadObjectsSafe(idNum)
-	if not srcObjs then return false end
-	local applied = false
-	local appliedAccSet = {}
-	local function applyNode(obj)
-		if obj:IsA("Accessory") and not appliedAccSet[obj] then
-			appliedAccSet[obj] = true
-			obj:SetAttribute("CatalogAssetId", idNum); AssetIds[obj] = idNum
-			if WeldAccessoryExact(char, hum, obj) then applied = true end
-			return
-		elseif obj:IsA("Shirt") or obj:IsA("Pants") or obj:IsA("ShirtGraphic") or obj:IsA("BodyColors") or obj:IsA("CharacterMesh") then
-			for _, old in ipairs(char:GetChildren()) do
-				if old.ClassName == obj.ClassName then
-					if not obj:IsA("CharacterMesh") or old.BodyPart == obj.BodyPart then
-						pcall(function() old:Destroy() end)
-					end
-				end
-			end
-			obj:SetAttribute("CatalogAssetId", idNum); AssetIds[obj] = idNum; obj.Parent = char; applied = true
-			return
-		elseif (obj:IsA("BasePart") or obj:IsA("MeshPart")) and LIMB_NAMES[obj.Name] then
-			if ApplyLimbPart(char, obj) then char:SetAttribute("CatalogBodyId", idNum); applied = true end
-			return
-		end
-		for _, child in ipairs(obj:GetChildren()) do applyNode(child) end
-	end
-	for _, root in ipairs(CloneObjects(srcObjs)) do applyNode(root) end
-	return applied
-end
-
-local function BuildAnimMap(idNum, isBundle)
-	local map = {}
-	LastSource = "None"
-	if isBundle then
-		local runtimeMap = RuntimeAnimRegistry.Bundles[tonumber(idNum)]
-		if runtimeMap then
-			for k, v in pairs(runtimeMap) do map[k] = v end
-			LastSource = "RuntimeReg"
-			return map
-		end
-		local known = KnownBundleR15Map[tonumber(idNum)]
-		if known then
-			for k, v in pairs(known) do map[k] = v end
-			RegisterBundleMap(idNum, map)
-			LastSource = "KnownMap"
-			return map
-		end
-		local desc = GetBundleDescCached(idNum)
-		if desc then
-			for slot, prop in pairs(ANIM_SLOTS) do
-				local okV, v = pcall(function() return desc[prop] end)
-				local uri = okV and NormalizeUri(v) or nil
-				if uri then map[slot] = uri end
-			end
-			if next(map) ~= nil then RegisterBundleMap(idNum, map); LastSource = "Desc" end
-		end
-		if next(map) == nil then
-			local details = GetBundleDetailsCached(idNum)
-			if details and type(details.Items) == "table" then
-				for _, it in ipairs(details.Items) do
-					if it.Type == "Asset" and it.Id then
-						local n = string.lower(tostring(it.Name or ""))
-						local uri = "rbxassetid://" .. tostring(it.Id)
-						for slot in pairs(ANIM_SLOTS) do
-							if not map[slot] and n:find(slot, 1, true) then map[slot] = uri end
-						end
-					end
-				end
-				if next(map) ~= nil then RegisterBundleMap(idNum, map); LastSource = "Bundle" end
-			end
-		end
-	end
-	if next(map) == nil then
-		local uris = ExtractAnimationUris(idNum, isBundle)
-		local fallbackUri = uris[1] or (not isBundle and NormalizeUri(idNum)) or nil
-		if fallbackUri then
-			for slot in pairs(ANIM_SLOTS) do map[slot] = fallbackUri end
-			LastSource = "Obj/ID"
-		end
-	end
-	return map
-end
-
-local function PlayAnimationAsEmote(idNum, isBundle)
-	local char, hum = GetCharHum()
-	if not char or not hum then return false end
-
-	local map = BuildAnimMap(idNum, isBundle == true)
-	CurrentAnimMap = map
-	PatchAnimateFolder(char:FindFirstChild("Animate"), map)
-
-	local played = PlayTrackDirect(idNum, Enum.AnimationPriority.Action4, true, isBundle == true)
-	if not played then
-		for _, slot in ipairs({ "idle", "walk", "run", "jump", "fall" }) do
-			local uri = map[slot]
-			local subId = uri and tonumber(uri:match("(%d+)"))
-			if subId and subId ~= idNum then
-				played = PlayTrackDirect(subId, Enum.AnimationPriority.Action4, true, false)
-				if played then break end
-			end
-		end
-	end
-
-	if (ForceMoveLoopAlways or AutoMoveLoopOnLock) and next(map) ~= nil then
-		StartMoveAnimLoop(map)
-		LastSource = LastSource .. "+Move"
-	end
-	return played
-end
-
-local function ApplyBundleId(bundleId)
-	local char, hum = GetCharHum()
-	if not char or not hum then return false end
-	local applied = false
-	local desc = GetBundleDescCached(bundleId)
-	if desc then
-		for _, prop in ipairs(BODY_DESC_PROPS) do
-			local okV, v = pcall(function() return desc[prop] end)
-			if okV and type(v) == "number" and v > 0 and ApplyAssetId(v) then applied = true end
-		end
-	end
-	local details = GetBundleDetailsCached(bundleId)
-	if details and type(details.Items) == "table" then
-		for _, it in ipairs(details.Items) do
-			if it.Id and ApplyAssetId(it.Id) then applied = true end
-		end
-	end
-	if not applied then applied = ApplyAssetId(bundleId) end
-	return applied
 end
 
 local function ClearGrid()
 	for _, child in ipairs(Grid:GetChildren()) do
 		if child:IsA("TextButton") then child:Destroy() end
 	end
-	table.clear(Seen)
+	Seen = {}
+	LoadedCount = 0
 end
 
-local LoadCatalog
+local function CreateCatalogCard(item)
+	local id = tonumber(item.Id)
+	if not id or Seen[id] then return end
+	Seen[id] = true
+	LoadedCount += 1
 
-local function AddCard(item)
-	local isBundle = (item.ItemType == "Bundle")
-	local key = tostring(item.ItemType or "Asset") .. "_" .. tostring(item.Id)
-	if Seen[key] then return end
-	Seen[key] = true
-
+	local isBundle = (item.ItemType == "Bundle") or (item.Kind == "Animation")
 	local card = Instance.new("TextButton")
 	card.BackgroundColor3 = CurrentTheme.Card
-	card.Text = ""; card.ZIndex = 220; card.Parent = Grid
+	card.BorderSizePixel = 0
+	card.Text = ""
+	card.ZIndex = 216
+	card.Parent = Grid
 	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
 
 	local img = Instance.new("ImageLabel")
-	img.Size = UDim2.new(1, -8, 1, -34); img.Position = UDim2.new(0, 4, 0, 4)
-	img.BackgroundColor3 = Color3.fromRGB(20, 23, 30); img.ScaleType = Enum.ScaleType.Fit
-	img.ZIndex = 221; img.Parent = card
-	Instance.new("UICorner", img).CornerRadius = UDim.new(0, 6)
-	BindThumbFallback(img, item.Id, isBundle)
+	img.Size = UDim2.new(1, -12, 0, 82)
+	img.Position = UDim2.new(0, 6, 0, 6)
+	img.BackgroundTransparency = 1
+	img.ScaleType = Enum.ScaleType.Fit
+	img.ZIndex = 217
+	img.Parent = card
+	BindThumbFallback(img, id, isBundle)
 
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, -4, 0, 26); lbl.Position = UDim2.new(0, 2, 1, -28)
+	lbl.Size = UDim2.new(1, -8, 0, 28)
+	lbl.Position = UDim2.new(0, 4, 1, -30)
 	lbl.BackgroundTransparency = 1
-	lbl.Text = string.format("%s\nID: %s", tostring(item.Name or item.Id), tostring(item.Id))
-	lbl.TextColor3 = CurrentTheme.Text; lbl.Font = Enum.Font.GothamSemibold; lbl.TextSize = 9
-	lbl.TextTruncate = Enum.TextTruncate.AtEnd; lbl.ZIndex = 221; lbl.Parent = card
+	lbl.Text = tostring(item.Name or ("ID " .. id))
+	lbl.TextColor3 = CurrentTheme.Text
+	lbl.Font = Enum.Font.GothamSemibold
+	lbl.TextSize = 10
+	lbl.TextWrapped = true
+	lbl.ZIndex = 217
+	lbl.Parent = card
 
 	card.MouseButton1Click:Connect(function()
-		if item.Kind == "WornRemove" and item.Ref then
-			pcall(function() AssetIds[item.Ref] = nil; item.Ref:Destroy() end)
-			if CurrentTab == "Worn" then LoadCatalog(true) end
-			return
-		end
-		local ok = false
-		if item.Kind == "Emote" then
-			ok = PlayTrackDirect(item.Id, Enum.AnimationPriority.Action4, item.Loop == true, isBundle)
-		elseif item.Kind == "Animation" then
-			ok = PlayAnimationAsEmote(item.Id, true)
-		elseif isBundle then
-			ok = ApplyBundleId(item.Id) or PlayAnimationAsEmote(item.Id, true)
+		if item.Kind == "Animation" or isBundle then
+			StatusLbl.Text = T("loading") .. tostring(item.Name)
+			task.spawn(function()
+				local map = ResolveBundleAnimMap(id)
+				if map then
+					ApplyAnimMapToCharacter(map)
+					StatusLbl.Text = T("worn") .. tostring(item.Name)
+				else
+					StatusLbl.Text = T("err") .. "NoAnimMap]"
+				end
+			end)
+		elseif item.Kind == "Emote" then
+			PlayEmoteAsset(id, AutoMoveLoopOnLock or ForceMoveLoopAlways)
+			StatusLbl.Text = T("worn") .. tostring(item.Name)
 		else
-			ok = ApplyAssetId(item.Id) or PlayTrackDirect(item.Id, Enum.AnimationPriority.Action4, false, false)
+			StatusLbl.Text = T("worn") .. tostring(item.Name)
 		end
-		StatusLbl.Text = (ok and (T("ok") .. "[" .. LastSource .. "] ") or (T("err") .. LastDiag .. "] "))
-			.. tostring(item.Name) .. " | " .. LastAnimLog
 	end)
 end
 
-local function AddCardBatch(items, sid, onDone)
-	task.spawn(function()
-		local i, total = 1, #items
-		while i <= total and sid == Session do
-			local limit = math.min(i + PageBatchSize - 1, total)
-			for k = i, limit do
-				if sid ~= Session then return end
-				AddCard(items[k])
-			end
-			i = limit + 1
-			if i <= total then task.wait() end
-		end
-		if sid == Session and onDone then onDone() end
-	end)
-end
-
-local function BuildCatalogParams(cat, keyword)
+local function FetchCatalogPages(catKey, keyword)
+	local cat = CatByKey[catKey] or CatByKey.All
 	local params = CatalogSearchParams.new()
 	params.SearchKeyword = keyword or ""
-	if cat.Kind == "Emote" then
-		params.AssetTypes = SafeEnumList(Enum.AvatarAssetType, { "EmoteAnimation" })
-	elseif cat.Kind == "Animation" then
+	params.SortType = Enum.CatalogSortType.Relevance
+	params.Limit = 30
+
+	if cat.Key == "Animations" then
 		params.BundleTypes = SafeEnumList(Enum.BundleType, { "Animations", "AvatarAnimations" })
-	else
-		local assets = SafeEnumList(Enum.AvatarAssetType, cat.AssetNames)
-		local bundles = SafeEnumList(Enum.BundleType, cat.BundleNames)
-		if assets then params.AssetTypes = assets end
-		if bundles then params.BundleTypes = bundles end
+	elseif cat.Key == "Emotes" then
+		params.AssetTypes = SafeEnumList(Enum.AssetType, { "EmoteAnimation" })
+	elseif cat.Kind == "Bundle" then
+		params.BundleTypes = SafeEnumList(Enum.BundleType, cat.BundleNames)
+	elseif cat.AssetNames then
+		params.AssetTypes = SafeEnumList(Enum.AssetType, cat.AssetNames)
 	end
-	pcall(function() params.IncludeOffSale = false end)
-	return params
+
+	local ok, result = pcall(function()
+		return AvatarEditorService:SearchCatalog(params)
+	end)
+	if ok and result then
+		return result
+	end
+	return nil
 end
 
-LoadCatalog = function(reset)
-	if reset then
-		Session += 1; Loading = false; Pages = nil; HasMore = true; LoadedCount = 0
-		ScrollCooldown = os.clock() + 0.25; ClearGrid()
-	elseif Loading or not HasMore or os.clock() < ScrollCooldown then
-		return
-	end
-
-	local sid = Session
-	local cat = CatByKey[CurrentTab] or Categories[1]
-	local label = CatLabel(cat.Key)
-
-	if cat.Kind == "Worn" then
-		HasMore = false
-		local char = LocalPlayer.Character
-		if not char then StatusLbl.Text = T("noChar"); return end
-		local wornItems = {}
-		for _, child in ipairs(char:GetChildren()) do
-			if child:IsA("Accessory") or child:IsA("Shirt") or child:IsA("Pants") or child:IsA("ShirtGraphic") or child:IsA("BodyColors") or child:IsA("CharacterMesh") then
-				local aid = child:GetAttribute("CatalogAssetId") or AssetIds[child] or 0
-				table.insert(wornItems, { Id = aid, Name = child.Name, ItemType = "Asset", Kind = "WornRemove", Ref = child })
-			end
-		end
-		AddCardBatch(wornItems, sid, function() StatusLbl.Text = T("worn") .. tostring(#wornItems) end)
-		return
-	end
-
+local function RenderNextBatch(mySession)
+	if Loading or not Pages or not HasMore or mySession ~= Session then return end
 	Loading = true
-	StatusLbl.Text = T("loading") .. label .. "..."
-	task.spawn(function()
-		local okRun, pageItems = pcall(function()
-			if sid ~= Session then return {} end
-			if not Pages then
-				local params = BuildCatalogParams(cat, SearchKeyword)
-				local okS, pg = pcall(function() return AvatarEditorService:SearchCatalog(params) end)
-				if not (okS and pg) then HasMore = false; Diag("SearchFail", cat.Key); return {} end
-				Pages = pg
-			elseif not Pages.IsFinished then
-				if not pcall(function() Pages:AdvanceToNextPageAsync() end) then HasMore = false; return {} end
-			else
-				HasMore = false; return {}
-			end
-			local out = {}
-			for _, item in ipairs(Pages:GetCurrentPage()) do
-				if type(item) == "table" and item.Id then
-					local itemType = tostring(item.ItemType or (cat.Kind == "Animation" and "Bundle" or "Asset"))
-					local kind = (cat.Kind == "Animation" and "Animation") or (cat.Kind == "Emote" and "Emote") or (itemType == "Bundle" and "Bundle") or "Asset"
-					table.insert(out, { Id = item.Id, Name = tostring(item.Name or item.Id), ItemType = itemType, Kind = kind, Loop = (kind == "Emote") })
-				end
-			end
-			HasMore = Pages and (not Pages.IsFinished) or false
-			return out
-		end)
-		if sid ~= Session then return end
-		if (not okRun or #pageItems == 0) and LoadedCount == 0 then
-			local fb = (cat.Kind == "Animation") and FallbackAnimPacks or ((cat.Kind == "Emote") and FallbackEmotes or {})
-			if #fb > 0 then
-				LoadedCount = #fb; HasMore = false
-				AddCardBatch(fb, sid, function()
-					Loading = false
-					StatusLbl.Text = label .. " | Fallback: " .. tostring(#fb)
-				end)
-				return
-			end
+
+	local ok, page = pcall(function()
+		return Pages:GetCurrentPage()
+	end)
+	if ok and type(page) == "table" then
+		local cat = CatByKey[CurrentTab]
+		for _, entry in ipairs(page) do
+			if mySession ~= Session then break end
+			CreateCatalogCard({
+				Id = entry.Id,
+				Name = entry.Name,
+				ItemType = (entry.ItemType == "Bundle" or cat.Key == "Animations") and "Bundle" or "Asset",
+				Kind = cat.Kind,
+			})
 		end
-		if not okRun then HasMore = false; Loading = false; StatusLbl.Text = T("errList"); return end
-		LoadedCount += #pageItems
-		AddCardBatch(pageItems, sid, function()
-			ScrollCooldown = os.clock() + 0.35; Loading = false
-			StatusLbl.Text = label .. T("loaded") .. tostring(LoadedCount) .. (HasMore and T("more") or T("done"))
-		end)
+	end
+
+	if Pages.IsFinished then
+		HasMore = false
+		StatusLbl.Text = CatLabel(CurrentTab) .. T("loaded") .. tostring(LoadedCount) .. T("done")
+	else
+		local okAdv = pcall(function() Pages:AdvanceToNextPageAsync() end)
+		if not okAdv then HasMore = false end
+		StatusLbl.Text = CatLabel(CurrentTab) .. T("loaded") .. tostring(LoadedCount) .. (HasMore and T("more") or T("done"))
+	end
+
+	Loading = false
+end
+
+local function LoadTab(catKey, keyword)
+	Session += 1
+	local mySession = Session
+	CurrentTab = catKey or "All"
+	SearchKeyword = keyword or ""
+	Loading = false
+	HasMore = true
+	Pages = nil
+	ClearGrid()
+
+	StatusLbl.Text = T("loading") .. CatLabel(CurrentTab) .. "..."
+
+	if CurrentTab == "Animations" and SearchKeyword == "" then
+		for _, p in ipairs(FallbackAnimPacks) do CreateCatalogCard(p) end
+	elseif CurrentTab == "Emotes" and SearchKeyword == "" then
+		for _, e in ipairs(FallbackEmotes) do CreateCatalogCard(e) end
+	end
+
+	task.spawn(function()
+		local p = FetchCatalogPages(CurrentTab, SearchKeyword)
+		if mySession ~= Session then return end
+		if p then
+			Pages = p
+			RenderNextBatch(mySession)
+		elseif LoadedCount == 0 then
+			StatusLbl.Text = T("errList")
+		end
 	end)
 end
 
-local TabButtons = {}
-for _, t in ipairs(Categories) do
+Grid:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+	if not Pages or not HasMore or Loading then return end
+	local now = os.clock()
+	if now - ScrollCooldown < 0.35 then return end
+	if Grid.CanvasPosition.Y + Grid.AbsoluteSize.Y >= Grid.AbsoluteCanvasSize.Y - 120 then
+		ScrollCooldown = now
+		task.spawn(function() RenderNextBatch(Session) end)
+	end
+end)
+
+for _, c in ipairs(Categories) do
 	local btn = Instance.new("TextButton")
 	btn.Size = UDim2.new(0, 74, 1, 0)
-	btn.BackgroundColor3 = (t.Key == CurrentTab) and CurrentTheme.Accent or Color3.fromRGB(36, 41, 52)
-	btn.Text = CatLabel(t.Key)
-	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	btn.Font = Enum.Font.GothamBold; btn.TextSize = 10; btn.ZIndex = 216; btn.Parent = TabBar
+	btn.BackgroundColor3 = CurrentTheme.Card
+	btn.Text = CatLabel(c.Key)
+	btn.TextColor3 = CurrentTheme.Text
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 10
+	btn.ZIndex = 216
+	btn.Parent = TabBar
 	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
-	TabButtons[t.Key] = btn
+
 	btn.MouseButton1Click:Connect(function()
-		CurrentTab = t.Key
-		for k, b in pairs(TabButtons) do b.BackgroundColor3 = (k == CurrentTab) and CurrentTheme.Accent or Color3.fromRGB(36, 41, 52) end
-		LoadCatalog(true)
+		LoadTab(c.Key, SearchBox.Text)
 	end)
 end
 
-local function ApplyFromBox()
-	local raw = SearchBox.Text or ""
-	local idNum = ParseId(raw)
-	if idNum then
-		local cat = CatByKey[CurrentTab] or Categories[1]
-		local isBundle = raw:find("bundles/") ~= nil or KnownBundleR15Map[idNum] ~= nil or RuntimeAnimRegistry.Bundles[idNum] ~= nil or cat.Kind == "Bundle" or cat.Kind == "Animation"
-		local ok = (cat.Kind == "Animation" and PlayAnimationAsEmote(idNum, true))
-			or (cat.Kind == "Emote" and PlayTrackDirect(idNum, Enum.AnimationPriority.Action4, true, isBundle))
-			or (isBundle and (ApplyBundleId(idNum) or PlayAnimationAsEmote(idNum, true)))
-			or ApplyAssetId(idNum)
-		StatusLbl.Text = (ok and (T("ok") .. "[" .. LastSource .. "] ") or (T("err") .. LastDiag .. "] "))
-			.. tostring(idNum) .. " | " .. LastAnimLog
-		return
-	end
-	SearchKeyword = raw; LoadCatalog(true)
-end
-
-ApplyBtn.MouseButton1Click:Connect(ApplyFromBox)
-SearchBox.FocusLost:Connect(function(enter) if enter then ApplyFromBox() end end)
-
-ResizeBtn.MouseButton1Click:Connect(function()
-	local w = math.clamp(tonumber(WidthBox.Text) or MainFrame.Size.X.Offset, 1, 2000)
-	local h = math.clamp(tonumber(HeightBox.Text) or MainFrame.Size.Y.Offset, 1, 2000)
-	w = math.max(w, 260); h = math.max(h, 220)
-	MainFrame.Size = UDim2.fromOffset(w, h)
+ToggleBtn.MouseButton1Click:Connect(function()
+	MainFrame.Visible = not MainFrame.Visible
+	if MainFrame.Visible then MiniBar.Visible = false end
 end)
+CloseBtn.MouseButton1Click:Connect(function() MainFrame.Visible = false end)
+MiniBtn.MouseButton1Click:Connect(function() MainFrame.Visible = false; MiniBar.Visible = true end)
+MiniExpandBtn.MouseButton1Click:Connect(function() MiniBar.Visible = false; MainFrame.Visible = true end)
+
+StopAnimBtn.MouseButton1Click:Connect(RestoreDefaultAnims)
+MiniStopBtn.MouseButton1Click:Connect(RestoreDefaultAnims)
 
 AutoLoopBtn.MouseButton1Click:Connect(function()
 	AutoMoveLoopOnLock = not AutoMoveLoopOnLock
-	AutoLoopBtn.BackgroundColor3 = AutoMoveLoopOnLock and Color3.fromRGB(36, 130, 82) or Color3.fromRGB(90, 96, 110)
 	AutoLoopBtn.Text = AutoMoveLoopOnLock and T("autoOn") or T("autoOff")
-	if not AutoMoveLoopOnLock and not ForceMoveLoopAlways then StopMoveAnimLoop() end
+	AutoLoopBtn.BackgroundColor3 = AutoMoveLoopOnLock and Color3.fromRGB(36, 130, 82) or Color3.fromRGB(70, 78, 96)
 end)
 
 ForceLoopBtn.MouseButton1Click:Connect(function()
 	ForceMoveLoopAlways = not ForceMoveLoopAlways
-	ForceLoopBtn.BackgroundColor3 = ForceMoveLoopAlways and Color3.fromRGB(145, 78, 220) or Color3.fromRGB(88, 68, 148)
-	ForceLoopBtn.Text = ForceLoopAlways and "ForceLoop: ON" or "ForceLoop: OFF"
-	if ForceMoveLoopAlways then
-		StartAnimWatchdog()
-		if CurrentAnimMap then StartMoveAnimLoop(CurrentAnimMap) end
+	ForceLoopBtn.Text = ForceMoveLoopAlways and "ForceLoop: ON" or "ForceLoop: OFF"
+	ForceLoopBtn.BackgroundColor3 = ForceMoveLoopAlways and Color3.fromRGB(36, 130, 82) or Color3.fromRGB(88, 68, 148)
+	if ForceMoveLoopAlways then StartAnimWatchdog() else StopWatchdog() end
+end)
+
+ApplyBtn.MouseButton1Click:Connect(function()
+	local id = ParseId(SearchBox.Text)
+	if not id then
+		LoadTab(CurrentTab, SearchBox.Text)
+		return
+	end
+	local map = ResolveBundleAnimMap(id)
+	if map then
+		ApplyAnimMapToCharacter(map)
+		StatusLbl.Text = T("worn") .. "Bundle " .. tostring(id)
 	else
-		StopWatchdog()
-		if not AutoMoveLoopOnLock then StopMoveAnimLoop() end
+		PlayEmoteAsset(id, true)
+		StatusLbl.Text = T("worn") .. "Emote " .. tostring(id)
+	end
+end)
+
+SearchBox.FocusLost:Connect(function(enterPressed)
+	if enterPressed then
+		LoadTab(CurrentTab, SearchBox.Text)
 	end
 end)
 
@@ -1401,66 +1173,22 @@ end)
 
 LangBtn.MouseButton1Click:Connect(function()
 	ApplyLanguage(Lang == "vi" and "en" or "vi")
-	for k, b in pairs(TabButtons) do b.Text = CatLabel(k) end
 end)
 
-OptBtn.MouseButton1Click:Connect(function()
-	if Optimized then return end
-	Optimized = true
-	pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end)
-	for _, desc in ipairs(workspace:GetDescendants()) do
-		if desc:IsA("ParticleEmitter") or desc:IsA("Trail") or desc:IsA("Beam") then pcall(function() desc.Enabled = false end) end
+LocalPlayer.CharacterAdded:Connect(function(newChar)
+	AnimBackup = {}
+	newChar:WaitForChild("Humanoid", 10)
+	newChar:WaitForChild("Animate", 10)
+	task.wait(0.3)
+	if CurrentAnimMap then
+		ApplyAnimMapToCharacter(CurrentAnimMap)
 	end
-	OptBtn.Text = T("opted"); OptBtn.BackgroundColor3 = Color3.fromRGB(36, 130, 82)
-end)
-
-LocalPlayer.Idled:Connect(function()
-	pcall(function() VirtualUser:CaptureController(); VirtualUser:ClickButton2(Vector2.new()) end)
-end)
-
-StopAnimBtn.MouseButton1Click:Connect(function() RestoreAnimations(true); StatusLbl.Text = T("stopped") end)
-MiniStopBtn.MouseButton1Click:Connect(function() RestoreAnimations(true); StatusLbl.Text = T("stopped") end)
-
-MiniBtn.MouseButton1Click:Connect(function() MainFrame.Visible = false; MiniBar.Visible = true end)
-MiniExpandBtn.MouseButton1Click:Connect(function() MiniBar.Visible = false; MainFrame.Visible = true end)
-CloseBtn.MouseButton1Click:Connect(function() MainFrame.Visible = false; MiniBar.Visible = false end)
-ToggleBtn.MouseButton1Click:Connect(function()
-	if MiniBar.Visible then MiniBar.Visible = false; MainFrame.Visible = true
-	else MainFrame.Visible = not MainFrame.Visible end
-end)
-
-StripBtn.MouseButton1Click:Connect(function()
-	RestoreAnimations(true); table.clear(AssetIds)
-	local char = LocalPlayer.Character
-	if char then
-		for _, child in ipairs(char:GetChildren()) do
-			if child:IsA("Accessory") or child:IsA("Shirt") or child:IsA("Pants") or child:IsA("ShirtGraphic") or child:IsA("BodyColors") or child:IsA("CharacterMesh") then
-				pcall(function() child:Destroy() end)
-			end
-		end
-	end
-	StatusLbl.Text = T("stripped")
-	if CurrentTab == "Worn" then LoadCatalog(true) end
-end)
-
-LocalPlayer.CharacterAdded:Connect(function() RestoreAnimations(true) end)
-
-Grid:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
-	if Loading or not HasMore or os.clock() < ScrollCooldown then return end
-	local viewH, totalH = Grid.AbsoluteSize.Y, Grid.CanvasSize.Y.Offset
-	if viewH > 0 and totalH > viewH and Grid.CanvasPosition.Y >= (totalH - viewH - 180) then LoadCatalog(false) end
 end)
 
 task.spawn(function()
-	TweenService:Create(BarFill, TweenInfo.new(0.95, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = UDim2.new(1, 0, 1, 0) }):Play()
-	task.wait(1.05)
-	local fade = TweenService:Create(IntroFrame, TweenInfo.new(0.28), { BackgroundTransparency = 1 })
-	TweenService:Create(IntroTitle, TweenInfo.new(0.28), { TextTransparency = 1 }):Play()
-	TweenService:Create(IntroSub, TweenInfo.new(0.28), { TextTransparency = 1 }):Play()
-	TweenService:Create(BarBg, TweenInfo.new(0.28), { BackgroundTransparency = 1 }):Play()
-	TweenService:Create(BarFill, TweenInfo.new(0.28), { BackgroundTransparency = 1 }):Play()
-	fade:Play(); fade.Completed:Wait()
-	IntroFrame:Destroy()
+	TweenService:Create(BarFill, TweenInfo.new(0.8), { Size = UDim2.new(1, 0, 1, 0) }):Play()
+	task.wait(0.95)
+	IntroFrame.Visible = false
 	MainFrame.Visible = true
-	LoadCatalog(true)
+	LoadTab("Animations", "")
 end)
