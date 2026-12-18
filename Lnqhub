@@ -1,4 +1,4 @@
--- // ROBLOX CATALOG SHOP V27.0 - COMPLETE REBUILD (LNQ ANIM + WORN THUMBS + ANTI-FREEZE)
+-- // ROBLOX CATALOG SHOP V27.1 - CLEAN REBUILD (NO LNQ)
 if _G.DeltaCatalogForceKill then _G.DeltaCatalogForceKill = nil end
 
 local function SafeRun()
@@ -7,7 +7,6 @@ local function SafeRun()
 	local AssetService = game:GetService("AssetService")
 	local InsertService = game:GetService("InsertService")
 	local UserInputService = game:GetService("UserInputService")
-	local RunService = game:GetService("RunService")
 	local VirtualUser = game:GetService("VirtualUser")
 	local Workspace = game:GetService("Workspace")
 	local Lighting = game:GetService("Lighting")
@@ -17,12 +16,12 @@ local function SafeRun()
 		local t0 = os.clock()
 		repeat task.wait(0.1) LocalPlayer = Players.LocalPlayer until LocalPlayer or (os.clock() - t0 > 15)
 	end
-	if not LocalPlayer then warn("[V27.0] Không tìm thấy LocalPlayer") return end
+	if not LocalPlayer then return end
 
 	local PlayerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 15)
-	if not PlayerGui then warn("[V27.0] Không tìm thấy PlayerGui") return end
+	if not PlayerGui then return end
 
-	-- // Dọn sạch mọi GUI cũ từ V4 đến V261
+	-- Dọn GUI cũ (bao gồm bản V27.0 có LNQ)
 	local OldNames = {
 		"DeltaCatalogFullV4","DeltaCatalogFullV5","DeltaCatalogFullV6","DeltaCatalogV7","DeltaCatalogV8",
 		"DeltaCatalogV9","DeltaCatalogV10","DeltaCatalogV11","DeltaCatalogV12","DeltaCatalogV13",
@@ -30,7 +29,7 @@ local function SafeRun()
 		"DeltaCatalogV19","DeltaCatalogV20","DeltaCatalogV21","DeltaCatalogV22","DeltaCatalogV23",
 		"DeltaCatalogV24","DeltaCatalogV25","DeltaCatalogV252","DeltaCatalogV253","DeltaCatalogV254",
 		"DeltaCatalogV255","DeltaCatalogV256","DeltaCatalogV257","DeltaCatalogV258","DeltaCatalogV259",
-		"DeltaCatalogV260","DeltaCatalogV261","DeltaCatalogV270"
+		"DeltaCatalogV260","DeltaCatalogV261","DeltaCatalogV270","DeltaCatalogV271"
 	}
 	for _, root in ipairs({ PlayerGui, (gethui and gethui()) or nil }) do
 		if root then
@@ -42,32 +41,39 @@ local function SafeRun()
 		end
 	end
 
-	-- // Bộ gói Animation LNQHUB (đã kiểm chứng cấu trúc trạng thái)
-	local LNQPacks = {
-		{ Key="Ninja", Name="Ninja", Thumb=656117400, Map={ idle="rbxassetid://656117400", walk="rbxassetid://656121766", run="rbxassetid://656118852", jump="rbxassetid://656117878", fall="rbxassetid://656115606", climb="rbxassetid://656114359", swim="rbxassetid://656119721" } },
-		{ Key="Zombie", Name="Zombie", Thumb=616158929, Map={ idle="rbxassetid://616158929", walk="rbxassetid://616168032", run="rbxassetid://616163682", jump="rbxassetid://616161997", fall="rbxassetid://616157476", climb="rbxassetid://616156119", swim="rbxassetid://616165109" } },
-		{ Key="Superhero", Name="Superhero", Thumb=616111530, Map={ idle="rbxassetid://616111530", walk="rbxassetid://616122287", run="rbxassetid://616117076", jump="rbxassetid://616115533", fall="rbxassetid://616113595", climb="rbxassetid://616110377", swim="rbxassetid://616119360" } },
-		{ Key="Mage", Name="Mage", Thumb=616006778, Map={ idle="rbxassetid://616006778", walk="rbxassetid://616013216", run="rbxassetid://616010382", jump="rbxassetid://616008936", fall="rbxassetid://616005863", climb="rbxassetid://616003718", swim="rbxassetid://616011509" } },
-		{ Key="Robot", Name="Robot", Thumb=507766666, Map={ idle="rbxassetid://507766666", walk="rbxassetid://507777277", run="rbxassetid://507767714", jump="rbxassetid://507765000", fall="rbxassetid://507767968", climb="rbxassetid://507765644", swim="rbxassetid://507784897" } },
-		{ Key="Pirate", Name="Pirate", Thumb=750781874, Map={ idle="rbxassetid://750781874", walk="rbxassetid://750785693", run="rbxassetid://750783738", jump="rbxassetid://750782230", fall="rbxassetid://750780242", climb="rbxassetid://750779899", swim="rbxassetid://750784579" } },
-		{ Key="Knight", Name="Knight", Thumb=657595757, Map={ idle="rbxassetid://657595757", walk="rbxassetid://657600338", run="rbxassetid://657564596", jump="rbxassetid://657552124", fall="rbxassetid://657615183", climb="rbxassetid://657551079", swim="rbxassetid://657560551" } },
-		{ Key="Elder", Name="Elder", Thumb=845397899, Map={ idle="rbxassetid://845397899", walk="rbxassetid://845403856", run="rbxassetid://845386501", jump="rbxassetid://845398858", fall="rbxassetid://845396048", climb="rbxassetid://845392038", swim="rbxassetid://845400520" } },
-		{ Key="Cartoony", Name="Cartoony", Thumb=782841498, Map={ idle="rbxassetid://782841498", walk="rbxassetid://782843345", run="rbxassetid://782842708", jump="rbxassetid://782847020", fall="rbxassetid://782846423", climb="rbxassetid://782843869", swim="rbxassetid://782845145" } },
-		{ Key="Bubbly", Name="Bubbly", Thumb=910004836, Map={ idle="rbxassetid://910004836", walk="rbxassetid://910034836", run="rbxassetid://910025107", jump="rbxassetid://910016857", fall="rbxassetid://910001910", climb="rbxassetid://909997997", swim="rbxassetid://910028158" } },
-		{ Key="Vampire", Name="Vampire", Thumb=1083445855, Map={ idle="rbxassetid://1083445855", walk="rbxassetid://1083473986", run="rbxassetid://1083462077", jump="rbxassetid://1083455352", fall="rbxassetid://1083443587", climb="rbxassetid://1083439238", swim="rbxassetid://1083467779" } }
+	-- Bộ Animation chuẩn Roblox (không liên quan LNQ)
+	local StandardAnimPresets = {
+		{ Name = "Default R15", Thumb = 507766666, Map = {
+			idle = "rbxassetid://507766388",
+			walk = "rbxassetid://507777826",
+			run = "rbxassetid://507767714",
+			jump = "rbxassetid://507765000",
+			fall = "rbxassetid://507767968",
+			climb = "rbxassetid://507765644",
+			swim = "rbxassetid://507784897"
+		}},
+		{ Name = "Action Set", Thumb = 616158929, Map = {
+			idle = "rbxassetid://616158929",
+			walk = "rbxassetid://616168032",
+			run = "rbxassetid://616163682",
+			jump = "rbxassetid://616161997",
+			fall = "rbxassetid://616157476",
+			climb = "rbxassetid://616156119",
+			swim = "rbxassetid://616165109"
+		}}
 	}
-	local QuickEmotes = {
-		{ Name="Wave", Id=507770239, Loop=false },
-		{ Name="Cheer", Id=507770677, Loop=false },
-		{ Name="Dance 1", Id=507771019, Loop=true },
-		{ Name="Dance 2", Id=507776043, Loop=true },
-		{ Name="Dance 3", Id=507777268, Loop=true }
+	local StandardEmotes = {
+		{ Name = "Wave", Id = 507770239, Loop = false },
+		{ Name = "Cheer", Id = 507770677, Loop = false },
+		{ Name = "Dance 1", Id = 507771019, Loop = true },
+		{ Name = "Dance 2", Id = 507776043, Loop = true },
+		{ Name = "Dance 3", Id = 507777268, Loop = true }
 	}
 
 	local Lang = "VN"
 	local I18N = {
 		VN = {
-			ModPanel="CATALOG", WindowTitle="CATALOG GÓC • V27.0 COMPLETE",
+			ModPanel="CATALOG", WindowTitle="CATALOG GÓC • V27.1 CLEAN",
 			DockMode="Góc", WideMode="Rộng", CopyUser="Copy User",
 			StopAnim="Tắt Anim", Close="Đóng", KillReset="Đóng vĩnh viễn & Reset", Cancel="Hủy",
 			SearchPh="Link roblox.com/catalog, ID hoặc tên...", SearchBtn="Ép mặc",
@@ -75,12 +81,11 @@ local function SafeRun()
 			MinPh="Từ", MaxPh="Đến", Apply="Áp dụng", Clear="Xóa",
 			Ready="Sẵn sàng - Đang tải Catalog...", Loading="Đang tải ", More="Đang load thêm...",
 			CountMore=" món (cuộn)", CountEnd=" món (hết)",
-			NoCatalog="List chặn (vẫn dùng gói LNQ / dán ID/link).", NoChar="Chưa có nhân vật.",
+			NoCatalog="Catalog chặn list (vẫn dán ID/link hoặc dùng Anim).", NoChar="Chưa có nhân vật.",
 			EquipAll="Dùng tất cả", ApplyPart="Ép mặc", PlayClip="Chạy ID",
 			Applied="Đã áp dụng: ", ApplyFail="Giữ Animate gốc (ID lỗi/chặn): ",
 			Removed="Đã gỡ: ", Stripped="Đã gỡ đồ & khôi phục Animate.",
 			AnimOn="Anim đang chạy: ", EmoteOn="Emote ngay: ", AnimOff="Đã tắt Anim & khôi phục Animate.",
-			AuraOn="Đã bật Aura: ", GearOn="Đã nhận Gear: ",
 			CopiedUser="Đã ép skin: ", BoostOn="FPS Boost: BẬT", AntiAfkOn="Anti-AFK: BẬT",
 			TestTitle="ID Anim riêng từng trạng thái (lỗi ID sẽ giữ Animate gốc)",
 			TestBtn="Test", ApplyAllIdsBtn="Áp dụng ID đã nhập",
@@ -90,7 +95,7 @@ local function SafeRun()
 			Slots={ Head="Đầu", Torso="Thân", LeftArm="Tay trái", RightArm="Tay phải", LeftLeg="Chân trái", RightLeg="Chân phải", Face="Mặt", Shirt="Áo", Pants="Quần", TShirt="Áo thun", AnimClip="Anim", Other="Mục" }
 		},
 		EN = {
-			ModPanel="CATALOG", WindowTitle="CORNER CATALOG • V27.0 COMPLETE",
+			ModPanel="CATALOG", WindowTitle="CORNER CATALOG • V27.1 CLEAN",
 			DockMode="Dock", WideMode="Wide", CopyUser="Copy User",
 			StopAnim="Stop Anim", Close="Close", KillReset="Kill Forever & Reset", Cancel="Cancel",
 			SearchPh="roblox.com/catalog link, ID or name...", SearchBtn="Force",
@@ -98,12 +103,11 @@ local function SafeRun()
 			MinPh="Min", MaxPh="Max", Apply="Apply", Clear="Clear",
 			Ready="Ready - Loading Catalog...", Loading="Loading ", More="Loading more...",
 			CountMore=" items (scroll)", CountEnd=" items (end)",
-			NoCatalog="List blocked (LNQ packs & ID/link still work).", NoChar="Character missing.",
+			NoCatalog="Catalog blocked (ID/link & Anim still work).", NoChar="Character missing.",
 			EquipAll="Use All", ApplyPart="Force", PlayClip="Play ID",
 			Applied="Applied: ", ApplyFail="Kept Animate (invalid/blocked ID): ",
 			Removed="Removed: ", Stripped="Stripped & restored Animate.",
 			AnimOn="Anim active: ", EmoteOn="Emote now: ", AnimOff="Stopped & restored Animate.",
-			AuraOn="Aura enabled: ", GearOn="Gear added: ",
 			CopiedUser="Forced avatar: ", BoostOn="FPS Boost: ON", AntiAfkOn="Anti-AFK: ON",
 			TestTitle="Per-state Anim IDs (invalid ID keeps Animate)",
 			TestBtn="Test", ApplyAllIdsBtn="Apply Entered IDs",
@@ -189,6 +193,7 @@ local function SafeRun()
 	local AnimBackup = {}
 	local InspAllConn = nil
 	local Refresh3DPending = false
+	local LoadPage
 
 	local function Track(c) if c then table.insert(Conns, c) end return c end
 	local function Char() return LocalPlayer.Character end
@@ -305,7 +310,7 @@ local function SafeRun()
 
 	local function ApplyAnimMap(stateMap, forcedState)
 		local c, h = Char(), Hum()
-		if not c or not h then return false, "" end
+		if not c or not h then return false end
 		EnsureMovementSafe(c, h)
 		local animate = c:FindFirstChild("Animate")
 		local patched = 0
@@ -320,7 +325,7 @@ local function SafeRun()
 					task.wait(0.05)
 					animate.Disabled = false
 				end)
-				return true, "Animate (" .. patched .. " clips)"
+				return true
 			end
 		end
 		local a = Animator(h)
@@ -335,9 +340,9 @@ local function SafeRun()
 				anim:Destroy()
 				return loaded
 			end)
-			if ok and tr then return true, fallbackUrl end
+			if ok and tr then return true end
 		end
-		return false, ""
+		return false
 	end
 
 	local function PlayEmoteNow(idOrUrl, looped)
@@ -538,8 +543,7 @@ local function SafeRun()
 			local map = {}
 			for _, cl in ipairs(clips) do if cl.State then map[cl.State] = cl.Url end end
 			if not next(map) then map = { idle="rbxassetid://"..id, walk="rbxassetid://"..id, run="rbxassetid://"..id } end
-			local ok = ApplyAnimMap(map, nil)
-			return ok
+			return ApplyAnimMap(map, nil)
 		end
 		if kindHint == "BodyParts" then return ApplyBodySafe(c, h, id) end
 		local objs = LoadAssetObjs(id)
@@ -561,7 +565,7 @@ local function SafeRun()
 
 	-- // UI
 	local ScreenGui = Instance.new("ScreenGui")
-	ScreenGui.Name = "DeltaCatalogV270" ScreenGui.ResetOnSpawn = false ScreenGui.IgnoreGuiInset = true ScreenGui.DisplayOrder = 999999
+	ScreenGui.Name = "DeltaCatalogV271" ScreenGui.ResetOnSpawn = false ScreenGui.IgnoreGuiInset = true ScreenGui.DisplayOrder = 999999
 	local okGui = pcall(function() ScreenGui.Parent = (gethui and gethui()) or PlayerGui end)
 	if not okGui or not ScreenGui.Parent then ScreenGui.Parent = PlayerGui end
 
@@ -617,7 +621,7 @@ local function SafeRun()
 	local VPCam = Instance.new("Camera") VPCam.Parent = VP VP.CurrentCamera = VPCam
 	local VPWorld = Instance.new("WorldModel") VPWorld.Parent = VP
 	local RotL = Instance.new("TextButton") RotL.Size = UDim2.new(0.47,-2,0,22) RotL.Position = UDim2.new(0,4,1,-26) RotL.BackgroundColor3 = Color3.fromRGB(42,48,62) RotL.Text = "◀" RotL.TextColor3 = Color3.fromRGB(255,255,255) RotL.Parent = Left3D
-	local RotR = Instance.new("TextButton") RotR.Size = UDim2.new(0.47,-2,0,22) RotR.Position = UDim2.new(0.53,-2,1,-26) RotR.BackgroundColor3 = Color3.fromRGB(42,48,62) RotR.Text = "▶" RotR.TextColor3 = Color3.fromRGB(255,255,255) RotL.Parent = Left3D
+	local RotR = Instance.new("TextButton") RotR.Size = UDim2.new(0.47,-2,0,22) RotR.Position = UDim2.new(0.53,-2,1,-26) RotR.BackgroundColor3 = Color3.fromRGB(42,48,62) RotR.Text = "▶" RotR.TextColor3 = Color3.fromRGB(255,255,255) RotR.Parent = Left3D
 	Instance.new("UICorner", RotL).CornerRadius = UDim.new(0,6) Instance.new("UICorner", RotR).CornerRadius = UDim.new(0,6)
 
 	local CloneRig, RotAngle, Last3D = nil, 180, 0
@@ -653,7 +657,7 @@ local function SafeRun()
 	local SearchBox = Instance.new("TextBox") SearchBox.Size = UDim2.new(0.32,0,1,0) SearchBox.BackgroundColor3 = Color3.fromRGB(36,40,50) SearchBox.PlaceholderText = T("SearchPh") SearchBox.TextColor3 = Color3.fromRGB(255,255,255) SearchBox.Font = Enum.Font.Gotham SearchBox.TextSize = 10 SearchBox.ClearTextOnFocus = false SearchBox.Parent = Ctrl
 	Instance.new("UICorner", SearchBox).CornerRadius = UDim.new(0,6)
 	local SearchBtn = Instance.new("TextButton") SearchBtn.Size = UDim2.new(0.15,0,1,0) SearchBtn.Position = UDim2.new(0.33,0,0,0) SearchBtn.BackgroundColor3 = Color3.fromRGB(48,120,240) SearchBtn.Text = T("SearchBtn") SearchBtn.TextColor3 = Color3.fromRGB(255,255,255) SearchBtn.Font = Enum.Font.GothamBold SearchBtn.TextSize = 10 SearchBtn.Parent = Ctrl
-	local CopyUserBtn = Instance.new("TextButton") CopyUserBtn.Size = UDim2.new(0.14,0,1,0) CopyUserBtn.Position = UDim2.new(0.49,0,0,0) CopyUserBtn.BackgroundColor3 = Color3.fromRGB(115,72,210) CopyUserBtn.Text = T("CopyUser") CopyUserBtn.TextColor3 = Color3.fromRGB(255,255,255) CopyUserBtn.Font = Enum.Font.GothamBold SearchBtn.TextSize = 10 CopyUserBtn.Parent = Ctrl
+	local CopyUserBtn = Instance.new("TextButton") CopyUserBtn.Size = UDim2.new(0.14,0,1,0) CopyUserBtn.Position = UDim2.new(0.49,0,0,0) CopyUserBtn.BackgroundColor3 = Color3.fromRGB(115,72,210) CopyUserBtn.Text = T("CopyUser") CopyUserBtn.TextColor3 = Color3.fromRGB(255,255,255) CopyUserBtn.Font = Enum.Font.GothamBold CopyUserBtn.TextSize = 10 CopyUserBtn.Parent = Ctrl
 	local PriceBtn = Instance.new("TextButton") PriceBtn.Size = UDim2.new(0.07,0,1,0) PriceBtn.Position = UDim2.new(0.64,0,0,0) PriceBtn.BackgroundColor3 = Color3.fromRGB(32,148,86) PriceBtn.Text = "R$" PriceBtn.TextColor3 = Color3.fromRGB(255,255,255) PriceBtn.Font = Enum.Font.GothamBlack PriceBtn.TextSize = 11 PriceBtn.Parent = Ctrl
 	local StackBtn = Instance.new("TextButton") StackBtn.Size = UDim2.new(0.15,0,1,0) StackBtn.Position = UDim2.new(0.72,0,0,0) StackBtn.BackgroundColor3 = Color3.fromRGB(48,53,66) StackBtn.Text = T("StackOff") StackBtn.TextColor3 = Color3.fromRGB(255,255,255) StackBtn.Font = Enum.Font.GothamBold StackBtn.TextSize = 10 StackBtn.Parent = Ctrl
 	local StripBtn = Instance.new("TextButton") StripBtn.Size = UDim2.new(0.12,0,1,0) StripBtn.Position = UDim2.new(0.88,0,0,0) StripBtn.BackgroundColor3 = Color3.fromRGB(185,58,58) StripBtn.Text = T("StripAll") StripBtn.TextColor3 = Color3.fromRGB(255,255,255) StripBtn.Font = Enum.Font.GothamBold StripBtn.TextSize = 10 StripBtn.Parent = Ctrl
@@ -841,22 +845,17 @@ local function SafeRun()
 			if item.Kind == "WornRemove" and item.Ref then
 				pcall(function() AssetIdMap[item.Ref] = nil item.Ref:Destroy() end)
 				StatusLbl.Text = T("Removed") .. item.Name Schedule3D()
-				task.defer(function() if CurrentTab == "Worn" then LoadPage(true) end end)
+				task.defer(function() if CurrentTab == "Worn" and LoadPage then LoadPage(true) end end)
 				return
 			end
-			if item.Kind == "LNQPack" and item.AnimMap then
+			if item.Kind == "PresetAnim" and item.AnimMap then
 				local ok = ApplyAnimMap(item.AnimMap, nil)
 				StatusLbl.Text = (ok and T("AnimOn") or T("ApplyFail")) .. item.Name
 				OpenInspector(item)
 				return
 			end
-			if item.Kind == "LNQEmote" then
+			if item.Kind == "PresetEmote" or item.Kind == "Emote" then
 				local ok = PlayEmoteNow("rbxassetid://" .. item.Id, item.Loop)
-				StatusLbl.Text = (ok and T("EmoteOn") or T("ApplyFail")) .. item.Name
-				return
-			end
-			if item.Kind == "Emote" then
-				local ok = PlayEmoteNow("rbxassetid://" .. item.Id, false)
 				StatusLbl.Text = (ok and T("EmoteOn") or T("ApplyFail")) .. item.Name
 				return
 			end
@@ -885,7 +884,7 @@ local function SafeRun()
 	local function ClearGrid() for _, ch in ipairs(GridScroll:GetChildren()) do if ch:IsA("TextButton") then ch:Destroy() end end SeenKeys = {} TotalLoaded = 0 end
 	local function GetTab() for _, t in ipairs(TabDefs) do if t.Key == CurrentTab then return t end end return TabDefs[1] end
 
-	function LoadPage(reset)
+	LoadPage = function(reset)
 		if IsDestroyed then return end
 		if reset then SessionId += 1 IsLoading = false elseif IsLoading or not HasMore then return end
 		local sid = SessionId local tab = GetTab() local sub = GetActiveSub()
@@ -907,13 +906,13 @@ local function SafeRun()
 				if reset then
 					ClearGrid() PagesObj = nil HasMore = true GridScroll.CanvasPosition = Vector2.new(0,0)
 					if CurrentTab == "Animations" then
-						for _, pk in ipairs(LNQPacks) do
-							AddCard({ Id=pk.Thumb, Name="LNQ • " .. pk.Name, ItemType="Bundle", Kind="LNQPack", AnimMap=pk.Map })
+						for _, pk in ipairs(StandardAnimPresets) do
+							AddCard({ Id=pk.Thumb, Name=pk.Name, ItemType="Bundle", Kind="PresetAnim", AnimMap=pk.Map })
 							TotalLoaded += 1
 						end
 					elseif CurrentTab == "Emotes" then
-						for _, em in ipairs(QuickEmotes) do
-							AddCard({ Id=em.Id, Name="LNQ • " .. em.Name, ItemType="Asset", Kind="LNQEmote", Loop=em.Loop })
+						for _, em in ipairs(StandardEmotes) do
+							AddCard({ Id=em.Id, Name=em.Name, ItemType="Asset", Kind="PresetEmote", Loop=em.Loop })
 							TotalLoaded += 1
 						end
 					end
@@ -1065,4 +1064,4 @@ local function SafeRun()
 end
 
 local okBoot, errBoot = xpcall(SafeRun, debug.traceback)
-if not okBoot then warn("[V27.0] Boot error:\n" .. tostring(errBoot)) end
+if not okBoot then warn("[V27.1] Boot error:\n" .. tostring(errBoot)) end
