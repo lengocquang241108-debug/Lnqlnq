@@ -1,4 +1,5 @@
--- // lnq | catalog (FULL ALL-IN-ONE - FIXED LOAD CRASH)
+
+-- // lnq | catalog (3S INTRO SHOWCASE, CLEAN NAME, DIRECT AVT OPEN, 12-MONTH FX, PERSISTENT FAV)
 local Players = game:GetService("Players")
 local AvatarEditorService = game:GetService("AvatarEditorService")
 local InsertService = game:GetService("InsertService")
@@ -6,57 +7,97 @@ local AssetService = game:GetService("AssetService")
 local UserInputService = game:GetService("UserInputService")
 local VirtualUser = game:GetService("VirtualUser")
 local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
 
 local LocalPlayer = Players.LocalPlayer
 if not LocalPlayer then return end
 local PlayerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 15)
 if not PlayerGui then return end
 
-for _, n in ipairs({ "DeltaCatalogV275", "DeltaCatalogV280", "DeltaCatalogV281", "DeltaCatalogV282", "lnq_catalog", "lnq_catalog_vip" }) do
+for _, n in ipairs({ "DeltaCatalog", "lnq_catalog", "lnq_catalog_ui" }) do
 	local old = PlayerGui:FindFirstChild(n)
 	if old then pcall(function() old:Destroy() end) end
 end
-
-local Themes = {
-	Dark = { Bg = Color3.fromRGB(15,17,23), Top = Color3.fromRGB(22,25,34), Card = Color3.fromRGB(29,33,44), Accent = Color3.fromRGB(0,132,255), Stroke = Color3.fromRGB(64,78,104), Text = Color3.fromRGB(244,248,255), Sub = Color3.fromRGB(170,184,208), Chip = Color3.fromRGB(36,42,56) },
-	Tet = { Bg = Color3.fromRGB(28,12,14), Top = Color3.fromRGB(48,16,18), Card = Color3.fromRGB(58,20,22), Accent = Color3.fromRGB(235,185,45), Stroke = Color3.fromRGB(210,62,52), Text = Color3.fromRGB(255,246,214), Sub = Color3.fromRGB(245,205,120), Chip = Color3.fromRGB(72,25,28) },
-	Halloween = { Bg = Color3.fromRGB(20,15,26), Top = Color3.fromRGB(34,22,44), Card = Color3.fromRGB(42,28,54), Accent = Color3.fromRGB(238,116,28), Stroke = Color3.fromRGB(142,72,212), Text = Color3.fromRGB(248,240,255), Sub = Color3.fromRGB(238,158,86), Chip = Color3.fromRGB(55,36,70) },
-	Noel = { Bg = Color3.fromRGB(13,24,22), Top = Color3.fromRGB(18,38,34), Card = Color3.fromRGB(24,48,42), Accent = Color3.fromRGB(212,52,62), Stroke = Color3.fromRGB(72,178,132), Text = Color3.fromRGB(242,255,248), Sub = Color3.fromRGB(172,228,202), Chip = Color3.fromRGB(32,62,54) },
-}
+for _, ch in ipairs(PlayerGui:GetChildren()) do
+	if ch:IsA("ScreenGui") and (ch.Name:match("^DeltaCatalog") or ch.Name:match("^lnq_catalog")) then
+		pcall(function() ch:Destroy() end)
+	end
+end
 
 local function AvatarUrl(uid, sz)
 	return string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=%d&h=%d", tonumber(uid) or LocalPlayer.UserId, sz or 150, sz or 150)
 end
 
-local BundleSlotMaps = {
-	[616006778] = { name = "Ninja", idle = "rbxassetid://656117400", walk = "rbxassetid://656121766", run = "rbxassetid://656118852", jump = "rbxassetid://656117878", fall = "rbxassetid://656115606", climb = "rbxassetid://656114359", swim = "rbxassetid://656119721" },
-	[616136790] = { name = "Zombie", idle = "rbxassetid://616158929", walk = "rbxassetid://616168032", run = "rbxassetid://616163682", jump = "rbxassetid://616161997", fall = "rbxassetid://616157476", climb = "rbxassetid://616156119", swim = "rbxassetid://616165109" },
-	[616111432] = { name = "Oldschool", idle = "rbxassetid://5319828216", walk = "rbxassetid://5319847204", run = "rbxassetid://5319844329", jump = "rbxassetid://5319841935", fall = "rbxassetid://5319839762", climb = "rbxassetid://5319816685", swim = "rbxassetid://5319850266" },
-	[616087089] = { name = "Knight", idle = "rbxassetid://657595757", walk = "rbxassetid://657552124", run = "rbxassetid://657564596", jump = "rbxassetid://658409194", fall = "rbxassetid://657600338", climb = "rbxassetid://658360781", swim = "rbxassetid://657560551" },
-	[616156119] = { name = "Vampire", idle = "rbxassetid://1083445855", walk = "rbxassetid://1083473930", run = "rbxassetid://1083462077", jump = "rbxassetid://1083455352", fall = "rbxassetid://1083443587", climb = "rbxassetid://1083439238", swim = "rbxassetid://1083464683" },
-	[616138447] = { name = "Werewolf", idle = "rbxassetid://1083195517", walk = "rbxassetid://1083178339", run = "rbxassetid://1083216690", jump = "rbxassetid://1083218792", fall = "rbxassetid://1083189019", climb = "rbxassetid://1083182000", swim = "rbxassetid://1083222527" },
-	[616008087] = { name = "Toy", idle = "rbxassetid://782841498", walk = "rbxassetid://782843345", run = "rbxassetid://782842708", jump = "rbxassetid://782847020", fall = "rbxassetid://782846423", climb = "rbxassetid://782843869", swim = "rbxassetid://782844582" },
-	[616089559] = { name = "Mage", idle = "rbxassetid://707742142", walk = "rbxassetid://707897309", run = "rbxassetid://707861613", jump = "rbxassetid://707853694", fall = "rbxassetid://707829716", climb = "rbxassetid://707826056", swim = "rbxassetid://707876443" },
-	[616161997] = { name = "Astronaut", idle = "rbxassetid://891621366", walk = "rbxassetid://891667138", run = "rbxassetid://891636393", jump = "rbxassetid://891627522", fall = "rbxassetid://891617961", climb = "rbxassetid://891609353", swim = "rbxassetid://891639666" },
-	[616010382] = { name = "Bubbly", idle = "rbxassetid://910004836", walk = "rbxassetid://910034870", run = "rbxassetid://910025107", jump = "rbxassetid://910016857", fall = "rbxassetid://910001910", climb = "rbxassetid://909997997", swim = "rbxassetid://910028158" },
-	[616115533] = { name = "Cartoony", idle = "rbxassetid://742637544", walk = "rbxassetid://742640026", run = "rbxassetid://742638842", jump = "rbxassetid://742637942", fall = "rbxassetid://742637151", climb = "rbxassetid://742636889", swim = "rbxassetid://742639220" },
-	[616158929] = { name = "Elder", idle = "rbxassetid://845397899", walk = "rbxassetid://845403856", run = "rbxassetid://845386501", jump = "rbxassetid://845398858", fall = "rbxassetid://845396048", climb = "rbxassetid://845392038", swim = "rbxassetid://845401742" },
-	[616086039] = { name = "Pirate", idle = "rbxassetid://750781874", walk = "rbxassetid://750785693", run = "rbxassetid://750783738", jump = "rbxassetid://750782230", fall = "rbxassetid://750780242", climb = "rbxassetid://750779899", swim = "rbxassetid://750784579" },
-	[616163682] = { name = "Robot", idle = "rbxassetid://616088211", walk = "rbxassetid://616095330", run = "rbxassetid://616091570", jump = "rbxassetid://616090535", fall = "rbxassetid://616087089", climb = "rbxassetid://616086039", swim = "rbxassetid://616092998" },
+local MonthThemes = {
+	{ Key = "M01", Label = "T1 ❄", Icon = "❄", Fx = "frost", Bg = Color3.fromRGB(13,21,34), Top = Color3.fromRGB(20,33,52), Card = Color3.fromRGB(26,42,64), Accent = Color3.fromRGB(86,196,255), Accent2 = Color3.fromRGB(210,245,255), Stroke = Color3.fromRGB(115,205,255), Text = Color3.fromRGB(240,250,255), Sub = Color3.fromRGB(165,212,240), Chip = Color3.fromRGB(34,54,80) },
+	{ Key = "M02", Label = "T2 🧧", Icon = "🧧", Fx = "tet", Bg = Color3.fromRGB(28,11,13), Top = Color3.fromRGB(52,15,18), Card = Color3.fromRGB(64,20,23), Accent = Color3.fromRGB(242,192,48), Accent2 = Color3.fromRGB(255,92,72), Stroke = Color3.fromRGB(224,66,54), Text = Color3.fromRGB(255,246,214), Sub = Color3.fromRGB(248,205,118), Chip = Color3.fromRGB(78,25,29) },
+	{ Key = "M03", Label = "T3 🌸", Icon = "🌸", Fx = "bloom", Bg = Color3.fromRGB(27,16,24), Top = Color3.fromRGB(45,24,38), Card = Color3.fromRGB(56,30,48), Accent = Color3.fromRGB(248,136,184), Accent2 = Color3.fromRGB(255,216,232), Stroke = Color3.fromRGB(236,120,172), Text = Color3.fromRGB(255,244,249), Sub = Color3.fromRGB(238,184,208), Chip = Color3.fromRGB(72,39,60) },
+	{ Key = "M04", Label = "T4 🌿", Icon = "🌿", Fx = "leaf", Bg = Color3.fromRGB(14,26,20), Top = Color3.fromRGB(20,40,30), Card = Color3.fromRGB(26,50,38), Accent = Color3.fromRGB(64,214,132), Accent2 = Color3.fromRGB(180,255,212), Stroke = Color3.fromRGB(78,188,124), Text = Color3.fromRGB(240,255,246), Sub = Color3.fromRGB(168,226,192), Chip = Color3.fromRGB(34,64,48) },
+	{ Key = "M05", Label = "T5 ☀", Icon = "☀", Fx = "sun", Bg = Color3.fromRGB(29,23,12), Top = Color3.fromRGB(46,35,16), Card = Color3.fromRGB(58,44,20), Accent = Color3.fromRGB(255,184,36), Accent2 = Color3.fromRGB(255,236,158), Stroke = Color3.fromRGB(236,164,44), Text = Color3.fromRGB(255,250,232), Sub = Color3.fromRGB(238,208,138), Chip = Color3.fromRGB(74,56,26) },
+	{ Key = "M06", Label = "T6 🌊", Icon = "🌊", Fx = "wave", Bg = Color3.fromRGB(11,24,33), Top = Color3.fromRGB(16,38,52), Card = Color3.fromRGB(21,49,66), Accent = Color3.fromRGB(24,188,228), Accent2 = Color3.fromRGB(146,244,255), Stroke = Color3.fromRGB(52,168,214), Text = Color3.fromRGB(238,252,255), Sub = Color3.fromRGB(154,218,236), Chip = Color3.fromRGB(28,62,82) },
+	{ Key = "M07", Label = "T7 ⚡", Icon = "⚡", Fx = "bolt", Bg = Color3.fromRGB(16,18,32), Top = Color3.fromRGB(24,28,50), Card = Color3.fromRGB(32,37,64), Accent = Color3.fromRGB(118,142,255), Accent2 = Color3.fromRGB(255,228,94), Stroke = Color3.fromRGB(130,152,255), Text = Color3.fromRGB(244,247,255), Sub = Color3.fromRGB(174,188,235), Chip = Color3.fromRGB(42,48,80) },
+	{ Key = "M08", Label = "T8 🏮", Icon = "🏮", Fx = "glow", Bg = Color3.fromRGB(28,16,14), Top = Color3.fromRGB(46,25,20), Card = Color3.fromRGB(58,32,25), Accent = Color3.fromRGB(246,118,54), Accent2 = Color3.fromRGB(255,208,112), Stroke = Color3.fromRGB(224,104,58), Text = Color3.fromRGB(255,246,240), Sub = Color3.fromRGB(236,182,150), Chip = Color3.fromRGB(74,41,32) },
+	{ Key = "M09", Label = "T9 🍂", Icon = "🍂", Fx = "leaf", Bg = Color3.fromRGB(27,19,13), Top = Color3.fromRGB(43,30,19), Card = Color3.fromRGB(54,38,24), Accent = Color3.fromRGB(218,128,52), Accent2 = Color3.fromRGB(246,198,116), Stroke = Color3.fromRGB(194,116,54), Text = Color3.fromRGB(255,247,236), Sub = Color3.fromRGB(226,186,148), Chip = Color3.fromRGB(70,49,31) },
+	{ Key = "M10", Label = "T10 🎃", Icon = "🎃", Fx = "halloween", Bg = Color3.fromRGB(20,14,27), Top = Color3.fromRGB(36,22,48), Card = Color3.fromRGB(46,29,60), Accent = Color3.fromRGB(242,118,26), Accent2 = Color3.fromRGB(168,86,255), Stroke = Color3.fromRGB(154,78,228), Text = Color3.fromRGB(250,242,255), Sub = Color3.fromRGB(238,162,92), Chip = Color3.fromRGB(60,38,78) },
+	{ Key = "M11", Label = "T11 ✨", Icon = "✨", Fx = "spark", Bg = Color3.fromRGB(20,18,28), Top = Color3.fromRGB(33,29,46), Card = Color3.fromRGB(42,37,58), Accent = Color3.fromRGB(196,154,255), Accent2 = Color3.fromRGB(255,216,138), Stroke = Color3.fromRGB(168,136,232), Text = Color3.fromRGB(248,245,255), Sub = Color3.fromRGB(196,184,226), Chip = Color3.fromRGB(54,48,74) },
+	{ Key = "M12", Label = "T12 🎄", Icon = "🎄", Fx = "noel", Bg = Color3.fromRGB(12,24,22), Top = Color3.fromRGB(18,40,35), Card = Color3.fromRGB(24,52,45), Accent = Color3.fromRGB(220,56,66), Accent2 = Color3.fromRGB(92,220,156), Stroke = Color3.fromRGB(78,188,138), Text = Color3.fromRGB(244,255,249), Sub = Color3.fromRGB(174,230,204), Chip = Color3.fromRGB(32,66,56) },
 }
-local BundleIds = {}; for id in pairs(BundleSlotMaps) do table.insert(BundleIds, id) end; table.sort(BundleIds)
 
-local BodyHotSeeds = {
-	{ name = "Chibi Doll", parts = { Head = 86499666, Torso = 86499698, LeftArm = 86499714, RightArm = 86499732, LeftLeg = 86499750, RightLeg = 86499765 } },
-	{ name = "Robloxian 2.0", parts = { Head = 0, Torso = 82466264, LeftArm = 82466280, RightArm = 82466294, LeftLeg = 82466308, RightLeg = 82466322 } },
-	{ name = "Man Rig", parts = { Head = 0, Torso = 181301908, LeftArm = 181301945, RightArm = 181301972, LeftLeg = 181302003, RightLeg = 181302032 } },
-	{ name = "Woman Rig", parts = { Head = 0, Torso = 243788010, LeftArm = 243788040, RightArm = 243788068, LeftLeg = 243788095, RightLeg = 243788122 } },
+local function GetCurrentMonthIndex()
+	local ok, dt = pcall(function() return os.date("*t") end)
+	if ok and type(dt) == "table" and tonumber(dt.month) then return math.clamp(tonumber(dt.month), 1, 12) end
+	return 12
+end
+
+local ThemeIdx = GetCurrentMonthIndex()
+local CurTheme = MonthThemes[ThemeIdx]
+
+local FAV_FILE = "lnq_catalog_fav.json"
+local FavMemoryFallback = {}
+local function ReadFavFile()
+	if type(isfile) == "function" and type(readfile) == "function" then
+		local ok, exists = pcall(isfile, FAV_FILE)
+		if ok and exists then
+			local okR, raw = pcall(readfile, FAV_FILE)
+			if okR and type(raw) == "string" and raw ~= "" then
+				local okJ, decoded = pcall(function() return HttpService:JSONDecode(raw) end)
+				if okJ and type(decoded) == "table" then return decoded end
+			end
+		end
+	end
+	return FavMemoryFallback
+end
+local function SaveFavFile(tbl)
+	FavMemoryFallback = tbl
+	if type(writefile) == "function" then
+		pcall(function() writefile(FAV_FILE, HttpService:JSONEncode(tbl)) end)
+	end
+end
+local FavItems = ReadFavFile()
+
+local VipBodyPacks = {
+	{ Key = "body_korblox", Id = 192, BundleId = 192, ThumbId = 192, ThumbBundle = true, Name = "Korblox Deathspeaker", ItemType = "Bundle", Kind = "BodyParts", Price = 17000, FallbackParts = { Head = 0, Torso = 0, LeftArm = 0, RightArm = 0, LeftLeg = 139607718, RightLeg = 0 } },
+	{ Key = "body_headless", Id = 201, BundleId = 201, ThumbId = 201, ThumbBundle = true, Name = "Headless Horseman", ItemType = "Bundle", Kind = "BodyParts", Price = 31000, FallbackParts = { Head = 134082579, Torso = 0, LeftArm = 0, RightArm = 0, LeftLeg = 0, RightLeg = 0 } },
 }
-local BodyVipSeeds = {
-	{ name = "Korblox Deathspeaker", bundleId = 192, parts = { Head = 0, Torso = 0, LeftArm = 0, RightArm = 0, LeftLeg = 139607718, RightLeg = 0 } },
-	{ name = "Headless Horseman", bundleId = 201, parts = { Head = 134082579, Torso = 0, LeftArm = 0, RightArm = 0, LeftLeg = 0, RightLeg = 0 } },
-	{ name = "Super Super Happy Body", bundleId = 247, parts = { Head = 0, Torso = 0, LeftArm = 0, RightArm = 0, LeftLeg = 0, RightLeg = 0 } },
+
+local AnimPacks = {
+	{ id = 616006778, name = "Ninja", idle = "rbxassetid://656117400", walk = "rbxassetid://656121766", run = "rbxassetid://656118852", jump = "rbxassetid://656117878", fall = "rbxassetid://656115606", climb = "rbxassetid://656114359", swim = "rbxassetid://656119721" },
+	{ id = 616136790, name = "Zombie", idle = "rbxassetid://616158929", walk = "rbxassetid://616168032", run = "rbxassetid://616163682", jump = "rbxassetid://616161997", fall = "rbxassetid://616157476", climb = "rbxassetid://616156119", swim = "rbxassetid://616165109" },
+	{ id = 616111432, name = "Oldschool", idle = "rbxassetid://5319828216", walk = "rbxassetid://5319847204", run = "rbxassetid://5319844329", jump = "rbxassetid://5319841935", fall = "rbxassetid://5319839762", climb = "rbxassetid://5319816685", swim = "rbxassetid://5319850266" },
+	{ id = 616087089, name = "Knight", idle = "rbxassetid://657595757", walk = "rbxassetid://657552124", run = "rbxassetid://657564596", jump = "rbxassetid://658409194", fall = "rbxassetid://657600338", climb = "rbxassetid://658360781", swim = "rbxassetid://657560551" },
+	{ id = 616156119, name = "Vampire", idle = "rbxassetid://1083445855", walk = "rbxassetid://1083473930", run = "rbxassetid://1083462077", jump = "rbxassetid://1083455352", fall = "rbxassetid://1083443587", climb = "rbxassetid://1083439238", swim = "rbxassetid://1083464683" },
+	{ id = 616138447, name = "Werewolf", idle = "rbxassetid://1083195517", walk = "rbxassetid://1083178339", run = "rbxassetid://1083216690", jump = "rbxassetid://1083218792", fall = "rbxassetid://1083189019", climb = "rbxassetid://1083182000", swim = "rbxassetid://1083222527" },
+	{ id = 616008087, name = "Toy", idle = "rbxassetid://782841498", walk = "rbxassetid://782843345", run = "rbxassetid://782842708", jump = "rbxassetid://782847020", fall = "rbxassetid://782846423", climb = "rbxassetid://782843869", swim = "rbxassetid://782844582" },
+	{ id = 616089559, name = "Mage", idle = "rbxassetid://707742142", walk = "rbxassetid://707897309", run = "rbxassetid://707861613", jump = "rbxassetid://707853694", fall = "rbxassetid://707829716", climb = "rbxassetid://707826056", swim = "rbxassetid://707876443" },
+	{ id = 616161997, name = "Astronaut", idle = "rbxassetid://891621366", walk = "rbxassetid://891667138", run = "rbxassetid://891636393", jump = "rbxassetid://891627522", fall = "rbxassetid://891617961", climb = "rbxassetid://891609353", swim = "rbxassetid://891639666" },
+	{ id = 616010382, name = "Bubbly", idle = "rbxassetid://910004836", walk = "rbxassetid://910034870", run = "rbxassetid://910025107", jump = "rbxassetid://910016857", fall = "rbxassetid://910001910", climb = "rbxassetid://909997997", swim = "rbxassetid://910028158" },
+	{ id = 616115533, name = "Cartoony", idle = "rbxassetid://742637544", walk = "rbxassetid://742640026", run = "rbxassetid://742638842", jump = "rbxassetid://742637942", fall = "rbxassetid://742637151", climb = "rbxassetid://742636889", swim = "rbxassetid://742639220" },
+	{ id = 616158929, name = "Elder", idle = "rbxassetid://845397899", walk = "rbxassetid://845403856", run = "rbxassetid://845386501", jump = "rbxassetid://845398858", fall = "rbxassetid://845396048", climb = "rbxassetid://845392038", swim = "rbxassetid://845401742" },
+	{ id = 616086039, name = "Pirate", idle = "rbxassetid://750781874", walk = "rbxassetid://750785693", run = "rbxassetid://750783738", jump = "rbxassetid://750782230", fall = "rbxassetid://750780242", climb = "rbxassetid://750779899", swim = "rbxassetid://750784579" },
+	{ id = 616163682, name = "Robot", idle = "rbxassetid://616088211", walk = "rbxassetid://616095330", run = "rbxassetid://616091570", jump = "rbxassetid://616090535", fall = "rbxassetid://616087089", climb = "rbxassetid://616086039", swim = "rbxassetid://616092998" },
 }
+
 local EmoteSeeds = {
 	{ 3360689775, "Salute" }, { 3360692915, "Stadium" }, { 3576686446, "Tilt" }, { 3360686498, "Wave" },
 	{ 3360694441, "Cheer" }, { 3360691321, "Point" }, { 3360687570, "Laugh" }, { 3576717965, "Shrug" },
@@ -64,90 +105,79 @@ local EmoteSeeds = {
 	{ 4940564896, "Godlike" }, { 5104344710, "Line Dance" }, { 3333136415, "Hello" }, { 3337978742, "Cower" },
 }
 
-local BATCH_SIZE = 30
-local AnimCatalog, BodyHotCatalog, BodyVipCatalog, EmoteCatalog = {}, {}, {}, {}
-do
-	local slots = { "idle", "walk", "run", "jump", "fall", "climb", "swim" }
-	local prefixes = { "Core", "VIP", "Soft", "Cyber", "Aura", "Drift", "Shadow", "Neon", "Royal", "Pro" }
-	for i = 1, 520 do
-		local bid = BundleIds[((i - 1) % #BundleIds) + 1]; local map = BundleSlotMaps[bid]; local slot = slots[((i - 1) % #slots) + 1]
-		table.insert(AnimCatalog, { Key = string.format("anim_%d_%s", i, slot), Id = bid, Name = (i <= #BundleIds) and (map.name .. " Pack") or string.format("%s %s [%s #%d]", prefixes[((i-1)%#prefixes)+1], map.name, slot:upper(), i), Slot = slot, Uri = map[slot], ThumbId = tonumber(map[slot]:match("%d+")) or bid, ThumbBundle = false, ItemType = "Bundle", Kind = "Animation", Price = 0, Map = map })
-	end
-	for i = 1, 1000 do
-		local s = BodyHotSeeds[((i - 1) % #BodyHotSeeds) + 1]
-		table.insert(BodyHotCatalog, { Key = "bhot_" .. i, Id = s.parts.Torso ~= 0 and s.parts.Torso or 86499698, Name = string.format("Hot Body #%d • %s", i, s.name), ItemType = "Bundle", Kind = "BodyParts", Price = 0, Parts = s.parts })
-	end
-	for i = 1, 100 do
-		local s = BodyVipSeeds[((i - 1) % #BodyVipSeeds) + 1]
-		table.insert(BodyVipCatalog, { Key = "bvip_" .. i, Id = s.bundleId, Name = string.format("VIP Body #%d • %s", i, s.name), ItemType = "Bundle", Kind = "BodyParts", Price = 29000, BundleId = s.bundleId, Parts = s.parts })
-	end
-	for i = 1, 240 do
-		local e = EmoteSeeds[((i - 1) % #EmoteSeeds) + 1]
-		table.insert(EmoteCatalog, { Key = "emote_" .. i, Id = e[1], Name = (i <= #EmoteSeeds) and e[2] or string.format("%s #%d", e[2], i), ItemType = "Asset", Kind = "Emote", Price = 0 })
-	end
-end
+local AnimCatalog, EmoteCatalog = {}, {}
+for _, p in ipairs(AnimPacks) do table.insert(AnimCatalog, { Key = "anim_pack_" .. p.id, Id = p.id, ThumbId = p.id, ThumbBundle = true, Name = p.name .. " (Full Anim)", ItemType = "Bundle", Kind = "Animation", Price = 0, Map = p }) end
+for _, e in ipairs(EmoteSeeds) do table.insert(EmoteCatalog, { Key = "emote_" .. e[1], Id = e[1], ThumbId = e[1], ThumbBundle = false, Name = e[2], ItemType = "Asset", Kind = "Emote", Price = 0 }) end
 
 local Categories = {
-	{ Key = "All", Label = "Tất cả", Kind = "Asset", Sub = { { "Tất cả", "" }, { "Phụ kiện", "accessory" }, { "Đồ mới", "new" } } },
-	{ Key = "Animations", Label = "Anim 520+", Kind = "Animation", Sub = { { "Tất cả", "all" }, { "Idle", "idle" }, { "Walk", "walk" }, { "Run", "run" }, { "Jump", "jump" }, { "Fall", "fall" }, { "Climb", "climb" }, { "Swim", "swim" } } },
-	{ Key = "BodyHot", Label = "Body Hot 1K", Kind = "BodyHot", Sub = { { "Tất cả", "" }, { "Chibi", "chibi" }, { "Rig 2.0", "2.0" }, { "Woman", "woman" } } },
-	{ Key = "BodyVIP", Label = "Body VIP 100", Kind = "BodyVIP", Bundles = { "Body" }, Sub = { { "Tất cả", "" }, { "Korblox", "korblox" }, { "Headless", "headless" } } },
-	{ Key = "Emotes", Label = "Emotes", Kind = "Emote", Assets = { "EmoteAnimation" }, Sub = { { "Tất cả", "" }, { "Dance", "dance" }, { "Wave", "wave" }, { "Laugh", "laugh" } } },
-	{ Key = "Hat", Label = "Mũ", Kind = "Asset", Assets = { "Hat", "HatAccessory" }, Sub = { { "Tất cả", "" }, { "Cap", "cap" }, { "Beanie", "beanie" }, { "Crown", "crown" } } },
-	{ Key = "Hair", Label = "Tóc", Kind = "Asset", Assets = { "HairAccessory" }, Sub = { { "Tất cả", "" }, { "Long", "long" }, { "Short", "short" }, { "Curly", "curly" } } },
-	{ Key = "Face", Label = "Mặt", Kind = "Asset", Assets = { "FaceAccessory", "Face" }, Sub = { { "Tất cả", "" }, { "Glasses", "glasses" }, { "Mask", "mask" } } },
-	{ Key = "Back", Label = "Sau", Kind = "Asset", Assets = { "BackAccessory" }, Sub = { { "Tất cả", "" }, { "Wings", "wings" }, { "Sword", "sword" } } },
-	{ Key = "Shirt", Label = "Áo", Kind = "Asset", Assets = { "Shirt", "ShirtAccessory" }, Sub = { { "Tất cả", "" }, { "Hoodie", "hoodie" }, { "Y2K", "y2k" } } },
-	{ Key = "Pants", Label = "Quần", Kind = "Asset", Assets = { "Pants", "PantsAccessory" }, Sub = { { "Tất cả", "" }, { "Jeans", "jeans" }, { "Cargo", "cargo" } } },
-	{ Key = "Shoes", Label = "Giày", Kind = "Asset", Assets = { "ShoeAccessory" }, Sub = { { "Tất cả", "" }, { "Sneaker", "sneaker" } } },
-	{ Key = "Worn", Label = "Đang mặc", Kind = "Worn", Sub = { { "Tất cả", "" } } },
-	{ Key = "Fav", Label = "Yêu thích", Kind = "Fav", Sub = { { "Tất cả", "" } } },
-	{ Key = "Sync", Label = "Người chơi", Kind = "Sync", Sub = { { "Tất cả", "" } } },
+	{ Key = "All", Label = "✨ Tất cả", Kind = "AllMix", Sub = { { "Tất cả", "" }, { "VIP Body", "vip" }, { "Anim", "anim" }, { "Emote", "emote" } } },
+	{ Key = "VipBody", Label = "👑 VIP Body", Kind = "BodyParts", Sub = { { "Tất cả", "" }, { "Korblox", "korblox" }, { "Headless", "headless" } } },
+	{ Key = "Animations", Label = "🏃 Animations", Kind = "Animation", Sub = { { "Tất cả", "" } } },
+	{ Key = "Emotes", Label = "💃 Emotes", Kind = "Emote", Assets = { "EmoteAnimation" }, Sub = { { "Tất cả", "" }, { "Dance", "dance" }, { "Wave", "wave" }, { "Laugh", "laugh" } } },
+	{ Key = "Hat", Label = "🎩 Mũ", Kind = "Asset", Assets = { "Hat", "HatAccessory" }, Sub = { { "Tất cả", "" }, { "Cap", "cap" }, { "Crown", "crown" } } },
+	{ Key = "Hair", Label = "💇 Tóc", Kind = "Asset", Assets = { "HairAccessory" }, Sub = { { "Tất cả", "" }, { "Long", "long" }, { "Short", "short" } } },
+	{ Key = "Face", Label = "🕶 Mặt", Kind = "Asset", Assets = { "FaceAccessory", "Face" }, Sub = { { "Tất cả", "" }, { "Glasses", "glasses" }, { "Mask", "mask" } } },
+	{ Key = "Back", Label = "🎒 Sau", Kind = "Asset", Assets = { "BackAccessory" }, Sub = { { "Tất cả", "" }, { "Wings", "wings" }, { "Sword", "sword" } } },
+	{ Key = "Shirt", Label = "👕 Áo", Kind = "Asset", Assets = { "Shirt", "ShirtAccessory" }, Sub = { { "Tất cả", "" }, { "Hoodie", "hoodie" }, { "Y2K", "y2k" } } },
+	{ Key = "Pants", Label = "👖 Quần", Kind = "Asset", Assets = { "Pants", "PantsAccessory" }, Sub = { { "Tất cả", "" }, { "Jeans", "jeans" }, { "Cargo", "cargo" } } },
+	{ Key = "Shoes", Label = "👟 Giày", Kind = "Asset", Assets = { "ShoeAccessory" }, Sub = { { "Tất cả", "" }, { "Sneaker", "sneaker" } } },
+	{ Key = "Worn", Label = "🧥 Đang mặc", Kind = "Worn", Sub = { { "Tất cả", "" } } },
+	{ Key = "Fav", Label = "★ Ưa thích", Kind = "Fav", Sub = { { "Tất cả", "" }, { "Xóa hết", "clear_fav" } } },
+	{ Key = "Sync", Label = "👥 Người chơi", Kind = "Sync", Sub = { { "Tất cả", "" } } },
 }
 local CatByKey = {}; for _, c in ipairs(Categories) do CatByKey[c.Key] = c end
 
 local Gui = Instance.new("ScreenGui"); Gui.Name = "lnq_catalog"; Gui.ResetOnSpawn = false; Gui.IgnoreGuiInset = true; Gui.DisplayOrder = 350; Gui.Parent = PlayerGui
 
--- Loading (mượt + có nút Bỏ qua)
-local LoadScreen = Instance.new("Frame"); LoadScreen.Size = UDim2.fromScale(1,1); LoadScreen.BackgroundColor3 = Color3.fromRGB(10,12,16); LoadScreen.ZIndex = 950; LoadScreen.Parent = Gui
-local LoadTitle = Instance.new("TextLabel"); LoadTitle.Size = UDim2.new(0,360,0,42); LoadTitle.Position = UDim2.new(0.5,-180,0.5,-60); LoadTitle.BackgroundTransparency = 1; LoadTitle.Text = "lnq | catalog"; LoadTitle.TextColor3 = Color3.new(1,1,1); LoadTitle.Font = Enum.Font.GothamBlack; LoadTitle.TextSize = 28; LoadTitle.ZIndex = 951; LoadTitle.Parent = LoadScreen
-local LoadBg = Instance.new("Frame"); LoadBg.Size = UDim2.new(0,260,0,8); LoadBg.Position = UDim2.new(0.5,-130,0.5,8); LoadBg.BackgroundColor3 = Color3.fromRGB(32,37,48); LoadBg.BorderSizePixel = 0; LoadBg.ZIndex = 951; LoadBg.Parent = LoadScreen; Instance.new("UICorner", LoadBg).CornerRadius = UDim.new(1,0)
-local LoadBar = Instance.new("Frame"); LoadBar.Size = UDim2.new(0,0,1,0); LoadBar.BackgroundColor3 = Themes.Dark.Accent; LoadBar.BorderSizePixel = 0; LoadBar.ZIndex = 952; LoadBar.Parent = LoadBg; Instance.new("UICorner", LoadBar).CornerRadius = UDim.new(1,0)
-local SkipBtn = Instance.new("TextButton"); SkipBtn.Size = UDim2.fromOffset(110,30); SkipBtn.Position = UDim2.new(0.5,-55,0.5,38); SkipBtn.BackgroundColor3 = Color3.fromRGB(55,65,88); SkipBtn.Text = "Bỏ qua"; SkipBtn.TextColor3 = Color3.new(1,1,1); SkipBtn.Font = Enum.Font.GothamBold; SkipBtn.TextSize = 11; SkipBtn.ZIndex = 955; SkipBtn.Parent = LoadScreen; Instance.new("UICorner", SkipBtn).CornerRadius = UDim.new(0,8)
+-- Intro 3s giới thiệu lnq | catalog
+local IntroScreen = Instance.new("Frame"); IntroScreen.Size = UDim2.fromScale(1,1); IntroScreen.BackgroundColor3 = Color3.fromRGB(9,11,16); IntroScreen.ZIndex = 950; IntroScreen.Parent = Gui
+local IntroCard = Instance.new("Frame"); IntroCard.Size = UDim2.fromOffset(420,210); IntroCard.Position = UDim2.new(0.5,0,0.5,0); IntroCard.AnchorPoint = Vector2.new(0.5,0.5); IntroCard.BackgroundColor3 = Color3.fromRGB(18,22,32); IntroCard.ZIndex = 952; IntroCard.Parent = IntroScreen; Instance.new("UICorner", IntroCard).CornerRadius = UDim.new(0,18)
+local IntroStroke = Instance.new("UIStroke", IntroCard); IntroStroke.Thickness = 2.2; IntroStroke.Color = CurTheme.Accent
+local IntroGrad = Instance.new("UIGradient", IntroStroke); IntroGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, CurTheme.Accent), ColorSequenceKeypoint.new(0.5, CurTheme.Accent2), ColorSequenceKeypoint.new(1, CurTheme.Accent) })
+local IntroAvt = Instance.new("ImageLabel"); IntroAvt.Size = UDim2.fromOffset(64,64); IntroAvt.Position = UDim2.new(0.5,-32,0,16); IntroAvt.Image = AvatarUrl(LocalPlayer.UserId,150); IntroAvt.BackgroundColor3 = Color3.fromRGB(28,34,48); IntroAvt.ZIndex = 954; IntroAvt.Parent = IntroCard; Instance.new("UICorner", IntroAvt).CornerRadius = UDim.new(1,0); Instance.new("UIStroke", IntroAvt).Color = CurTheme.Accent
+local IntroTitle = Instance.new("TextLabel"); IntroTitle.Size = UDim2.new(1,-24,0,34); IntroTitle.Position = UDim2.new(0,12,0,86); IntroTitle.BackgroundTransparency = 1; IntroTitle.Text = "lnq | catalog"; IntroTitle.TextColor3 = Color3.new(1,1,1); IntroTitle.Font = Enum.Font.GothamBlack; IntroTitle.TextSize = 26; IntroTitle.ZIndex = 954; IntroTitle.Parent = IntroCard
+local IntroSub = Instance.new("TextLabel"); IntroSub.Size = UDim2.new(1,-24,0,22); IntroSub.Position = UDim2.new(0,12,0,120); IntroSub.BackgroundTransparency = 1; IntroSub.Text = "Avatar • Full Anim • VIP Body • 12 Tháng FX"; IntroSub.TextColor3 = CurTheme.Sub; IntroSub.Font = Enum.Font.GothamBold; IntroSub.TextSize = 11; IntroSub.ZIndex = 954; IntroSub.Parent = IntroCard
+local LoadBg = Instance.new("Frame"); LoadBg.Size = UDim2.new(1,-48,0,8); LoadBg.Position = UDim2.new(0,24,0,152); LoadBg.BackgroundColor3 = Color3.fromRGB(32,37,48); LoadBg.BorderSizePixel = 0; LoadBg.ZIndex = 954; LoadBg.Parent = IntroCard; Instance.new("UICorner", LoadBg).CornerRadius = UDim.new(1,0)
+local LoadBar = Instance.new("Frame"); LoadBar.Size = UDim2.new(0,0,1,0); LoadBar.BackgroundColor3 = CurTheme.Accent; LoadBar.BorderSizePixel = 0; LoadBar.ZIndex = 955; LoadBar.Parent = LoadBg; Instance.new("UICorner", LoadBar).CornerRadius = UDim.new(1,0)
+local SkipBtn = Instance.new("TextButton"); SkipBtn.Size = UDim2.fromOffset(112,28); SkipBtn.Position = UDim2.new(0.5,-56,0,170); SkipBtn.BackgroundColor3 = Color3.fromRGB(55,65,88); SkipBtn.Text = "Bỏ qua (3s)"; SkipBtn.TextColor3 = Color3.new(1,1,1); SkipBtn.Font = Enum.Font.GothamBold; SkipBtn.TextSize = 10; SkipBtn.ZIndex = 956; SkipBtn.Parent = IntroCard; Instance.new("UICorner", SkipBtn).CornerRadius = UDim.new(0,8)
 
--- Avatar Dock + Mini Menu
-local AvtBtn = Instance.new("ImageButton"); AvtBtn.Size = UDim2.fromOffset(52,52); AvtBtn.Position = UDim2.new(0.5,380,0.5,-80); AvtBtn.Image = AvatarUrl(LocalPlayer.UserId,150); AvtBtn.ScaleType = Enum.ScaleType.Crop; AvtBtn.ZIndex = 700; AvtBtn.Parent = Gui; Instance.new("UICorner", AvtBtn).CornerRadius = UDim.new(1,0)
-local AvtStroke = Instance.new("UIStroke", AvtBtn); AvtStroke.Color = Themes.Dark.Accent; AvtStroke.Thickness = 2.5
+-- Avatar Mini (bấm mở thẳng menu)
+local AvtBtn = Instance.new("ImageButton"); AvtBtn.Size = UDim2.fromOffset(54,54); AvtBtn.Position = UDim2.new(0.5,380,0.5,-80); AvtBtn.Image = AvatarUrl(LocalPlayer.UserId,150); AvtBtn.ScaleType = Enum.ScaleType.Crop; AvtBtn.ZIndex = 700; AvtBtn.Parent = Gui; Instance.new("UICorner", AvtBtn).CornerRadius = UDim.new(1,0)
+local AvtStroke = Instance.new("UIStroke", AvtBtn); AvtStroke.Color = CurTheme.Accent; AvtStroke.Thickness = 2.6
+local AvtBadge = Instance.new("TextLabel"); AvtBadge.Size = UDim2.fromOffset(22,22); AvtBadge.Position = UDim2.new(1,-16,1,-16); AvtBadge.BackgroundColor3 = CurTheme.Top; AvtBadge.Text = CurTheme.Icon; AvtBadge.TextSize = 12; AvtBadge.Font = Enum.Font.GothamBold; AvtBadge.TextColor3 = Color3.new(1,1,1); AvtBadge.ZIndex = 705; AvtBadge.Parent = AvtBtn; Instance.new("UICorner", AvtBadge).CornerRadius = UDim.new(1,0); Instance.new("UIStroke", AvtBadge).Color = CurTheme.Stroke
 
-local MiniDock = Instance.new("Frame"); MiniDock.Size = UDim2.fromOffset(254,44); MiniDock.Position = UDim2.new(1,-314,0.35,4); MiniDock.BackgroundColor3 = Themes.Dark.Top; MiniDock.Visible = false; MiniDock.ZIndex = 690; MiniDock.Parent = Gui; Instance.new("UICorner", MiniDock).CornerRadius = UDim.new(1,0)
-local function dockBtn(txt,x,w,bg) local b = Instance.new("TextButton"); b.Size = UDim2.fromOffset(w,30); b.Position = UDim2.fromOffset(x,7); b.BackgroundColor3 = bg; b.Text = txt; b.TextColor3 = Color3.new(1,1,1); b.Font = Enum.Font.GothamBold; b.TextSize = 10; b.ZIndex = 695; b.Parent = MiniDock; Instance.new("UICorner", b).CornerRadius = UDim.new(0,8); return b end
-local DockShop = dockBtn("Catalog",6,58,Themes.Dark.Accent); local DockStop = dockBtn("Tắt Anim",70,62,Color3.fromRGB(70,78,96)); local DockSync = dockBtn("Sync",138,46,Color3.fromRGB(36,130,82)); local DockStrip = dockBtn("Gỡ hết",190,58,Color3.fromRGB(185,58,58))
-
--- Shop chính (Bố cục 3 tầng gọn gàng)
-local Shop = Instance.new("Frame"); Shop.Size = UDim2.fromOffset(680,430); Shop.Position = UDim2.new(0.5,0,0.5,0); Shop.AnchorPoint = Vector2.new(0.5,0.5); Shop.BackgroundColor3 = Themes.Dark.Bg; Shop.BorderSizePixel = 0; Shop.Active = true; Shop.Visible = false; Shop.ZIndex = 500; Shop.Parent = Gui; Instance.new("UICorner", Shop).CornerRadius = UDim.new(0,14)
-local ShopStroke = Instance.new("UIStroke", Shop); ShopStroke.Color = Themes.Dark.Stroke
+-- Shop chính (3 tầng)
+local Shop = Instance.new("Frame"); Shop.Size = UDim2.fromOffset(680,430); Shop.Position = UDim2.new(0.5,0,0.5,0); Shop.AnchorPoint = Vector2.new(0.5,0.5); Shop.BackgroundColor3 = CurTheme.Bg; Shop.BorderSizePixel = 0; Shop.Active = true; Shop.Visible = false; Shop.ZIndex = 500; Shop.Parent = Gui; Instance.new("UICorner", Shop).CornerRadius = UDim.new(0,14)
+local ShopStroke = Instance.new("UIStroke", Shop); ShopStroke.Color = CurTheme.Stroke; ShopStroke.Thickness = 1.6
+local ShopGrad = Instance.new("UIGradient", Shop); ShopGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, CurTheme.Bg), ColorSequenceKeypoint.new(0.5, CurTheme.Top), ColorSequenceKeypoint.new(1, CurTheme.Bg) })
 local ShopScale = Instance.new("UIScale", Shop); ShopScale.Scale = 1
 
 -- Tầng 1: Header
-local Top = Instance.new("Frame"); Top.Size = UDim2.new(1,0,0,46); Top.BackgroundColor3 = Themes.Dark.Top; Top.ZIndex = 510; Top.Parent = Shop; Instance.new("UICorner", Top).CornerRadius = UDim.new(0,14)
+local Top = Instance.new("Frame"); Top.Size = UDim2.new(1,0,0,46); Top.BackgroundColor3 = CurTheme.Top; Top.ZIndex = 510; Top.Parent = Shop; Instance.new("UICorner", Top).CornerRadius = UDim.new(0,14)
 local TopAvt = Instance.new("ImageLabel"); TopAvt.Size = UDim2.fromOffset(32,32); TopAvt.Position = UDim2.fromOffset(10,7); TopAvt.Image = AvatarUrl(LocalPlayer.UserId,150); TopAvt.ZIndex = 512; TopAvt.Parent = Top; Instance.new("UICorner", TopAvt).CornerRadius = UDim.new(1,0)
-local StatusLbl = Instance.new("TextLabel"); StatusLbl.Size = UDim2.new(1,-256,1,0); StatusLbl.Position = UDim2.fromOffset(50,0); StatusLbl.BackgroundTransparency = 1; StatusLbl.Text = "lnq | catalog"; StatusLbl.TextColor3 = Themes.Dark.Text; StatusLbl.Font = Enum.Font.GothamBold; StatusLbl.TextSize = 11; StatusLbl.TextXAlignment = Enum.TextXAlignment.Left; StatusLbl.TextTruncate = Enum.TextTruncate.AtEnd; StatusLbl.ZIndex = 512; StatusLbl.Parent = Top
+local StatusLbl = Instance.new("TextLabel"); StatusLbl.Size = UDim2.new(1,-412,1,0); StatusLbl.Position = UDim2.fromOffset(50,0); StatusLbl.BackgroundTransparency = 1; StatusLbl.Text = "lnq | catalog"; StatusLbl.TextColor3 = CurTheme.Text; StatusLbl.Font = Enum.Font.GothamBold; StatusLbl.TextSize = 11; StatusLbl.TextXAlignment = Enum.TextXAlignment.Left; StatusLbl.TextTruncate = Enum.TextTruncate.AtEnd; StatusLbl.ZIndex = 512; StatusLbl.Parent = Top
 local function topBtn(txt,w,ox,bg) local b = Instance.new("TextButton"); b.Size = UDim2.fromOffset(w,28); b.Position = UDim2.new(1,ox,0.5,-14); b.BackgroundColor3 = bg; b.Text = txt; b.TextColor3 = Color3.new(1,1,1); b.Font = Enum.Font.GothamBold; b.TextSize = 10; b.ZIndex = 515; b.Parent = Top; Instance.new("UICorner", b).CornerRadius = UDim.new(0,7); return b end
-local CfgBtn = topBtn("⚙",34,-242,Color3.fromRGB(76,88,116)); local ThemeBtn = topBtn("Dark",60,-202,Themes.Dark.Chip); local SyncBtn = topBtn("Sync",52,-136,Color3.fromRGB(36,130,82)); local ToAvtBtn = topBtn("AVT",66,-78,Themes.Dark.Accent)
+local StopBtn = topBtn("Tắt Anim",64,-402,Color3.fromRGB(70,78,96))
+local StripBtn = topBtn("Gỡ hết",56,-334,Color3.fromRGB(185,58,58))
+local CfgBtn = topBtn("⚙",34,-274,Color3.fromRGB(76,88,116))
+local ThemeBtn = topBtn(CurTheme.Label,74,-236,CurTheme.Chip)
+local SyncBtn = topBtn("Sync",50,-158,Color3.fromRGB(36,130,82))
+local ToAvtBtn = topBtn("AVT",58,-104,CurTheme.Accent)
+local CloseShopBtn = topBtn("X",32,-40,Color3.fromRGB(145,48,58))
 
 -- Tầng 2: Tìm kiếm, lọc giá & ép ID
 local FilterBar = Instance.new("Frame"); FilterBar.Size = UDim2.new(1,-16,0,34); FilterBar.Position = UDim2.fromOffset(8,52); FilterBar.BackgroundTransparency = 1; FilterBar.ZIndex = 510; FilterBar.Parent = Shop
-local function makeInput(ph,x,w) local tb = Instance.new("TextBox"); tb.Size = UDim2.fromOffset(w,30); tb.Position = UDim2.fromOffset(x,2); tb.BackgroundColor3 = Themes.Dark.Chip; tb.PlaceholderText = ph; tb.Text = ""; tb.TextColor3 = Themes.Dark.Text; tb.Font = Enum.Font.Gotham; tb.TextSize = 10; tb.ClearTextOnFocus = false; tb.ZIndex = 512; tb.Parent = FilterBar; Instance.new("UICorner", tb).CornerRadius = UDim.new(0,7); return tb end
+local function makeInput(ph,x,w) local tb = Instance.new("TextBox"); tb.Size = UDim2.fromOffset(w,30); tb.Position = UDim2.fromOffset(x,2); tb.BackgroundColor3 = CurTheme.Chip; tb.PlaceholderText = ph; tb.Text = ""; tb.TextColor3 = CurTheme.Text; tb.Font = Enum.Font.Gotham; tb.TextSize = 10; tb.ClearTextOnFocus = false; tb.ZIndex = 512; tb.Parent = FilterBar; Instance.new("UICorner", tb).CornerRadius = UDim.new(0,7); return tb end
 local SearchBox = makeInput("Tìm tên, ID...",0,204); local MinPriceBox = makeInput("Min",210,54); local MaxPriceBox = makeInput("Max",268,54)
 local function pBtn(txt,x,w,bg) local b = Instance.new("TextButton"); b.Size = UDim2.fromOffset(w,30); b.Position = UDim2.fromOffset(x,2); b.BackgroundColor3 = bg; b.Text = txt; b.TextColor3 = Color3.new(1,1,1); b.Font = Enum.Font.GothamBold; b.TextSize = 10; b.ZIndex = 512; b.Parent = FilterBar; Instance.new("UICorner", b).CornerRadius = UDim.new(0,7); return b end
-local FilterBtn = pBtn("Lọc",328,44,Themes.Dark.Accent); local FreeBtn = pBtn("0 R$",376,44,Color3.fromRGB(36,130,82)); local ClearPriceBtn = pBtn("Xóa",424,44,Color3.fromRGB(85,55,60)); local ApplyBtn = pBtn("Ép ID",474,190,Color3.fromRGB(42,118,148))
+local FilterBtn = pBtn("Lọc",328,44,CurTheme.Accent); local FreeBtn = pBtn("0 R$",376,44,Color3.fromRGB(36,130,82)); local ClearPriceBtn = pBtn("Xóa",424,44,Color3.fromRGB(85,55,60)); local ApplyBtn = pBtn("Ép ID",474,190,Color3.fromRGB(42,118,148))
 
 -- Tầng 3: Cột Tag trái + Sub-Tag + Grid
 local SubBar = Instance.new("ScrollingFrame"); SubBar.Size = UDim2.new(1,-148,0,28); SubBar.Position = UDim2.fromOffset(140,89); SubBar.BackgroundTransparency = 1; SubBar.ScrollBarThickness = 2; SubBar.ZIndex = 510; SubBar.Parent = Shop
 local SubLayout = Instance.new("UIListLayout", SubBar); SubLayout.FillDirection = Enum.FillDirection.Horizontal; SubLayout.Padding = UDim.new(0,6)
 SubLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() SubBar.CanvasSize = UDim2.new(0,SubLayout.AbsoluteContentSize.X+16,0,0) end)
 
-local SideCats = Instance.new("ScrollingFrame"); SideCats.Size = UDim2.new(0,126,1,-98); SideCats.Position = UDim2.fromOffset(8,90); SideCats.BackgroundColor3 = Themes.Dark.Top; SideCats.ScrollBarThickness = 3; SideCats.ZIndex = 510; SideCats.Parent = Shop; Instance.new("UICorner", SideCats).CornerRadius = UDim.new(0,10)
+local SideCats = Instance.new("ScrollingFrame"); SideCats.Size = UDim2.new(0,126,1,-98); SideCats.Position = UDim2.fromOffset(8,90); SideCats.BackgroundColor3 = CurTheme.Top; SideCats.ScrollBarThickness = 3; SideCats.ZIndex = 510; SideCats.Parent = Shop; Instance.new("UICorner", SideCats).CornerRadius = UDim.new(0,10)
 local SideLayout = Instance.new("UIListLayout", SideCats); SideLayout.Padding = UDim.new(0,4)
 SideLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() SideCats.CanvasSize = UDim2.new(0,0,0,SideLayout.AbsoluteContentSize.Y+10) end)
 
@@ -156,23 +186,43 @@ local GridLayout = Instance.new("UIGridLayout", Grid); GridLayout.CellSize = UDi
 GridLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() Grid.CanvasSize = UDim2.new(0,0,0,GridLayout.AbsoluteContentSize.Y+18) end)
 
 -- Modal Cài đặt kích thước (1 - 2000px)
-local CfgModal = Instance.new("Frame"); CfgModal.Size = UDim2.fromOffset(310,210); CfgModal.Position = UDim2.new(0.5,0,0.5,0); CfgModal.AnchorPoint = Vector2.new(0.5,0.5); CfgModal.BackgroundColor3 = Themes.Dark.Top; CfgModal.Visible = false; CfgModal.ZIndex = 820; CfgModal.Parent = Gui; Instance.new("UICorner", CfgModal).CornerRadius = UDim.new(0,12); Instance.new("UIStroke", CfgModal).Color = Themes.Dark.Accent
+local CfgModal = Instance.new("Frame"); CfgModal.Size = UDim2.fromOffset(310,210); CfgModal.Position = UDim2.new(0.5,0,0.5,0); CfgModal.AnchorPoint = Vector2.new(0.5,0.5); CfgModal.BackgroundColor3 = CurTheme.Top; CfgModal.Visible = false; CfgModal.ZIndex = 820; CfgModal.Parent = Gui; Instance.new("UICorner", CfgModal).CornerRadius = UDim.new(0,12); Instance.new("UIStroke", CfgModal).Color = CurTheme.Accent
 local CfgTitle = Instance.new("TextLabel"); CfgTitle.Size = UDim2.new(1,-16,0,28); CfgTitle.Position = UDim2.fromOffset(8,6); CfgTitle.BackgroundTransparency = 1; CfgTitle.Text = "⚙ Cài đặt kích cỡ (1 - 2000px)"; CfgTitle.TextColor3 = Color3.new(1,1,1); CfgTitle.Font = Enum.Font.GothamBold; CfgTitle.TextSize = 12; CfgTitle.ZIndex = 821; CfgTitle.Parent = CfgModal
-local WBox = Instance.new("TextBox"); WBox.Size = UDim2.fromOffset(136,32); WBox.Position = UDim2.fromOffset(14,44); WBox.BackgroundColor3 = Themes.Dark.Chip; WBox.Text = "680"; WBox.TextColor3 = Color3.new(1,1,1); WBox.Font = Enum.Font.GothamBold; WBox.TextSize = 12; WBox.ZIndex = 821; WBox.Parent = CfgModal; Instance.new("UICorner", WBox).CornerRadius = UDim.new(0,7)
-local HBox = Instance.new("TextBox"); HBox.Size = UDim2.fromOffset(136,32); HBox.Position = UDim2.fromOffset(160,44); HBox.BackgroundColor3 = Themes.Dark.Chip; HBox.Text = "430"; HBox.TextColor3 = Color3.new(1,1,1); HBox.Font = Enum.Font.GothamBold; HBox.TextSize = 12; HBox.ZIndex = 821; HBox.Parent = CfgModal; Instance.new("UICorner", HBox).CornerRadius = UDim.new(0,7)
-local SaveCfgBtn = Instance.new("TextButton"); SaveCfgBtn.Size = UDim2.fromOffset(136,34); SaveCfgBtn.Position = UDim2.fromOffset(14,92); SaveCfgBtn.BackgroundColor3 = Themes.Dark.Accent; SaveCfgBtn.Text = "Áp dụng"; SaveCfgBtn.TextColor3 = Color3.new(1,1,1); SaveCfgBtn.Font = Enum.Font.GothamBold; SaveCfgBtn.TextSize = 11; SaveCfgBtn.ZIndex = 821; SaveCfgBtn.Parent = CfgModal; Instance.new("UICorner", SaveCfgBtn).CornerRadius = UDim.new(0,8)
+local WBox = Instance.new("TextBox"); WBox.Size = UDim2.fromOffset(136,32); WBox.Position = UDim2.fromOffset(14,44); WBox.BackgroundColor3 = CurTheme.Chip; WBox.Text = "680"; WBox.TextColor3 = Color3.new(1,1,1); WBox.Font = Enum.Font.GothamBold; WBox.TextSize = 12; WBox.ZIndex = 821; WBox.Parent = CfgModal; Instance.new("UICorner", WBox).CornerRadius = UDim.new(0,7)
+local HBox = Instance.new("TextBox"); HBox.Size = UDim2.fromOffset(136,32); HBox.Position = UDim2.fromOffset(160,44); HBox.BackgroundColor3 = CurTheme.Chip; HBox.Text = "430"; HBox.TextColor3 = Color3.new(1,1,1); HBox.Font = Enum.Font.GothamBold; HBox.TextSize = 12; HBox.ZIndex = 821; HBox.Parent = CfgModal; Instance.new("UICorner", HBox).CornerRadius = UDim.new(0,7)
+local SaveCfgBtn = Instance.new("TextButton"); SaveCfgBtn.Size = UDim2.fromOffset(136,34); SaveCfgBtn.Position = UDim2.fromOffset(14,92); SaveCfgBtn.BackgroundColor3 = CurTheme.Accent; SaveCfgBtn.Text = "Áp dụng"; SaveCfgBtn.TextColor3 = Color3.new(1,1,1); SaveCfgBtn.Font = Enum.Font.GothamBold; SaveCfgBtn.TextSize = 11; SaveCfgBtn.ZIndex = 821; SaveCfgBtn.Parent = CfgModal; Instance.new("UICorner", SaveCfgBtn).CornerRadius = UDim.new(0,8)
 local AutoCfgBtn = Instance.new("TextButton"); AutoCfgBtn.Size = UDim2.fromOffset(136,34); AutoCfgBtn.Position = UDim2.fromOffset(160,92); AutoCfgBtn.BackgroundColor3 = Color3.fromRGB(36,130,82); AutoCfgBtn.Text = "Tự co Mobile"; AutoCfgBtn.TextColor3 = Color3.new(1,1,1); AutoCfgBtn.Font = Enum.Font.GothamBold; AutoCfgBtn.TextSize = 11; AutoCfgBtn.ZIndex = 821; AutoCfgBtn.Parent = CfgModal; Instance.new("UICorner", AutoCfgBtn).CornerRadius = UDim.new(0,8)
 local CloseCfgBtn = Instance.new("TextButton"); CloseCfgBtn.Size = UDim2.new(1,-28,0,32); CloseCfgBtn.Position = UDim2.fromOffset(14,142); CloseCfgBtn.BackgroundColor3 = Color3.fromRGB(70,78,96); CloseCfgBtn.Text = "Đóng"; CloseCfgBtn.TextColor3 = Color3.new(1,1,1); CloseCfgBtn.Font = Enum.Font.GothamBold; CloseCfgBtn.TextSize = 11; CloseCfgBtn.ZIndex = 821; CloseCfgBtn.Parent = CfgModal; Instance.new("UICorner", CloseCfgBtn).CornerRadius = UDim.new(0,8)
 
--- Modal Xem trước & Chọn từng món
-local PrevModal = Instance.new("Frame"); PrevModal.Size = UDim2.fromOffset(360,330); PrevModal.Position = UDim2.new(0.5,0,0.5,0); PrevModal.AnchorPoint = Vector2.new(0.5,0.5); PrevModal.BackgroundColor3 = Themes.Dark.Top; PrevModal.Visible = false; PrevModal.ZIndex = 850; PrevModal.Parent = Gui; Instance.new("UICorner", PrevModal).CornerRadius = UDim.new(0,12); Instance.new("UIStroke", PrevModal).Color = Themes.Dark.Accent
-local PrevImg = Instance.new("ImageLabel"); PrevImg.Size = UDim2.fromOffset(82,82); PrevImg.Position = UDim2.fromOffset(12,12); PrevImg.BackgroundColor3 = Themes.Dark.Chip; PrevImg.ScaleType = Enum.ScaleType.Fit; PrevImg.ZIndex = 851; PrevImg.Parent = PrevModal; Instance.new("UICorner", PrevImg).CornerRadius = UDim.new(0,10)
-local PrevTitle = Instance.new("TextLabel"); PrevTitle.Size = UDim2.new(1,-112,0,46); PrevTitle.Position = UDim2.fromOffset(104,12); PrevTitle.BackgroundTransparency = 1; PrevTitle.Text = "Xem trước"; PrevTitle.TextColor3 = Color3.new(1,1,1); PrevTitle.Font = Enum.Font.GothamBold; PrevTitle.TextSize = 12; PrevTitle.TextWrapped = true; PrevTitle.TextXAlignment = Enum.TextXAlignment.Left; PrevTitle.ZIndex = 851; PrevTitle.Parent = PrevModal
-local PrevAllBtn = Instance.new("TextButton"); PrevAllBtn.Size = UDim2.fromOffset(118,30); PrevAllBtn.Position = UDim2.fromOffset(104,64); PrevAllBtn.BackgroundColor3 = Themes.Dark.Accent; PrevAllBtn.Text = "Mặc tất cả"; PrevAllBtn.TextColor3 = Color3.new(1,1,1); PrevAllBtn.Font = Enum.Font.GothamBold; PrevAllBtn.TextSize = 10; PrevAllBtn.ZIndex = 851; PrevAllBtn.Parent = PrevModal; Instance.new("UICorner", PrevAllBtn).CornerRadius = UDim.new(0,7)
-local PrevCloseBtn = Instance.new("TextButton"); PrevCloseBtn.Size = UDim2.fromOffset(74,30); PrevCloseBtn.Position = UDim2.fromOffset(228,64); PrevCloseBtn.BackgroundColor3 = Color3.fromRGB(185,58,58); PrevCloseBtn.Text = "Đóng"; PrevCloseBtn.TextColor3 = Color3.new(1,1,1); PrevCloseBtn.Font = Enum.Font.GothamBold; PrevCloseBtn.TextSize = 10; PrevCloseBtn.ZIndex = 851; PrevCloseBtn.Parent = PrevModal; Instance.new("UICorner", PrevCloseBtn).CornerRadius = UDim.new(0,7)
-local PrevList = Instance.new("ScrollingFrame"); PrevList.Size = UDim2.new(1,-24,1,-114); PrevList.Position = UDim2.fromOffset(12,102); PrevList.BackgroundColor3 = Themes.Dark.Bg; PrevList.ScrollBarThickness = 4; PrevList.ZIndex = 851; PrevList.Parent = PrevModal; Instance.new("UICorner", PrevList).CornerRadius = UDim.new(0,8)
-local PrevLayout = Instance.new("UIListLayout", PrevList); PrevLayout.Padding = UDim.new(0,6)
-PrevLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() PrevList.CanvasSize = UDim2.new(0,0,0,PrevLayout.AbsoluteContentSize.Y+10) end)
+-- Modal Mod từng bộ phận VIP Body
+local BodyModal = Instance.new("Frame"); BodyModal.Size = UDim2.fromOffset(370,335); BodyModal.Position = UDim2.new(0.5,0,0.5,0); BodyModal.AnchorPoint = Vector2.new(0.5,0.5); BodyModal.BackgroundColor3 = CurTheme.Top; BodyModal.Visible = false; BodyModal.ZIndex = 860; BodyModal.Parent = Gui; Instance.new("UICorner", BodyModal).CornerRadius = UDim.new(0,12); Instance.new("UIStroke", BodyModal).Color = CurTheme.Accent
+local BodyImg = Instance.new("ImageLabel"); BodyImg.Size = UDim2.fromOffset(78,78); BodyImg.Position = UDim2.fromOffset(12,12); BodyImg.BackgroundColor3 = CurTheme.Chip; BodyImg.ScaleType = Enum.ScaleType.Fit; BodyImg.ZIndex = 861; BodyImg.Parent = BodyModal; Instance.new("UICorner", BodyImg).CornerRadius = UDim.new(0,10)
+local BodyTitle = Instance.new("TextLabel"); BodyTitle.Size = UDim2.new(1,-110,0,42); BodyTitle.Position = UDim2.fromOffset(100,12); BodyTitle.BackgroundTransparency = 1; BodyTitle.Text = "Body Parts"; BodyTitle.TextColor3 = Color3.new(1,1,1); BodyTitle.Font = Enum.Font.GothamBold; BodyTitle.TextSize = 12; BodyTitle.TextXAlignment = Enum.TextXAlignment.Left; BodyTitle.ZIndex = 861; BodyTitle.Parent = BodyModal
+local BodyAllBtn = Instance.new("TextButton"); BodyAllBtn.Size = UDim2.fromOffset(124,30); BodyAllBtn.Position = UDim2.fromOffset(100,60); BodyAllBtn.BackgroundColor3 = CurTheme.Accent; BodyAllBtn.Text = "Mặc cả bộ"; BodyAllBtn.TextColor3 = Color3.new(1,1,1); BodyAllBtn.Font = Enum.Font.GothamBold; BodyAllBtn.TextSize = 10; BodyAllBtn.ZIndex = 861; BodyAllBtn.Parent = BodyModal; Instance.new("UICorner", BodyAllBtn).CornerRadius = UDim.new(0,7)
+local BodyCloseBtn = Instance.new("TextButton"); BodyCloseBtn.Size = UDim2.fromOffset(76,30); BodyCloseBtn.Position = UDim2.fromOffset(232,60); BodyCloseBtn.BackgroundColor3 = Color3.fromRGB(185,58,58); BodyCloseBtn.Text = "Đóng"; BodyCloseBtn.TextColor3 = Color3.new(1,1,1); BodyCloseBtn.Font = Enum.Font.GothamBold; BodyCloseBtn.TextSize = 10; BodyCloseBtn.ZIndex = 861; BodyCloseBtn.Parent = BodyModal; Instance.new("UICorner", BodyCloseBtn).CornerRadius = UDim.new(0,7)
+local BodyList = Instance.new("ScrollingFrame"); BodyList.Size = UDim2.new(1,-24,1,-112); BodyList.Position = UDim2.fromOffset(12,100); BodyList.BackgroundColor3 = CurTheme.Bg; BodyList.ScrollBarThickness = 4; BodyList.ZIndex = 861; BodyList.Parent = BodyModal; Instance.new("UICorner", BodyList).CornerRadius = UDim.new(0,8)
+local BodyLayout = Instance.new("UIListLayout", BodyList); BodyLayout.Padding = UDim.new(0,6)
+BodyLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() BodyList.CanvasSize = UDim2.new(0,0,0,BodyLayout.AbsoluteContentSize.Y+10) end)
+
+local function ApplyTheme(t)
+	CurTheme = t
+	Shop.BackgroundColor3 = t.Bg; ShopStroke.Color = t.Stroke
+	ShopGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, t.Bg), ColorSequenceKeypoint.new(0.5, t.Top), ColorSequenceKeypoint.new(1, t.Bg) })
+	Top.BackgroundColor3 = t.Top; SideCats.BackgroundColor3 = t.Top
+	AvtStroke.Color = t.Accent; AvtBadge.Text = t.Icon; AvtBadge.BackgroundColor3 = t.Top
+	ThemeBtn.Text = t.Label; ThemeBtn.BackgroundColor3 = t.Chip
+	FilterBtn.BackgroundColor3 = t.Accent; ToAvtBtn.BackgroundColor3 = t.Accent
+	SearchBox.BackgroundColor3 = t.Chip; MinPriceBox.BackgroundColor3 = t.Chip; MaxPriceBox.BackgroundColor3 = t.Chip
+	IntroStroke.Color = t.Accent; LoadBar.BackgroundColor3 = t.Accent
+	StatusLbl.Text = string.format("lnq | catalog • %s", t.Label)
+end
+
+local fxPhase = 0
+RunService.RenderStepped:Connect(function(dt)
+	fxPhase += dt * (CurTheme.Fx == "bolt" and 3.4 or 1.4)
+	if IntroScreen.Visible then IntroGrad.Rotation = (fxPhase * 45) % 360 end
+	if Shop.Visible then ShopGrad.Rotation = (fxPhase * 28) % 360 end
+end)
 
 local function ApplyAutoMobileScale(customW, customH)
 	local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280,720)
@@ -183,12 +233,24 @@ local function ApplyAutoMobileScale(customW, customH)
 	ShopScale.Scale = math.clamp(fit, 0.25, 1.25)
 end
 
+local function SetShopVisible(open)
+	if open then
+		ApplyAutoMobileScale(WBox.Text, HBox.Text)
+		Shop.Visible = true
+		local targetScale = ShopScale.Scale
+		ShopScale.Scale = math.max(0.1, targetScale * 0.88)
+		pcall(function() TweenService:Create(ShopScale, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = targetScale }):Play() end)
+	else
+		Shop.Visible = false; CfgModal.Visible = false; BodyModal.Visible = false
+	end
+end
+
 local function bindDragSmooth(frame, handle, getScale)
-	local dragging, activeInput = false, nil
+	local dragging, activeInput, moved = false, nil, false
 	local startPos, originOffset = Vector2.zero, Vector2.zero
 	handle.InputBegan:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			dragging = true; activeInput = inp
+			dragging = true; activeInput = inp; moved = false
 			startPos = Vector2.new(inp.Position.X, inp.Position.Y)
 			originOffset = Vector2.new(frame.Position.X.Offset, frame.Position.Y.Offset)
 		end
@@ -196,34 +258,37 @@ local function bindDragSmooth(frame, handle, getScale)
 	UserInputService.InputChanged:Connect(function(inp)
 		if not dragging or inp ~= activeInput then return end
 		if inp.UserInputType ~= Enum.UserInputType.MouseMovement and inp.UserInputType ~= Enum.UserInputType.Touch then return end
+		local cur = Vector2.new(inp.Position.X, inp.Position.Y)
+		if (cur - startPos).Magnitude > 8 then moved = true end
 		local scale = (getScale and getScale()) or 1; if scale <= 0.05 then scale = 1 end
-		local dx = (inp.Position.X - startPos.X) / scale; local dy = (inp.Position.Y - startPos.Y) / scale
+		local dx = (cur.X - startPos.X) / scale; local dy = (cur.Y - startPos.Y) / scale
 		local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280,720)
 		local fw = frame.Size.X.Offset * scale; local fh = frame.Size.Y.Offset * scale
 		local minX = -vp.X * 0.5 + fw * 0.5; local maxX = vp.X * 0.5 - fw * 0.5
 		local minY = -vp.Y * 0.5 + fh * 0.5; local maxY = vp.Y * 0.5 - fh * 0.5
 		frame.Position = UDim2.new(0.5, math.clamp(originOffset.X + dx, minX, math.max(minX, maxX)), 0.5, math.clamp(originOffset.Y + dy, minY, math.max(minY, maxY)))
-		if frame == AvtBtn then
-			MiniDock.Position = UDim2.fromOffset(math.max(8, frame.AbsolutePosition.X - MiniDock.AbsoluteSize.X - 8), frame.AbsolutePosition.Y + 4)
+	end)
+	UserInputService.InputEnded:Connect(function(inp)
+		if inp == activeInput then
+			dragging = false; activeInput = nil
+			if frame == AvtBtn and not moved then SetShopVisible(not Shop.Visible) end
 		end
 	end)
-	UserInputService.InputEnded:Connect(function(inp) if inp == activeInput then dragging = false; activeInput = nil end end)
 end
 bindDragSmooth(AvtBtn, AvtBtn, function() return 1 end)
 bindDragSmooth(Shop, Top, function() return ShopScale.Scale end)
 bindDragSmooth(CfgModal, CfgTitle, function() return 1 end)
-bindDragSmooth(PrevModal, PrevTitle, function() return 1 end)
+bindDragSmooth(BodyModal, BodyTitle, function() return 1 end)
 
-local CurrentTab, CurrentSubKw, CurrentSlot = "Animations", "", "all"
+local CurrentTab, CurrentSubKw = "All", ""
 local MinPrice, MaxPrice = nil, nil
 local Session, Pages, Loading, HasMore, LoadedCount, EmptyRetries = 0, nil, false, true, 0, 0
 local ScrollCooldown, SyncEnabled = 0.35, true
 local LastScroll = 0
-local ListFiltered, ListCursor, ListLoading = {}, 0, false
-local LastAnimItem = nil
-local Seen, AssetIds, FavItems, AnimBackup, EmoteTracks = {}, {}, {}, {}, {}
-local AssetCache, DescCache, EmoteCache = {}, {}, {}
-local ThemeOrder = { "Dark", "Tet", "Halloween", "Noel" }; local ThemeIdx = 1; local CurTheme = Themes.Dark
+local LastAnimPack, LastBodyPack = nil, nil
+local Seen, AssetIds, AnimBackup, EmoteTracks = {}, {}, {}, {}
+local AssetCache, EmoteCache, BundlePartsCache = {}, {}, {}
+local BodySlots = { "Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
 
 local function SafeEnum(enumType, names) if not names then return nil end; local t = {}; for _, n in ipairs(names) do local ok, v = pcall(function() return enumType[n] end); if ok and v then table.insert(t, v) end end; return #t > 0 and t or nil end
 local function GetCharHum() local c = LocalPlayer.Character; local h = c and c:FindFirstChildOfClass("Humanoid"); if not c or not h or h.Health <= 0 then return nil, nil end; return c, h end
@@ -231,10 +296,10 @@ local function GetAnimator(hum) local a = hum:FindFirstChildOfClass("Animator");
 
 local function BindThumb(img, id, isBundle)
 	local n = tonumber(id) or 0; if n <= 0 then img.Image = AvatarUrl(LocalPlayer.UserId, 150); return end
-	local t1 = isBundle and "BundleThumbnail" or "Asset"; local t2 = isBundle and "Asset" or "BundleThumbnail"
-	local urls = { string.format("rbxthumb://type=%s&id=%d&w=420&h=420", t1, n), string.format("rbxthumb://type=%s&id=%d&w=150&h=150", t1, n), string.format("rbxthumb://type=%s&id=%d&w=150&h=150", t2, n), AvatarUrl(LocalPlayer.UserId, 150) }
-	local i = 1; img.Image = urls[1]
-	img:GetPropertyChangedSignal("IsLoaded"):Connect(function() if not img.IsLoaded and i < #urls then i += 1; img.Image = urls[i] end end)
+	local primary = isBundle and "BundleThumbnail" or "Asset"; local fallback = isBundle and "Asset" or "BundleThumbnail"
+	local urls = { string.format("rbxthumb://type=%s&id=%d&w=420&h=420", primary, n), string.format("rbxthumb://type=%s&id=%d&w=150&h=150", primary, n), string.format("rbxthumb://type=%s&id=%d&w=150&h=150", fallback, n), AvatarUrl(LocalPlayer.UserId, 150) }
+	local idx = 1; img.Image = urls[1]
+	img:GetPropertyChangedSignal("IsLoaded"):Connect(function() if not img.IsLoaded and idx < #urls then idx += 1; img.Image = urls[idx] end end)
 end
 
 local function LoadObjects(id)
@@ -281,31 +346,86 @@ local function ApplyAssetId(id, skipSync)
 	return applied
 end
 
-local function ApplyAnimSlots(map, onlySlot)
-	local char, hum = GetCharHum(); if not char or not hum then return false end
-	local animate = char:FindFirstChild("Animate"); if not animate then return false end
-	map = map or BundleSlotMaps[616006778]
-	if next(AnimBackup) == nil then for _, f in ipairs(animate:GetChildren()) do if f:IsA("Folder") then AnimBackup[f.Name] = {}; for _, a in ipairs(f:GetChildren()) do if a:IsA("Animation") then AnimBackup[f.Name][a.Name] = a.AnimationId end end end end end
-	local appliedAny = false
-	for slot, uri in pairs(map) do
-		if slot ~= "name" and (not onlySlot or onlySlot == "all" or onlySlot == slot) then
-			local folder = animate:FindFirstChild(slot)
-			if folder and type(uri) == "string" and uri ~= "" then for _, ch in ipairs(folder:GetDescendants()) do if ch:IsA("Animation") then ch.AnimationId = uri; appliedAny = true end end end
+local function ResolveBodyParts(pack)
+	local bId = tonumber(pack.BundleId or pack.Id) or 0
+	if BundlePartsCache[bId] then return BundlePartsCache[bId] end
+	local result = {}; for _, slot in ipairs(BodySlots) do result[slot] = (pack.FallbackParts and pack.FallbackParts[slot]) or 0 end
+	if bId > 0 then
+		local ok, desc = pcall(function() return Players:GetHumanoidDescriptionFromBundle(bId) end)
+		if ok and desc then
+			for _, slot in ipairs(BodySlots) do
+				local okP, val = pcall(function() return desc[slot] end)
+				if okP and type(val) == "number" and val > 0 then result[slot] = val end
+			end
 		end
 	end
-	if appliedAny then LastAnimItem = { Map = map, Slot = onlySlot or "all" }; pcall(function() animate.Disabled = true; task.wait(0.05); animate.Disabled = false; hum:ChangeState(Enum.HumanoidStateType.Landed) end) end
+	BundlePartsCache[bId] = result; return result
+end
+
+local function ApplyBodyPack(pack, onlySlot)
+	local char, hum = GetCharHum(); if not char or not hum then return false end
+	local parts = ResolveBodyParts(pack)
+	local okDesc, desc = pcall(function() return hum:GetAppliedDescription() end)
+	if okDesc and desc then
+		local changed = false
+		for _, slot in ipairs(BodySlots) do
+			if not onlySlot or onlySlot == slot then
+				local pid = tonumber(parts[slot]) or 0
+				if pid > 0 then pcall(function() desc[slot] = pid; changed = true end) end
+			end
+		end
+		if changed then
+			local okApply = pcall(function() if hum.ApplyDescriptionClientServer then hum:ApplyDescriptionClientServer(desc) else hum:ApplyDescription(desc) end end)
+			if okApply then LastBodyPack = { Pack = pack, Slot = onlySlot }; BroadcastPeer(); return true end
+		end
+	end
+	local appliedAny = false
+	for _, slot in ipairs(BodySlots) do
+		if not onlySlot or onlySlot == slot then
+			local pid = tonumber(parts[slot]) or 0
+			if pid > 0 and ApplyAssetId(pid, true) then appliedAny = true end
+		end
+	end
+	if appliedAny then LastBodyPack = { Pack = pack, Slot = onlySlot }; BroadcastPeer() end
 	return appliedAny
 end
 
-local function ApplyBodyParts(item, onlyPart)
-	local appliedAny = false
-	if item.Parts then for partName, partId in pairs(item.Parts) do if (not onlyPart or onlyPart == partName) and tonumber(partId) and tonumber(partId) > 0 and ApplyAssetId(tonumber(partId), true) then appliedAny = true end end end
-	if not onlyPart and item.BundleId and tonumber(item.BundleId) > 0 then
-		local desc = DescCache[item.BundleId]
-		if desc == nil then local ok, d = pcall(function() return Players:GetHumanoidDescriptionFromBundle(item.BundleId) end); desc = (ok and d) and d or false; DescCache[item.BundleId] = desc end
-		if desc then for _, prop in ipairs({ "Head","Torso","LeftArm","RightArm","LeftLeg","RightLeg" }) do local ok, v = pcall(function() return desc[prop] end); if ok and type(v) == "number" and v > 0 and ApplyAssetId(v, true) then appliedAny = true end end end
+local BodyConn = nil
+local function OpenBodyModal(pack)
+	if BodyConn then BodyConn:Disconnect(); BodyConn = nil end
+	for _, ch in ipairs(BodyList:GetChildren()) do if ch:IsA("Frame") then ch:Destroy() end end
+	BodyTitle.Text = string.format("%s (Bundle %d)", pack.Name, tonumber(pack.BundleId or pack.Id) or 0)
+	BindThumb(BodyImg, pack.ThumbId or pack.Id, true); BodyModal.Visible = true
+	local parts = ResolveBodyParts(pack)
+	BodyConn = BodyAllBtn.MouseButton1Click:Connect(function() StatusLbl.Text = (ApplyBodyPack(pack, nil) and "Đã mod cả bộ: " or "Lỗi/bị chặn mod: ") .. pack.Name end)
+	for _, slot in ipairs(BodySlots) do
+		local pid = tonumber(parts[slot]) or 0
+		local row = Instance.new("Frame"); row.Size = UDim2.new(1,-8,0,34); row.BackgroundColor3 = CurTheme.Card; row.ZIndex = 862; row.Parent = BodyList; Instance.new("UICorner", row).CornerRadius = UDim.new(0,7)
+		local l = Instance.new("TextLabel"); l.Size = UDim2.new(1,-96,1,0); l.Position = UDim2.fromOffset(8,0); l.BackgroundTransparency = 1; l.Text = string.format("%s • ID: %d", slot, pid); l.TextColor3 = CurTheme.Text; l.Font = Enum.Font.GothamBold; l.TextSize = 10; l.TextXAlignment = Enum.TextXAlignment.Left; l.ZIndex = 863; l.Parent = row
+		local b = Instance.new("TextButton"); b.Size = UDim2.fromOffset(78,24); b.Position = UDim2.new(1,-84,0.5,-12); b.BackgroundColor3 = pid > 0 and CurTheme.Accent or Color3.fromRGB(70,78,96); b.Text = pid > 0 and "Mod phần" or "Trống"; b.TextColor3 = Color3.new(1,1,1); b.Font = Enum.Font.GothamBold; b.TextSize = 10; b.ZIndex = 863; b.Parent = row; Instance.new("UICorner", b).CornerRadius = UDim.new(0,6)
+		b.MouseButton1Click:Connect(function()
+			if pid <= 0 then StatusLbl.Text = slot .. " không có ID trong gói này"; return end
+			StatusLbl.Text = (ApplyBodyPack(pack, slot) and "Đã mod " or "Lỗi mod ") .. slot .. " (" .. pid .. ")"
+		end)
 	end
-	if appliedAny then BroadcastPeer() end
+end
+BodyCloseBtn.MouseButton1Click:Connect(function() BodyModal.Visible = false end)
+
+local function ApplyAnimPack(map)
+	local char, hum = GetCharHum(); if not char or not hum then return false end
+	local animate = char:FindFirstChild("Animate"); if not animate then return false end
+	map = map or AnimPacks[1]
+	if next(AnimBackup) == nil then
+		for _, f in ipairs(animate:GetChildren()) do if f:IsA("Folder") then AnimBackup[f.Name] = {}; for _, a in ipairs(f:GetChildren()) do if a:IsA("Animation") then AnimBackup[f.Name][a.Name] = a.AnimationId end end end end
+	end
+	local appliedAny = false
+	for slot, uri in pairs(map) do
+		if slot ~= "id" and slot ~= "name" and type(uri) == "string" and uri ~= "" then
+			local folder = animate:FindFirstChild(slot)
+			if folder then for _, ch in ipairs(folder:GetDescendants()) do if ch:IsA("Animation") then ch.AnimationId = uri; appliedAny = true end end end
+		end
+	end
+	if appliedAny then LastAnimPack = map; pcall(function() animate.Disabled = true; task.wait(0.05); animate.Disabled = false; hum:ChangeState(Enum.HumanoidStateType.Landed) end) end
 	return appliedAny
 end
 
@@ -334,29 +454,6 @@ local function PlayEmote(id)
 	return nativeOk == true
 end
 
-local PrevConn = nil
-local function OpenPreviewModal(item)
-	if PrevConn then PrevConn:Disconnect(); PrevConn = nil end
-	for _, ch in ipairs(PrevList:GetChildren()) do if ch:IsA("Frame") then ch:Destroy() end end
-	PrevTitle.Text = tostring(item.Name or ("ID " .. tostring(item.Id)))
-	BindThumb(PrevImg, item.ThumbId or item.Id, item.ThumbBundle == true or item.ItemType == "Bundle")
-	PrevModal.Visible = true
-	local function addRow(label, onApply)
-		local row = Instance.new("Frame"); row.Size = UDim2.new(1,-8,0,34); row.BackgroundColor3 = CurTheme.Card; row.ZIndex = 852; row.Parent = PrevList; Instance.new("UICorner", row).CornerRadius = UDim.new(0,7)
-		local l = Instance.new("TextLabel"); l.Size = UDim2.new(1,-96,1,0); l.Position = UDim2.fromOffset(8,0); l.BackgroundTransparency = 1; l.Text = label; l.TextColor3 = CurTheme.Text; l.Font = Enum.Font.GothamBold; l.TextSize = 10; l.TextXAlignment = Enum.TextXAlignment.Left; l.ZIndex = 853; l.Parent = row
-		local b = Instance.new("TextButton"); b.Size = UDim2.fromOffset(78,24); b.Position = UDim2.new(1,-84,0.5,-12); b.BackgroundColor3 = CurTheme.Accent; b.Text = "Mặc món"; b.TextColor3 = Color3.new(1,1,1); b.Font = Enum.Font.GothamBold; b.TextSize = 10; b.ZIndex = 853; b.Parent = row; Instance.new("UICorner", b).CornerRadius = UDim.new(0,6)
-		b.MouseButton1Click:Connect(function() local ok = onApply(); StatusLbl.Text = (ok and "Đã áp dụng: " or "Lỗi: ") .. label end)
-	end
-	if item.Kind == "Animation" then
-		PrevConn = PrevAllBtn.MouseButton1Click:Connect(function() ApplyAnimSlots(item.Map, "all"); StatusLbl.Text = "Đã mặc đủ 7 slot Anim" end)
-		for _, slot in ipairs({ "idle","walk","run","jump","fall","climb","swim" }) do addRow(string.format("%s (%s)", slot:upper(), tostring(item.Map and item.Map[slot] or "")), function() return ApplyAnimSlots(item.Map, slot) end) end
-	elseif item.Kind == "BodyParts" then
-		PrevConn = PrevAllBtn.MouseButton1Click:Connect(function() ApplyBodyParts(item, nil); StatusLbl.Text = "Đã mặc toàn bộ thân thể" end)
-		for _, part in ipairs({ "Head","Torso","LeftArm","RightArm","LeftLeg","RightLeg" }) do local pid = item.Parts and item.Parts[part] or 0; addRow(string.format("%s • ID: %d", part, tonumber(pid) or 0), function() return ApplyBodyParts(item, part) end) end
-	end
-end
-PrevCloseBtn.MouseButton1Click:Connect(function() PrevModal.Visible = false end)
-
 local function PassPrice(p) if MinPrice == nil and MaxPrice == nil then return true end; local n = tonumber(p); if n == nil then return false end; return (not MinPrice or n >= MinPrice) and (not MaxPrice or n <= MaxPrice) end
 local function ClearGrid() for _, ch in ipairs(Grid:GetChildren()) do if ch:IsA("Frame") then ch:Destroy() end end; table.clear(Seen); LoadedCount = 0 end
 
@@ -366,38 +463,28 @@ local function AddCard(item)
 	local key = item.Key or (tostring(item.Kind or "Asset") .. "_" .. id .. "_" .. tostring(item.Name or ""))
 	if item.Kind ~= "WornRemove" and Seen[key] then return end
 	Seen[key] = true; LoadedCount += 1
-	local isBundle = (item.ThumbBundle == true) or (item.ItemType == "Bundle" and item.Kind ~= "Animation")
+	local isBundle = (item.ThumbBundle == true) or (item.ItemType == "Bundle")
 	local card = Instance.new("Frame"); card.BackgroundColor3 = CurTheme.Card; card.BorderSizePixel = 0; card.ZIndex = 512; card.Parent = Grid; Instance.new("UICorner", card).CornerRadius = UDim.new(0,10)
 	local img = Instance.new("ImageLabel"); img.Size = UDim2.new(1,-12,0,86); img.Position = UDim2.fromOffset(6,6); img.BackgroundColor3 = CurTheme.Chip; img.ScaleType = Enum.ScaleType.Fit; img.ZIndex = 513; img.Parent = card; Instance.new("UICorner", img).CornerRadius = UDim.new(0,8); BindThumb(img, item.ThumbId or id, isBundle)
-	local pTxt = (item.Price == 0) and "FREE" or (item.Price and ("R$ " .. item.Price) or (isBundle and "Bundle" or "Item"))
+	local pTxt = (item.Kind == "BodyParts") and "BODY" or ((item.Kind == "Animation") and "PACK" or ((item.Price == 0) and "FREE" or (item.Price and ("R$ " .. item.Price) or (isBundle and "Bundle" or "Item"))))
 	local pLbl = Instance.new("TextLabel"); pLbl.Size = UDim2.new(1,-12,0,15); pLbl.Position = UDim2.fromOffset(6,94); pLbl.BackgroundTransparency = 1; pLbl.Text = pTxt; pLbl.TextColor3 = CurTheme.Sub; pLbl.Font = Enum.Font.GothamBold; pLbl.TextSize = 9; pLbl.TextXAlignment = Enum.TextXAlignment.Left; pLbl.ZIndex = 513; pLbl.Parent = card
 	local nLbl = Instance.new("TextLabel"); nLbl.Size = UDim2.new(1,-10,0,28); nLbl.Position = UDim2.fromOffset(5,109); nLbl.BackgroundTransparency = 1; nLbl.Text = tostring(item.Name or ("ID " .. id)); nLbl.TextColor3 = CurTheme.Text; nLbl.Font = Enum.Font.GothamSemibold; nLbl.TextSize = 9; nLbl.TextWrapped = true; nLbl.ZIndex = 513; nLbl.Parent = card
-	local wear = Instance.new("TextButton"); wear.Size = UDim2.new(0.72,-8,0,24); wear.Position = UDim2.new(0,6,1,-29); wear.BackgroundColor3 = CurTheme.Accent; wear.Text = (item.Kind == "WornRemove") and "Gỡ" or ((item.Kind == "Animation" or item.Kind == "BodyParts") and "Xem/Mặc" or "Mặc"); wear.TextColor3 = Color3.new(1,1,1); wear.Font = Enum.Font.GothamBold; wear.TextSize = 9; wear.ZIndex = 514; wear.Parent = card; Instance.new("UICorner", wear).CornerRadius = UDim.new(0,6)
-	local fav = Instance.new("TextButton"); fav.Size = UDim2.new(0.28,-4,0,24); fav.Position = UDim2.new(0.72,0,1,-29); local isFav = FavItems[id] ~= nil; fav.BackgroundColor3 = isFav and Color3.fromRGB(215,165,35) or CurTheme.Chip; fav.Text = isFav and "★" or "☆"; fav.TextColor3 = Color3.new(1,1,1); fav.Font = Enum.Font.GothamBold; fav.TextSize = 11; fav.ZIndex = 514; fav.Parent = card; Instance.new("UICorner", fav).CornerRadius = UDim.new(0,6)
-	fav.MouseButton1Click:Connect(function() if id <= 0 then return end; if FavItems[id] then FavItems[id] = nil; fav.Text = "☆"; fav.BackgroundColor3 = CurTheme.Chip else FavItems[id] = { Id = id, Name = item.Name, ItemType = item.ItemType, Kind = item.Kind, Price = item.Price }; fav.Text = "★"; fav.BackgroundColor3 = Color3.fromRGB(215,165,35) end end)
+	local wear = Instance.new("TextButton"); wear.Size = UDim2.new(0.72,-8,0,24); wear.Position = UDim2.new(0,6,1,-29); wear.BackgroundColor3 = CurTheme.Accent; wear.Text = (item.Kind == "WornRemove") and "Gỡ" or ((item.Kind == "BodyParts") and "Mod phần" or ((item.Kind == "Animation") and "Dùng bộ" or "Mặc")); wear.TextColor3 = Color3.new(1,1,1); wear.Font = Enum.Font.GothamBold; wear.TextSize = 9; wear.ZIndex = 514; wear.Parent = card; Instance.new("UICorner", wear).CornerRadius = UDim.new(0,6)
+	local favKey = tostring(key)
+	local fav = Instance.new("TextButton"); fav.Size = UDim2.new(0.28,-4,0,24); fav.Position = UDim2.new(0.72,0,1,-29); local isFav = FavItems[favKey] ~= nil; fav.BackgroundColor3 = isFav and Color3.fromRGB(215,165,35) or CurTheme.Chip; fav.Text = isFav and "★" or "☆"; fav.TextColor3 = Color3.new(1,1,1); fav.Font = Enum.Font.GothamBold; fav.TextSize = 11; fav.ZIndex = 514; fav.Parent = card; Instance.new("UICorner", fav).CornerRadius = UDim.new(0,6)
+	fav.MouseButton1Click:Connect(function()
+		if id <= 0 then return end
+		if FavItems[favKey] then FavItems[favKey] = nil; fav.Text = "☆"; fav.BackgroundColor3 = CurTheme.Chip; StatusLbl.Text = "Đã bỏ ưa thích: " .. tostring(item.Name)
+		else FavItems[favKey] = { Key = favKey, Id = id, ThumbId = item.ThumbId or id, ThumbBundle = isBundle, Name = item.Name, ItemType = item.ItemType, Kind = item.Kind, Price = item.Price, Map = item.Map, FallbackParts = item.FallbackParts }; fav.Text = "★"; fav.BackgroundColor3 = Color3.fromRGB(215,165,35); StatusLbl.Text = "Đã lưu ưa thích: " .. tostring(item.Name) end
+		SaveFavFile(FavItems)
+	end)
 	wear.MouseButton1Click:Connect(function()
 		if item.Kind == "WornRemove" and item.Ref then pcall(function() AssetIds[item.Ref] = nil; item.Ref:Destroy() end); BroadcastPeer(); return end
-		if item.Kind == "Animation" or item.Kind == "BodyParts" then OpenPreviewModal(item)
+		if item.Kind == "BodyParts" then OpenBodyModal(item)
+		elseif item.Kind == "Animation" then StatusLbl.Text = (ApplyAnimPack(item.Map) and "Đã áp dụng trọn bộ Anim: " or "Lỗi Anim: ") .. tostring(item.Name)
 		elseif item.Kind == "Emote" then StatusLbl.Text = (PlayEmote(id) and "Đang chạy Emote: " or "Lỗi Emote: ") .. tostring(item.Name)
 		else StatusLbl.Text = (ApplyAssetId(id) and "Đang mặc: " or "Lỗi mặc: ") .. tostring(item.Name) end
 	end)
-end
-
-local function PrepareList(src, kw, slotFilter)
-	table.clear(ListFiltered); ListCursor = 0; local q = string.lower(kw or "")
-	for _, it in ipairs(src) do
-		local slotOk = (not slotFilter) or (slotFilter == "all") or (slotFilter == "") or (it.Slot == slotFilter) or (string.find(string.lower(it.Name), slotFilter, 1, true) ~= nil)
-		local nameOk = (q == "") or (string.find(string.lower(it.Name), q, 1, true) ~= nil)
-		if slotOk and nameOk then table.insert(ListFiltered, it) end
-	end
-end
-
-local function LoadNext30()
-	if ListLoading or ListCursor >= #ListFiltered then return 0 end
-	ListLoading = true; local added = 0; local lim = math.min(ListCursor + BATCH_SIZE, #ListFiltered)
-	for i = ListCursor + 1, lim do local before = LoadedCount; AddCard(ListFiltered[i]); if LoadedCount > before then added += 1 end; ListCursor = i end
-	StatusLbl.Text = string.format("%s • %d/%d", CatByKey[CurrentTab].Label, ListCursor, #ListFiltered)
-	ListLoading = false; return added
 end
 
 local LoadTab
@@ -408,7 +495,10 @@ local function RebuildSubTags(cat)
 	for _, ch in ipairs(SubBar:GetChildren()) do if ch:IsA("TextButton") then ch:Destroy() end end
 	for _, pair in ipairs(cat.Sub or { { "Tất cả", "" } }) do
 		local b = Instance.new("TextButton"); b.Size = UDim2.fromOffset(92,24); b.BackgroundColor3 = CurTheme.Chip; b.Text = pair[1]; b.TextColor3 = CurTheme.Text; b.Font = Enum.Font.GothamBold; b.TextSize = 10; b.ZIndex = 513; b.Parent = SubBar; Instance.new("UICorner", b).CornerRadius = UDim.new(0,7)
-		b.MouseButton1Click:Connect(function() if cat.Key == "Animations" then CurrentSlot = (pair[2] == "" and "all" or pair[2]) else CurrentSubKw = pair[2] end; LoadTab(cat.Key, SearchBox.Text) end)
+		b.MouseButton1Click:Connect(function()
+			if pair[2] == "clear_fav" then table.clear(FavItems); SaveFavFile(FavItems); LoadTab("Fav", ""); StatusLbl.Text = "Đã xóa danh sách ưa thích"; return end
+			CurrentSubKw = pair[2]; LoadTab(cat.Key, SearchBox.Text)
+		end)
 	end
 end
 
@@ -420,7 +510,6 @@ local function StreamCatalog(mySession, catKey, kw)
 		local p = CatalogSearchParams.new(); p.SearchKeyword = term or ""
 		pcall(function() p.SortType = Enum.CatalogSortType.Relevance; p.Limit = 60 end)
 		if catKey == "Emotes" then p.AssetTypes = SafeEnum(Enum.AvatarAssetType, { "EmoteAnimation" })
-		elseif cat.Kind == "BodyVIP" or cat.Kind == "Bundle" then p.BundleTypes = SafeEnum(Enum.BundleType, cat.Bundles or { "Body" })
 		elseif cat.Assets then p.AssetTypes = SafeEnum(Enum.AvatarAssetType, cat.Assets) end
 		local ok, res = pcall(function() return AvatarEditorService:SearchCatalog(p) end)
 		if ok and res then
@@ -431,7 +520,7 @@ local function StreamCatalog(mySession, catKey, kw)
 				for _, e in ipairs(page) do
 					if mySession ~= Session then return end
 					local itType = tostring(e.ItemType or "Asset"); local kind = (itType == "Bundle") and "Bundle" or (catKey == "Emotes" and "Emote" or "Asset")
-					AddCard({ Id = e.Id, Name = e.Name, ItemType = itType, Kind = kind, Price = tonumber(e.Price or e.LowestPrice) })
+					AddCard({ Id = e.Id, ThumbId = e.Id, ThumbBundle = (itType == "Bundle"), Name = e.Name, ItemType = itType, Kind = kind, Price = tonumber(e.Price or e.LowestPrice) })
 				end
 				StatusLbl.Text = string.format("%s • Đã tải: %d", cat.Label, LoadedCount)
 				local done = false; pcall(function() done = res.IsFinished == true end)
@@ -450,7 +539,9 @@ local function RenderBatch(mySession)
 		for _, e in ipairs(page) do
 			if mySession ~= Session then break end
 			local itType = tostring(e.ItemType or "Asset"); local kind = (itType == "Bundle") and "Bundle" or (cat.Key == "Emotes" and "Emote" or "Asset")
-			local before = LoadedCount; AddCard({ Id = e.Id, Name = e.Name, ItemType = itType, Kind = kind, Price = tonumber(e.Price or e.LowestPrice) }); if LoadedCount > before then added += 1 end
+			local before = LoadedCount
+			AddCard({ Id = e.Id, ThumbId = e.Id, ThumbBundle = (itType == "Bundle"), Name = e.Name, ItemType = itType, Kind = kind, Price = tonumber(e.Price or e.LowestPrice) })
+			if LoadedCount > before then added += 1 end
 		end
 	end
 	local fin = false; pcall(function() fin = Pages.IsFinished == true end)
@@ -462,28 +553,30 @@ end
 LoadTab = function(catKey, kw)
 	Session += 1; local mySession = Session; CurrentTab = catKey or "All"; Loading = false; HasMore = true; Pages = nil; EmptyRetries = 0
 	local cat = CatByKey[CurrentTab] or CatByKey.All; RebuildSubTags(cat); ClearGrid()
+	local q = string.lower(kw or "")
 	if CurrentTab == "Worn" then HasMore = false; local c = LocalPlayer.Character; if c then for _, ch in ipairs(c:GetChildren()) do if ch:IsA("Accessory") or ch:IsA("Shirt") or ch:IsA("Pants") or ch:IsA("ShirtGraphic") or ch:IsA("BodyColors") or ch:IsA("CharacterMesh") then AddCard({ Id = ch:GetAttribute("CatalogAssetId") or AssetIds[ch] or 0, Name = ch.Name, Kind = "WornRemove", Ref = ch }) end end end; StatusLbl.Text = "Đang mặc • " .. LoadedCount; return
-	elseif CurrentTab == "Fav" then HasMore = false; for _, it in pairs(FavItems) do AddCard(it) end; StatusLbl.Text = "Yêu thích • " .. LoadedCount; return
+	elseif CurrentTab == "Fav" then HasMore = false; for _, it in pairs(FavItems) do if type(it) == "table" and (q == "" or tostring(it.Name or ""):lower():find(q, 1, true)) then AddCard(it) end end; StatusLbl.Text = "Ưa thích • " .. LoadedCount; return
 	elseif CurrentTab == "Sync" then HasMore = false; for _, plr in ipairs(Players:GetPlayers()) do if plr ~= LocalPlayer then local out = tostring(plr:GetAttribute("lnqOutfitIds") or ""); if out ~= "" then AddCard({ Id = plr.UserId, Name = plr.DisplayName .. " (Sync)", Kind = "Asset" }) end end end; StatusLbl.Text = "Người chơi • " .. LoadedCount; return
-	elseif CurrentTab == "Animations" then HasMore = false; PrepareList(AnimCatalog, kw, CurrentSlot); LoadNext30(); return
-	elseif CurrentTab == "BodyHot" then HasMore = false; PrepareList(BodyHotCatalog, kw, CurrentSubKw); LoadNext30(); return
-	elseif CurrentTab == "BodyVIP" then PrepareList(BodyVipCatalog, kw, CurrentSubKw); LoadNext30(); task.delay(0.3, function() if mySession == Session then StreamCatalog(mySession, CurrentTab, kw or "") end end); return
-	elseif CurrentTab == "Emotes" then local q = (kw or ""):lower(); for _, it in ipairs(EmoteCatalog) do if q == "" or it.Name:lower():find(q, 1, true) then AddCard(it) end end end
-	task.delay(0.25, function() if mySession == Session then StreamCatalog(mySession, CurrentTab, kw or "") end end)
+	elseif CurrentTab == "VipBody" then HasMore = false; for _, it in ipairs(VipBodyPacks) do if (CurrentSubKw == "" or it.Name:lower():find(CurrentSubKw, 1, true)) and (q == "" or it.Name:lower():find(q, 1, true)) then AddCard(it) end end; StatusLbl.Text = "VIP Body • " .. LoadedCount; return
+	elseif CurrentTab == "Animations" then HasMore = false; for _, it in ipairs(AnimCatalog) do if q == "" or it.Name:lower():find(q, 1, true) then AddCard(it) end end; StatusLbl.Text = "Animations • " .. LoadedCount; return
+	elseif CurrentTab == "Emotes" then for _, it in ipairs(EmoteCatalog) do if q == "" or it.Name:lower():find(q, 1, true) then AddCard(it) end end
+	elseif CurrentTab == "All" then
+		if CurrentSubKw == "" or CurrentSubKw == "vip" then for _, it in ipairs(VipBodyPacks) do if q == "" or it.Name:lower():find(q, 1, true) then AddCard(it) end end end
+		if CurrentSubKw == "" or CurrentSubKw == "anim" then for _, it in ipairs(AnimCatalog) do if q == "" or it.Name:lower():find(q, 1, true) then AddCard(it) end end end
+		if CurrentSubKw == "" or CurrentSubKw == "emote" then for _, it in ipairs(EmoteCatalog) do if q == "" or it.Name:lower():find(q, 1, true) then AddCard(it) end end end
+		if CurrentSubKw == "vip" or CurrentSubKw == "anim" or CurrentSubKw == "emote" then HasMore = false; StatusLbl.Text = string.format("%s • %d", cat.Label, LoadedCount); return end
+	end
+	task.delay(0.2, function() if mySession == Session then StreamCatalog(mySession, CurrentTab, kw or "") end end)
 end
 
 Grid:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 	local now = os.clock(); if now - LastScroll < ScrollCooldown then return end
-	if Grid.CanvasPosition.Y + Grid.AbsoluteSize.Y >= Grid.AbsoluteCanvasSize.Y - 240 then
-		LastScroll = now
-		if CurrentTab == "Animations" or CurrentTab == "BodyHot" or CurrentTab == "BodyVIP" then task.spawn(LoadNext30)
-		elseif Pages and HasMore and not Loading then task.spawn(function() RenderBatch(Session) end) end
-	end
+	if Grid.CanvasPosition.Y + Grid.AbsoluteSize.Y >= Grid.AbsoluteCanvasSize.Y - 240 then LastScroll = now; if Pages and HasMore and not Loading then task.spawn(function() RenderBatch(Session) end) end end
 end)
 
 for _, c in ipairs(Categories) do
-	local b = Instance.new("TextButton"); b.Size = UDim2.new(1,-8,0,26); b.BackgroundColor3 = Themes.Dark.Chip; b.Text = c.Label; b.TextColor3 = Themes.Dark.Text; b.Font = Enum.Font.GothamBold; b.TextSize = 10; b.ZIndex = 512; b.Parent = SideCats; Instance.new("UICorner", b).CornerRadius = UDim.new(0,7)
-	b.MouseButton1Click:Connect(function() CurrentSubKw = ""; CurrentSlot = "all"; LoadTab(c.Key, SearchBox.Text) end)
+	local b = Instance.new("TextButton"); b.Size = UDim2.new(1,-8,0,26); b.BackgroundColor3 = CurTheme.Chip; b.Text = c.Label; b.TextColor3 = CurTheme.Text; b.Font = Enum.Font.GothamBold; b.TextSize = 10; b.ZIndex = 512; b.Parent = SideCats; Instance.new("UICorner", b).CornerRadius = UDim.new(0,7)
+	b.MouseButton1Click:Connect(function() CurrentSubKw = ""; LoadTab(c.Key, SearchBox.Text) end)
 end
 
 local function applyPrice() MinPrice = tonumber(MinPriceBox.Text); MaxPrice = tonumber(MaxPriceBox.Text); LoadTab(CurrentTab, SearchBox.Text) end
@@ -492,26 +585,26 @@ CfgBtn.MouseButton1Click:Connect(function() CfgModal.Visible = not CfgModal.Visi
 SaveCfgBtn.MouseButton1Click:Connect(function() ApplyAutoMobileScale(WBox.Text, HBox.Text); StatusLbl.Text = string.format("Size: %sx%s", WBox.Text, HBox.Text) end)
 AutoCfgBtn.MouseButton1Click:Connect(function() WBox.Text = "680"; HBox.Text = "430"; ApplyAutoMobileScale(680, 430); StatusLbl.Text = "Đã bật Tự co Mobile" end)
 CloseCfgBtn.MouseButton1Click:Connect(function() CfgModal.Visible = false end)
-AvtBtn.MouseButton1Click:Connect(function() if Shop.Visible then Shop.Visible = false; MiniDock.Visible = false else MiniDock.Visible = not MiniDock.Visible end end)
-DockShop.MouseButton1Click:Connect(function() MiniDock.Visible = false; Shop.Visible = true; ApplyAutoMobileScale(WBox.Text, HBox.Text); LoadTab(CurrentTab, SearchBox.Text) end)
-DockSync.MouseButton1Click:Connect(function() BroadcastPeer(); StatusLbl.Text = "Đã phát Sync" end)
-ToAvtBtn.MouseButton1Click:Connect(function() Shop.Visible = false; MiniDock.Visible = true end)
+ToAvtBtn.MouseButton1Click:Connect(function() SetShopVisible(false) end)
+CloseShopBtn.MouseButton1Click:Connect(function() SetShopVisible(false) end)
 SyncBtn.MouseButton1Click:Connect(function() SyncEnabled = not SyncEnabled; SyncBtn.Text = SyncEnabled and "Sync" or "Off"; if SyncEnabled then BroadcastPeer() end end)
+ThemeBtn.MouseButton1Click:Connect(function() ThemeIdx = (ThemeIdx % #MonthThemes) + 1; ApplyTheme(MonthThemes[ThemeIdx]); LoadTab(CurrentTab, SearchBox.Text) end)
 
 local function stopAllAnim()
-	LastAnimItem = nil; for i = #EmoteTracks, 1, -1 do pcall(function() EmoteTracks[i]:Stop(0.1); EmoteTracks[i]:Destroy() end); EmoteTracks[i] = nil end
+	LastAnimPack = nil
+	for i = #EmoteTracks, 1, -1 do pcall(function() EmoteTracks[i]:Stop(0.1); EmoteTracks[i]:Destroy() end); EmoteTracks[i] = nil end
 	local c = LocalPlayer.Character; local a = c and c:FindFirstChild("Animate")
 	if a and next(AnimBackup) then for k, v in pairs(AnimBackup) do local f = a:FindFirstChild(k); if f then for n, id in pairs(v) do local an = f:FindFirstChild(n); if an and an:IsA("Animation") then an.AnimationId = id end end end end; pcall(function() a.Disabled = true; task.wait(0.05); a.Disabled = false end) end
 	StatusLbl.Text = "Đã tắt Anim."
 end
-DockStop.MouseButton1Click:Connect(stopAllAnim)
+StopBtn.MouseButton1Click:Connect(stopAllAnim)
 
 local function stripAll()
-	stopAllAnim(); table.clear(AssetIds); local c = LocalPlayer.Character
+	stopAllAnim(); LastBodyPack = nil; table.clear(AssetIds); local c = LocalPlayer.Character
 	if c then for _, ch in ipairs(c:GetChildren()) do if ch:IsA("Accessory") or ch:IsA("Shirt") or ch:IsA("Pants") or ch:IsA("ShirtGraphic") or ch:IsA("BodyColors") or ch:IsA("CharacterMesh") then pcall(function() ch:Destroy() end) end end end
 	BroadcastPeer(); StatusLbl.Text = "Đã gỡ hết."
 end
-DockStrip.MouseButton1Click:Connect(stripAll)
+StripBtn.MouseButton1Click:Connect(stripAll)
 
 ApplyBtn.MouseButton1Click:Connect(function()
 	local ids = {}; for s in tostring(SearchBox.Text or ""):gmatch("%d+") do table.insert(ids, tonumber(s)) end
@@ -520,26 +613,28 @@ ApplyBtn.MouseButton1Click:Connect(function()
 	StatusLbl.Text = "Đã ép ID: " .. table.concat(ids, ",")
 end)
 SearchBox.FocusLost:Connect(function(enter) if enter then LoadTab(CurrentTab, SearchBox.Text) end end)
-ThemeBtn.MouseButton1Click:Connect(function() ThemeIdx = (ThemeIdx % #ThemeOrder) + 1; local name = ThemeOrder[ThemeIdx]; CurTheme = Themes[name]; ThemeBtn.Text = name; Shop.BackgroundColor3 = CurTheme.Bg; ShopStroke.Color = CurTheme.Stroke; Top.BackgroundColor3 = CurTheme.Top; SideCats.BackgroundColor3 = CurTheme.Top; AvtStroke.Color = CurTheme.Accent end)
 LocalPlayer.Idled:Connect(function() pcall(function() VirtualUser:CaptureController(); VirtualUser:ClickButton2(Vector2.new()) end) end)
 
 LocalPlayer.CharacterAdded:Connect(function(char)
-	if not LastAnimItem then return end
 	local animate = char:WaitForChild("Animate", 8)
-	if animate then task.wait(0.4); ApplyAnimSlots(LastAnimItem.Map, LastAnimItem.Slot) end
+	if animate and LastAnimPack then task.wait(0.4); ApplyAnimPack(LastAnimPack) end
+	if LastBodyPack then task.wait(0.6); pcall(function() ApplyBodyPack(LastBodyPack.Pack, LastBodyPack.Slot) end) end
 end)
 
-local function FinishLoadingSmooth()
-	if not LoadScreen.Visible then return end
-	LoadScreen.Visible = false
-	ApplyAutoMobileScale(WBox.Text, HBox.Text)
-	Shop.Visible = true
-	pcall(function() LoadTab("Animations", "") end)
+local introDone = false
+local function FinishIntro()
+	if introDone then return end
+	introDone = true
+	IntroScreen.Visible = false
+	ApplyTheme(CurTheme)
+	SetShopVisible(true)
+	pcall(function() LoadTab("All", "") end)
 end
 
-SkipBtn.MouseButton1Click:Connect(FinishLoadingSmooth)
+SkipBtn.MouseButton1Click:Connect(FinishIntro)
 
 task.spawn(function()
-	pcall(function() TweenService:Create(LoadBar, TweenInfo.new(0.45), { Size = UDim2.new(1,0,1,0) }):Play() end)
-	task.delay(0.55, FinishLoadingSmooth)
+	pcall(function() TweenService:Create(LoadBar, TweenInfo.new(3.0, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.new(1,0,1,0) }):Play() end)
+	task.wait(3.0)
+	FinishIntro()
 end)
