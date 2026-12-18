@@ -1,4 +1,4 @@
--- // ROBLOX CATALOG SHOP V24 - CLEAN REBUILD + RAW ID THUMB + BODY/ANIM INSPECTOR
+-- // ROBLOX CATALOG SHOP V24.1 - REAL APPLY FIX (KEEP FULL THUMBNAILS)
 -- // 1 Menu duy nhất • Delta Executor • R15 & R6 • Song ngữ VN/EN
 
 if _G.DeltaCatalogV24Killed then return end
@@ -14,7 +14,6 @@ local LocalPlayer = Players.LocalPlayer or Players:GetPropertyChangedSignal("Loc
 local PlayerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 10)
 if not PlayerGui then return end
 
--- // DỌN GUI CŨ
 local OldGuiNames = {
     "DeltaCatalogFullV4", "DeltaCatalogFullV5", "DeltaCatalogFullV6",
     "DeltaCatalogV7", "DeltaCatalogV8", "DeltaCatalogV9", "DeltaCatalogV10",
@@ -32,18 +31,18 @@ end
 local Lang = "VN"
 local I18N = {
     VN = {
-        ModPanel = "MOD PANEL", WindowTitle = "CATALOG SHOP V24 • ID Inspector",
-        StopAnim = "Tắt Anim", Close = "Đóng", Settings = "Cài đặt",
-        KillReset = "Đóng vĩnh viễn & Reset", Cancel = "Hủy",
+        ModPanel = "MOD PANEL", WindowTitle = "CATALOG SHOP V24.1 • Real Apply",
+        StopAnim = "Tắt Anim", Close = "Đóng", KillReset = "Đóng vĩnh viễn & Reset", Cancel = "Hủy",
         SearchPh = "Tìm tên hoặc nhập ID...", SearchBtn = "Tìm / Mặc",
         StackOff = "Stack: TẮT", StackOn = "Stack: BẬT", StripAll = "Gỡ mọi đồ",
-        PriceTitle = "Lọc giá (R$)", MinPh = "Từ", MaxPh = "Đến", Apply = "Áp dụng", Clear = "Xóa",
+        MinPh = "Từ", MaxPh = "Đến", Apply = "Áp dụng", Clear = "Xóa",
         Ready = "Đang tải Catalog...", Loading = "Đang tải ", More = "Đang load thêm...",
         CountMore = " món (cuộn thêm)", CountEnd = " món (hết)",
         NoCatalog = "Không có dữ liệu phù hợp.", NoChar = "Chưa có nhân vật.",
-        InspectorLoading = "Đang đọc chi tiết ID...", InspectorEmpty = "ID này không có mục con tách rời.",
+        InspectorLoading = "Đang đọc chi tiết ID...", InspectorEmpty = "Không có mục con.",
         EquipAll = "Mặc / Chạy tất cả", ApplyPart = "Áp dụng", PlayClip = "Chạy clip",
-        Applied = "Đã áp dụng: ", Removed = "Đã gỡ: ", Stripped = "Đã gỡ sạch đồ & Anim.",
+        Applied = "Đã áp dụng: ", ApplyFail = "Game chặn áp dụng (thử ID khác): ",
+        Removed = "Đã gỡ: ", Stripped = "Đã gỡ sạch đồ & Anim.",
         AnimOn = "Đang chạy Anim: ", AnimOff = "Đã tắt Anim.",
         Tabs = {
             All = "Tất cả", Accessories = "Phụ kiện", Clothing = "Quần áo", BodyParts = "Cơ thể",
@@ -56,18 +55,18 @@ local I18N = {
         }
     },
     EN = {
-        ModPanel = "MOD PANEL", WindowTitle = "CATALOG SHOP V24 • ID Inspector",
-        StopAnim = "Stop Anim", Close = "Close", Settings = "Settings",
-        KillReset = "Kill Forever & Reset", Cancel = "Cancel",
+        ModPanel = "MOD PANEL", WindowTitle = "CATALOG SHOP V24.1 • Real Apply",
+        StopAnim = "Stop Anim", Close = "Close", KillReset = "Kill Forever & Reset", Cancel = "Cancel",
         SearchPh = "Search name or ID...", SearchBtn = "Find / Use",
         StackOff = "Stack: OFF", StackOn = "Stack: ON", StripAll = "Strip All",
-        PriceTitle = "Price (R$)", MinPh = "Min", MaxPh = "Max", Apply = "Apply", Clear = "Clear",
+        MinPh = "Min", MaxPh = "Max", Apply = "Apply", Clear = "Clear",
         Ready = "Loading Catalog...", Loading = "Loading ", More = "Loading more...",
         CountMore = " items (scroll)", CountEnd = " items (end)",
         NoCatalog = "No items found.", NoChar = "Character missing.",
-        InspectorLoading = "Inspecting ID...", InspectorEmpty = "No sub-parts found for this ID.",
+        InspectorLoading = "Inspecting ID...", InspectorEmpty = "No sub-parts.",
         EquipAll = "Apply / Play All", ApplyPart = "Apply", PlayClip = "Play Clip",
-        Applied = "Applied: ", Removed = "Removed: ", Stripped = "Stripped all & Anim.",
+        Applied = "Applied: ", ApplyFail = "Blocked by game: ",
+        Removed = "Removed: ", Stripped = "Stripped all & Anim.",
         AnimOn = "Anim running: ", AnimOff = "Anim stopped.",
         Tabs = {
             All = "All", Accessories = "Accessories", Clothing = "Clothing", BodyParts = "Body Parts",
@@ -100,18 +99,15 @@ local TabDefs = {
     { Key = "Worn", W = 86, Mode = "Worn" }
 }
 
--- // TRẠNG THÁI & DỌN DẸP
-local IsDestroyed = false
-local StackMode = false
-local CurrentTab = "All"
-local SearchKw = ""
+local IsDestroyed, StackMode, CurrentTab, SearchKw = false, false, "All", ""
 local MinPrice, MaxPrice = nil, nil
 local PagesObj, IsLoading, HasMore = nil, false, true
 local SessionId, AnimSession, LastScroll = 0, 0, 0
-local SeenKeys, AppliedObjs, AppliedAuras, EmoteTracks, Conns = {}, {}, {}, {}, {}
+local SeenKeys, AppliedObjs, EmoteTracks, Conns = {}, {}, {}, {}
 local InitialDesc = nil
 local ActiveAnimUrl, StateTrack, StateName = nil, nil, nil
 local AnimConn, StateConn, DisabledAnim = nil, nil, {}
+local InspAllConn = nil
 
 local function Track(c) if c then table.insert(Conns, c) end return c end
 local function Char() return LocalPlayer.Character end
@@ -161,7 +157,6 @@ local function ExtractAnimIdFromObjs(objs)
     return nil
 end
 
--- // PHÂN TÍCH CHI TIẾT TỪNG ID (BODY / BUNDLE / ANIMATION)
 local function ClassifyPartSlot(name, assetTypeName)
     local s = string.lower(tostring(name or "") .. " " .. tostring(assetTypeName or ""))
     if string.find(s, "head") then return "Head" end
@@ -171,6 +166,9 @@ local function ClassifyPartSlot(name, assetTypeName)
     if string.find(s, "left") and string.find(s, "leg") then return "LeftLeg" end
     if string.find(s, "right") and string.find(s, "leg") then return "RightLeg" end
     if string.find(s, "face") then return "Face" end
+    if string.find(s, "shirt") then return "Shirt" end
+    if string.find(s, "pants") then return "Pants" end
+    if string.find(s, "tshirt") or string.find(s, "graphic") then return "TShirt" end
     if string.find(s, "anim") or string.find(s, "walk") or string.find(s, "run") or string.find(s, "idle") or string.find(s, "jump") then return "AnimClip" end
     return "Other"
 end
@@ -205,8 +203,8 @@ local function InspectIdDetails(item)
             Id = idNum,
             Name = tostring(item.Name or ("ID " .. idNum)),
             Slot = item.Kind == "Animation" and "AnimClip" or ClassifyPartSlot(item.Name, ""),
-            IsAnim = (item.Kind == "Animation" or animUrl ~= nil),
-            AnimUrl = animUrl,
+            IsAnim = (item.Kind == "Animation" or item.Kind == "Emote" or animUrl ~= nil),
+            AnimUrl = animUrl or ("rbxassetid://" .. idNum),
             ItemType = "Asset"
         })
     end
@@ -254,41 +252,149 @@ local function DetectMoveState(h)
     return "idle"
 end
 
-local function PlayAnimUrl(c, h, url, label)
-    if not h or not url or url == "" then return end
-    StopAnimSystem()
-    AnimSession += 1
-    local myS = AnimSession
-    ActiveAnimUrl = url
-    SetDefaultAnimate(c, false)
+local function PlayAnimUrl(c, h, url, loopAnim)
+    if not h or not url or url == "" then return false end
+    local a = Animator(h)
+    if not a then return false end
 
-    local function sync(force)
-        if IsDestroyed or myS ~= AnimSession or not ActiveAnimUrl then return end
-        local ch, hm = Char(), Hum()
-        if not ch or not hm or (hm:IsA("Humanoid") and hm.Health <= 0) then return end
-        local st = DetectMoveState(hm)
-        if not force and StateName == st and StateTrack and StateTrack.IsPlaying then return end
-        if StateTrack then pcall(function() StateTrack:Stop(0.05) StateTrack:Destroy() end) StateTrack = nil end
-        local a = Animator(hm)
-        if not a then return end
-        pcall(function()
-            local anim = Instance.new("Animation") anim.AnimationId = ActiveAnimUrl
-            local tr = a:LoadAnimation(anim)
-            tr.Priority = Enum.AnimationPriority.Action4 tr.Looped = true tr:Play(0.05, 1, 1)
-            StateTrack = tr StateName = st
+    if loopAnim ~= false then
+        StopAnimSystem()
+        AnimSession += 1
+        local myS = AnimSession
+        ActiveAnimUrl = url
+        SetDefaultAnimate(c, false)
+
+        local function sync(force)
+            if IsDestroyed or myS ~= AnimSession or not ActiveAnimUrl then return end
+            local ch, hm = Char(), Hum()
+            if not ch or not hm or (hm:IsA("Humanoid") and hm.Health <= 0) then return end
+            local st = DetectMoveState(hm)
+            if not force and StateName == st and StateTrack and StateTrack.IsPlaying then return end
+            if StateTrack then pcall(function() StateTrack:Stop(0.05) StateTrack:Destroy() end) StateTrack = nil end
+            local an = Animator(hm)
+            if not an then return end
+            pcall(function()
+                local anim = Instance.new("Animation") anim.AnimationId = ActiveAnimUrl
+                local tr = an:LoadAnimation(anim)
+                tr.Priority = Enum.AnimationPriority.Action4 tr.Looped = true tr:Play(0.05, 1, 1)
+                StateTrack = tr StateName = st
+            end)
+        end
+        if h:IsA("Humanoid") then StateConn = h.StateChanged:Connect(function() sync(false) end) end
+        local acc = 0
+        AnimConn = RunService.Heartbeat:Connect(function(dt)
+            if IsDestroyed or myS ~= AnimSession then return end
+            acc += dt if acc >= 0.15 then acc = 0 sync(false) end
         end)
+        sync(true)
+        return true
+    else
+        local ok, tr = pcall(function()
+            local anim = Instance.new("Animation") anim.AnimationId = url
+            local loaded = a:LoadAnimation(anim)
+            loaded.Priority = Enum.AnimationPriority.Action4 loaded.Looped = false loaded:Play(0.05, 1, 1)
+            return loaded
+        end)
+        if ok and tr then table.insert(EmoteTracks, tr) return true end
+        return false
     end
-    if h:IsA("Humanoid") then StateConn = h.StateChanged:Connect(function() sync(false) end) end
-    local acc = 0
-    AnimConn = RunService.Heartbeat:Connect(function(dt)
-        if IsDestroyed or myS ~= AnimSession then return end
-        acc += dt if acc >= 0.15 then acc = 0 sync(false) end
-    end)
-    sync(true)
-    return true
 end
 
--- // GUI 1 KHUNG DUY NHẤT
+-- // ÁP DỤNG THẬT LÊN NHÂN VẬT (DESCRIPTION + WELD FALLBACK)
+local function AttachModelToChar(c, h, obj)
+    if obj:IsA("Accessory") then
+        local hd = obj:FindFirstChild("Handle")
+        if hd then
+            pcall(function()
+                hd.Anchored = false hd.CanCollide = false hd.Massless = true
+                local welded = false
+                for _, att in ipairs(hd:GetChildren()) do
+                    if att:IsA("Attachment") then
+                        for _, part in ipairs(c:GetChildren()) do
+                            if part:IsA("BasePart") then
+                                local target = part:FindFirstChild(att.Name)
+                                if target and target:IsA("Attachment") then
+                                    local w = Instance.new("Weld") w.Part0 = part w.Part1 = hd w.C0 = target.CFrame w.C1 = att.CFrame w.Parent = hd
+                                    welded = true break
+                                end
+                            end
+                        end
+                    end
+                    if welded then break end
+                end
+                obj.Parent = c
+                if not welded and h and h:IsA("Humanoid") then pcall(function() h:AddAccessory(obj) end) end
+                table.insert(AppliedObjs, obj)
+            end)
+            return true
+        end
+    elseif obj:IsA("Shirt") or obj:IsA("Pants") or obj:IsA("ShirtGraphic") then
+        pcall(function()
+            for _, old in ipairs(c:GetChildren()) do if old.ClassName == obj.ClassName then old:Destroy() end end
+            obj.Parent = c table.insert(AppliedObjs, obj)
+        end)
+        return true
+    end
+    return false
+end
+
+local function ApplyAssetToChar(c, h, assetId, slotHint, nameHint)
+    local id = tonumber(assetId)
+    if not id then return false end
+
+    if h and h:IsA("Humanoid") then
+        local okDesc = pcall(function()
+            local d = h:GetAppliedDescription()
+            if slotHint == "Head" then d.Head = id
+            elseif slotHint == "Torso" then d.Torso = id
+            elseif slotHint == "LeftArm" then d.LeftArm = id
+            elseif slotHint == "RightArm" then d.RightArm = id
+            elseif slotHint == "LeftLeg" then d.LeftLeg = id
+            elseif slotHint == "RightLeg" then d.RightLeg = id
+            elseif slotHint == "Face" then d.Face = id
+            elseif slotHint == "Shirt" then d.Shirt = id
+            elseif slotHint == "Pants" then d.Pants = id
+            elseif slotHint == "TShirt" then d.GraphicTShirt = id
+            else
+                local accs = d:GetAccessories(false)
+                local exists = false
+                for _, a in ipairs(accs) do
+                    if tonumber(a.AssetId) == id then exists = true break end
+                end
+                if not exists then
+                    table.insert(accs, { AssetId = id, AccessoryType = Enum.AccessoryType.Hat, Order = #accs + 1 })
+                    d:SetAccessories(accs, false)
+                end
+            end
+            h:ApplyDescription(d)
+        end)
+        if okDesc then return true end
+    end
+
+    local objs = LoadAssetObjs(id)
+    local applied = 0
+    for _, o in ipairs(objs) do
+        if AttachModelToChar(c, h, o) then applied += 1
+        else
+            for _, sub in ipairs(o:GetDescendants()) do
+                if AttachModelToChar(c, h, sub) then applied += 1 end
+            end
+        end
+    end
+    if applied > 0 then return true end
+
+    if slotHint == "Shirt" then
+        local sh = Instance.new("Shirt") sh.ShirtTemplate = "rbxassetid://" .. id sh.Parent = c table.insert(AppliedObjs, sh) return true
+    elseif slotHint == "Pants" then
+        local pa = Instance.new("Pants") pa.PantsTemplate = "rbxassetid://" .. id pa.Parent = c table.insert(AppliedObjs, pa) return true
+    elseif slotHint == "TShirt" then
+        local ts = Instance.new("ShirtGraphic") ts.GraphicTemplate = "rbxassetid://" .. id ts.Parent = c table.insert(AppliedObjs, ts) return true
+    end
+
+    return false
+end
+
+-- // GUI 1 KHUNG DUY NHẤT (GIỮ NGUYÊN HÌNH ẢNH GÓC ID)
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "DeltaCatalogV24"
 ScreenGui.ResetOnSpawn = false
@@ -296,21 +402,14 @@ ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = PlayerGui
 
 local ToggleBtn = Instance.new("TextButton")
-ToggleBtn.Size = UDim2.new(0, 114, 0, 32)
-ToggleBtn.Position = UDim2.new(0.015, 0, 0.025, 0)
-ToggleBtn.BackgroundColor3 = Color3.fromRGB(48, 120, 240)
-ToggleBtn.Text = T("ModPanel")
-ToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-ToggleBtn.Font = Enum.Font.GothamBold
-ToggleBtn.TextSize = 12
-ToggleBtn.Parent = ScreenGui
+ToggleBtn.Size = UDim2.new(0, 114, 0, 32) ToggleBtn.Position = UDim2.new(0.015, 0, 0.025, 0)
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(48, 120, 240) ToggleBtn.Text = T("ModPanel") ToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ToggleBtn.Font = Enum.Font.GothamBold ToggleBtn.TextSize = 12 ToggleBtn.Parent = ScreenGui
 Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(0, 9)
 
 local MainFrame = Instance.new("Frame")
-MainFrame.Size = UDim2.new(0.94, 0, 0.88, 0)
-MainFrame.Position = UDim2.new(0.03, 0, 0.06, 0)
-MainFrame.BackgroundColor3 = Color3.fromRGB(20, 23, 30)
-MainFrame.Parent = ScreenGui
+MainFrame.Size = UDim2.new(0.94, 0, 0.88, 0) MainFrame.Position = UDim2.new(0.03, 0, 0.06, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 23, 30) MainFrame.Parent = ScreenGui
 Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 14)
 local mStroke = Instance.new("UIStroke", MainFrame) mStroke.Color = Color3.fromRGB(52, 60, 78) mStroke.Thickness = 1.4
 local mLim = Instance.new("UISizeConstraint", MainFrame) mLim.MinSize = Vector2.new(580, 340) mLim.MaxSize = Vector2.new(1020, 560)
@@ -334,7 +433,6 @@ local StopBtn = MakeTopBtn(T("StopAnim"), 82, -212, Color3.fromRGB(68, 76, 94))
 local GearBtn = MakeTopBtn("⚙", 34, -124, Color3.fromRGB(52, 58, 74))
 local CloseBtn = MakeTopBtn(T("Close"), 84, -84, Color3.fromRGB(190, 56, 56))
 
--- // SETTINGS POPUP (ĐÓNG VĨNH VIỄN & RESET)
 local SettingsPopup = Instance.new("Frame")
 SettingsPopup.Size = UDim2.new(0, 226, 0, 106) SettingsPopup.Position = UDim2.new(1, -238, 0, 38)
 SettingsPopup.BackgroundColor3 = Color3.fromRGB(28, 32, 42) SettingsPopup.Visible = false SettingsPopup.ZIndex = 50 SettingsPopup.Parent = MainFrame
@@ -342,33 +440,28 @@ Instance.new("UICorner", SettingsPopup).CornerRadius = UDim.new(0, 10)
 local sSt = Instance.new("UIStroke", SettingsPopup) sSt.Color = Color3.fromRGB(210, 75, 75) sSt.Thickness = 1.4
 local KillBtn = Instance.new("TextButton")
 KillBtn.Size = UDim2.new(1, -20, 0, 34) KillBtn.Position = UDim2.new(0, 10, 0, 14)
-KillBtn.BackgroundColor3 = Color3.fromRGB(185, 38, 48) KillBtn.Text = T("KillReset")
-KillBtn.TextColor3 = Color3.fromRGB(255, 255, 255) KillBtn.Font = Enum.Font.GothamBold KillBtn.TextSize = 11 KillBtn.ZIndex = 51 KillBtn.Parent = SettingsPopup
+KillBtn.BackgroundColor3 = Color3.fromRGB(185, 38, 48) KillBtn.Text = T("KillReset") KillBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+KillBtn.Font = Enum.Font.GothamBold KillBtn.TextSize = 11 KillBtn.ZIndex = 51 KillBtn.Parent = SettingsPopup
 Instance.new("UICorner", KillBtn).CornerRadius = UDim.new(0, 7)
 local CancelGearBtn = Instance.new("TextButton")
 CancelGearBtn.Size = UDim2.new(1, -20, 0, 30) CancelGearBtn.Position = UDim2.new(0, 10, 0, 58)
-CancelGearBtn.BackgroundColor3 = Color3.fromRGB(58, 64, 78) CancelGearBtn.Text = T("Cancel")
-CancelGearBtn.TextColor3 = Color3.fromRGB(235, 240, 248) CancelGearBtn.Font = Enum.Font.GothamSemibold CancelGearBtn.TextSize = 11 CancelGearBtn.ZIndex = 51 CancelGearBtn.Parent = SettingsPopup
+CancelGearBtn.BackgroundColor3 = Color3.fromRGB(58, 64, 78) CancelGearBtn.Text = T("Cancel") CancelGearBtn.TextColor3 = Color3.fromRGB(235, 240, 248)
+CancelGearBtn.Font = Enum.Font.GothamSemibold CancelGearBtn.TextSize = 11 CancelGearBtn.ZIndex = 51 CancelGearBtn.Parent = SettingsPopup
 Instance.new("UICorner", CancelGearBtn).CornerRadius = UDim.new(0, 7)
 
--- // KÉO MENU
 local drag, dStart, sPos = false, nil, nil
 Track(TopBar.InputBegan:Connect(function(i)
-    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-        drag = true dStart = i.Position sPos = MainFrame.Position
-    end
+    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = true dStart = i.Position sPos = MainFrame.Position end
 end))
 Track(UserInputService.InputEnded:Connect(function(i)
     if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = false end
 end))
 Track(UserInputService.InputChanged:Connect(function(i)
     if drag and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
-        local d = i.Position - dStart
-        MainFrame.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + d.X, sPos.Y.Scale, sPos.Y.Offset + d.Y)
+        local d = i.Position - dStart MainFrame.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + d.X, sPos.Y.Scale, sPos.Y.Offset + d.Y)
     end
 end))
 
--- // NỘI DUNG 1 KHUNG: 3D TRÁI + CATALOG PHẢI
 local Content = Instance.new("Frame") Content.Size = UDim2.new(1, -16, 1, -44) Content.Position = UDim2.new(0, 8, 0, 40) Content.BackgroundTransparency = 1 Content.Parent = MainFrame
 
 local Left3D = Instance.new("Frame") Left3D.Size = UDim2.new(0, 150, 1, 0) Left3D.BackgroundColor3 = Color3.fromRGB(26, 30, 39) Left3D.Parent = Content
@@ -415,7 +508,6 @@ local StackBtn = Instance.new("TextButton") StackBtn.Size = UDim2.new(0.19, 0, 1
 local StripBtn = Instance.new("TextButton") StripBtn.Size = UDim2.new(0.18, 0, 1, 0) StripBtn.Position = UDim2.new(0.82, 0, 0, 0) StripBtn.BackgroundColor3 = Color3.fromRGB(185, 58, 58) StripBtn.Text = T("StripAll") StripBtn.TextColor3 = Color3.fromRGB(255, 255, 255) StripBtn.Font = Enum.Font.GothamBold StripBtn.TextSize = 11 StripBtn.Parent = Ctrl
 for _, b in ipairs({ SearchBtn, PriceBtn, StackBtn, StripBtn }) do Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7) end
 
--- // PRICE POPUP
 local PricePopup = Instance.new("Frame") PricePopup.Size = UDim2.new(0, 220, 0, 92) PricePopup.Position = UDim2.new(0.53, -60, 0, 34) PricePopup.BackgroundColor3 = Color3.fromRGB(28, 32, 42) PricePopup.Visible = false PricePopup.ZIndex = 30 PricePopup.Parent = RightCol
 Instance.new("UICorner", PricePopup).CornerRadius = UDim.new(0, 9)
 local MinBox = Instance.new("TextBox") MinBox.Size = UDim2.new(0.46, -6, 0, 26) MinBox.Position = UDim2.new(0, 8, 0, 12) MinBox.PlaceholderText = T("MinPh") MinBox.BackgroundColor3 = Color3.fromRGB(40, 45, 58) MinBox.TextColor3 = Color3.fromRGB(255, 255, 255) MinBox.ZIndex = 31 MinBox.Parent = PricePopup
@@ -423,7 +515,6 @@ local MaxBox = Instance.new("TextBox") MaxBox.Size = UDim2.new(0.46, -6, 0, 26) 
 local ApplyP = Instance.new("TextButton") ApplyP.Size = UDim2.new(0.48, -8, 0, 28) ApplyP.Position = UDim2.new(0, 8, 0, 50) ApplyP.BackgroundColor3 = Color3.fromRGB(46, 160, 90) ApplyP.Text = T("Apply") ApplyP.TextColor3 = Color3.fromRGB(255, 255, 255) ApplyP.ZIndex = 31 ApplyP.Parent = PricePopup
 local ClearP = Instance.new("TextButton") ClearP.Size = UDim2.new(0.48, -8, 0, 28) ClearP.Position = UDim2.new(0.52, 0, 0, 50) ClearP.BackgroundColor3 = Color3.fromRGB(72, 78, 94) ClearP.Text = T("Clear") ClearP.TextColor3 = Color3.fromRGB(255, 255, 255) ClearP.ZIndex = 31 ClearP.Parent = PricePopup
 
--- // TABS + STATUS + GRID
 local TabBar = Instance.new("ScrollingFrame") TabBar.Size = UDim2.new(1, 0, 0, 26) TabBar.Position = UDim2.new(0, 0, 0, 34) TabBar.BackgroundTransparency = 1 TabBar.ScrollBarThickness = 2 TabBar.Parent = RightCol
 local TabLay = Instance.new("UIListLayout", TabBar) TabLay.FillDirection = Enum.FillDirection.Horizontal TabLay.Padding = UDim.new(0, 6)
 Track(TabLay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() TabBar.CanvasSize = UDim2.new(0, TabLay.AbsoluteContentSize.X + 12, 0, 0) end))
@@ -442,14 +533,14 @@ local function FitGrid()
 end
 Track(GridScroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(FitGrid))
 
--- // INSPECTOR CHI TIẾT TỪNG ID (BODY / BUNDLE / ANIMATION)
+-- // INSPECTOR CHI TIẾT TỪNG ID
 local InspectorModal = Instance.new("Frame")
 InspectorModal.Size = UDim2.new(0.76, 0, 0.84, 0) InspectorModal.Position = UDim2.new(0.12, 0, 0.08, 0)
 InspectorModal.BackgroundColor3 = Color3.fromRGB(24, 28, 37) InspectorModal.Visible = false InspectorModal.ZIndex = 45 InspectorModal.Parent = MainFrame
 Instance.new("UICorner", InspectorModal).CornerRadius = UDim.new(0, 12)
 local iStroke = Instance.new("UIStroke", InspectorModal) iStroke.Color = Color3.fromRGB(95, 165, 255) iStroke.Thickness = 1.5
 
-local InspTitle = Instance.new("TextLabel") InspTitle.Size = UDim2.new(1, -120, 0, 32) InspTitle.Position = UDim2.new(0, 12, 0, 4) InspTitle.BackgroundTransparency = 1 InspTitle.TextColor3 = Color3.fromRGB(255, 255, 255) InspTitle.Font = Enum.Font.GothamBold InspTitle.TextSize = 12 InspTitle.TextXAlignment = Enum.TextXAlignment.Left InspTitle.ZIndex = 46 InspTitle.Parent = InspectorModal
+local InspTitle = Instance.new("TextLabel") InspTitle.Size = UDim2.new(1, -216, 0, 32) InspTitle.Position = UDim2.new(0, 12, 0, 4) InspTitle.BackgroundTransparency = 1 InspTitle.TextColor3 = Color3.fromRGB(255, 255, 255) InspTitle.Font = Enum.Font.GothamBold InspTitle.TextSize = 12 InspTitle.TextXAlignment = Enum.TextXAlignment.Left InspTitle.ZIndex = 46 InspTitle.Parent = InspectorModal
 local InspAllBtn = Instance.new("TextButton") InspAllBtn.Size = UDim2.new(0, 118, 0, 26) InspAllBtn.Position = UDim2.new(1, -206, 0, 7) InspAllBtn.BackgroundColor3 = Color3.fromRGB(46, 160, 90) InspAllBtn.Text = T("EquipAll") InspAllBtn.TextColor3 = Color3.fromRGB(255, 255, 255) InspAllBtn.Font = Enum.Font.GothamBold InspAllBtn.TextSize = 10 InspAllBtn.ZIndex = 46 InspAllBtn.Parent = InspectorModal
 local InspClose = Instance.new("TextButton") InspClose.Size = UDim2.new(0, 72, 0, 26) InspClose.Position = UDim2.new(1, -82, 0, 7) InspClose.BackgroundColor3 = Color3.fromRGB(185, 58, 58) InspClose.Text = T("Close") InspClose.TextColor3 = Color3.fromRGB(255, 255, 255) InspClose.Font = Enum.Font.GothamBold InspClose.TextSize = 10 InspClose.ZIndex = 46 InspClose.Parent = InspectorModal
 Instance.new("UICorner", InspAllBtn).CornerRadius = UDim.new(0, 6) Instance.new("UICorner", InspClose).CornerRadius = UDim.new(0, 6)
@@ -458,57 +549,23 @@ local InspList = Instance.new("ScrollingFrame") InspList.Size = UDim2.new(1, -16
 local InspLay = Instance.new("UIListLayout", InspList) InspLay.Padding = UDim.new(0, 6)
 Track(InspLay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() InspList.CanvasSize = UDim2.new(0, 0, 0, InspLay.AbsoluteContentSize.Y + 10) end))
 
--- // ÁP DỤNG TỪNG PHẦN (TAY, CHÂN, ĐẦU, THÂN, ANIM CLIP)
 local function ApplyPartDetail(part)
     local c, h = Char(), Hum()
     if not c or not h then StatusLbl.Text = T("NoChar") return end
     if part.IsAnim then
-        local url = part.AnimUrl
-        if not url then
-            local objs = LoadAssetObjs(part.Id)
-            url = ExtractAnimIdFromObjs(objs) or ("rbxassetid://" .. tostring(part.Id))
-        end
-        PlayAnimUrl(c, h, url, part.Name)
-        StatusLbl.Text = T("AnimOn") .. part.Name
+        local url = part.AnimUrl or ("rbxassetid://" .. tostring(part.Id))
+        local ok = PlayAnimUrl(c, h, url, part.Slot == "AnimClip")
+        StatusLbl.Text = (ok and T("AnimOn") or T("ApplyFail")) .. part.Name
         return
     end
-
-    if h:IsA("Humanoid") then
-        local ok = pcall(function()
-            local d = h:GetAppliedDescription()
-            local id = tonumber(part.Id)
-            if part.Slot == "Head" then d.Head = id
-            elseif part.Slot == "Torso" then d.Torso = id
-            elseif part.Slot == "LeftArm" then d.LeftArm = id
-            elseif part.Slot == "RightArm" then d.RightArm = id
-            elseif part.Slot == "LeftLeg" then d.LeftLeg = id
-            elseif part.Slot == "RightLeg" then d.RightLeg = id
-            elseif part.Slot == "Face" then d.Face = id
-            else
-                local accs = d:GetAccessories(false)
-                table.insert(accs, { AssetId = id, AccessoryType = Enum.AccessoryType.Back, Order = #accs + 1 })
-                d:SetAccessories(accs, false)
-            end
-            h:ApplyDescription(d)
-        end)
-        if ok then StatusLbl.Text = T("Applied") .. part.Name Last3D = 0 Refresh3D() return end
-    end
-
-    local objs = LoadAssetObjs(part.Id)
-    for _, o in ipairs(objs) do
-        if o:IsA("Accessory") then
-            local hd = o:FindFirstChild("Handle")
-            if hd then hd.Anchored = false hd.CanCollide = false o.Parent = c table.insert(AppliedObjs, o) end
-        elseif o:IsA("Shirt") or o:IsA("Pants") or o:IsA("ShirtGraphic") then
-            o.Parent = c table.insert(AppliedObjs, o)
-        end
-    end
-    StatusLbl.Text = T("Applied") .. part.Name
+    local ok = ApplyAssetToChar(c, h, part.Id, part.Slot, part.Name)
+    StatusLbl.Text = (ok and T("Applied") or T("ApplyFail")) .. part.Name
     Last3D = 0 Refresh3D()
 end
 
 local function OpenInspector(item)
     for _, ch in ipairs(InspList:GetChildren()) do if ch:IsA("Frame") or ch:IsA("TextLabel") then ch:Destroy() end end
+    if InspAllConn then InspAllConn:Disconnect() InspAllConn = nil end
     InspTitle.Text = tostring(item.Name or item.Id) .. " (ID: " .. tostring(item.Id) .. ")"
     InspectorModal.Visible = true
 
@@ -525,25 +582,21 @@ local function OpenInspector(item)
         for _, p in ipairs(parts) do
             local row = Instance.new("Frame") row.Size = UDim2.new(1, -6, 0, 46) row.BackgroundColor3 = Color3.fromRGB(34, 39, 51) row.ZIndex = 47 row.Parent = InspList
             Instance.new("UICorner", row).CornerRadius = UDim.new(0, 8)
-
             local thumb = Instance.new("ImageLabel") thumb.Size = UDim2.new(0, 38, 0, 38) thumb.Position = UDim2.new(0, 4, 0, 4) thumb.BackgroundColor3 = Color3.fromRGB(20, 23, 30) thumb.Image = ThumbUrl(p.Id, false, 110) thumb.ScaleType = Enum.ScaleType.Fit thumb.ZIndex = 48 thumb.Parent = row
             Instance.new("UICorner", thumb).CornerRadius = UDim.new(0, 6)
-
             local lbl = Instance.new("TextLabel") lbl.Size = UDim2.new(1, -155, 1, 0) lbl.Position = UDim2.new(0, 48, 0, 0) lbl.BackgroundTransparency = 1 lbl.Text = "[" .. TPart(p.Slot) .. "] " .. p.Name .. " (#" .. tostring(p.Id) .. ")" lbl.TextColor3 = Color3.fromRGB(240, 244, 250) lbl.Font = Enum.Font.GothamSemibold lbl.TextSize = 10 lbl.TextXAlignment = Enum.TextXAlignment.Left lbl.TextTruncate = Enum.TextTruncate.AtEnd lbl.ZIndex = 48 lbl.Parent = row
-
             local act = Instance.new("TextButton") act.Size = UDim2.new(0, 96, 0, 30) act.Position = UDim2.new(1, -104, 0.5, -15) act.BackgroundColor3 = p.IsAnim and Color3.fromRGB(68, 128, 235) or Color3.fromRGB(38, 150, 98) act.Text = p.IsAnim and T("PlayClip") or T("ApplyPart") act.TextColor3 = Color3.fromRGB(255, 255, 255) act.Font = Enum.Font.GothamBold act.TextSize = 10 act.ZIndex = 48 act.Parent = row
             Instance.new("UICorner", act).CornerRadius = UDim.new(0, 6)
             Track(act.MouseButton1Click:Connect(function() ApplyPartDetail(p) end))
         end
 
-        InspAllBtn.MouseButton1Click:Connect(function()
+        InspAllConn = InspAllBtn.MouseButton1Click:Connect(function()
             for _, p in ipairs(parts) do ApplyPartDetail(p) end
         end)
     end)
 end
 Track(InspClose.MouseButton1Click:Connect(function() InspectorModal.Visible = false end))
 
--- // THẺ CATALOG (DÙNG ẢNH GÓC ID)
 local function AddCard(item)
     local card = Instance.new("TextButton") card.BackgroundColor3 = Color3.fromRGB(34, 38, 48) card.Text = "" card.Parent = GridScroll
     Instance.new("UICorner", card).CornerRadius = UDim.new(0, 9)
@@ -562,21 +615,23 @@ local function AddCard(item)
         end
         if item.ItemType == "Bundle" or item.Kind == "BodyParts" or item.Kind == "Animation" then
             OpenInspector(item)
-        else
-            local c, h = Char(), Hum()
-            if not c or not h then StatusLbl.Text = T("NoChar") return end
-            if not StackMode then
-                for _, o in ipairs(AppliedObjs) do if o and o.Parent then pcall(function() o:Destroy() end) end end
-                AppliedObjs = {}
-            end
-            local objs = LoadAssetObjs(item.Id)
-            for _, o in ipairs(objs) do
-                if o:IsA("Accessory") then local hd = o:FindFirstChild("Handle") if hd then hd.Anchored = false hd.CanCollide = false o.Parent = c table.insert(AppliedObjs, o) end
-                elseif o:IsA("Shirt") or o:IsA("Pants") or o:IsA("ShirtGraphic") then o.Parent = c table.insert(AppliedObjs, o) end
-            end
-            StatusLbl.Text = T("Applied") .. item.Name
-            Last3D = 0 Refresh3D()
+            return
         end
+        local c, h = Char(), Hum()
+        if not c or not h then StatusLbl.Text = T("NoChar") return end
+        if not StackMode then
+            for _, o in ipairs(AppliedObjs) do if o and o.Parent then pcall(function() o:Destroy() end) end end
+            AppliedObjs = {}
+        end
+        if item.Kind == "Emote" then
+            local okE = PlayAnimUrl(c, h, "rbxassetid://" .. tostring(item.Id), false)
+            StatusLbl.Text = (okE and T("AnimOn") or T("ApplyFail")) .. item.Name
+            return
+        end
+        local slot = ClassifyPartSlot(item.Name, "")
+        local ok = ApplyAssetToChar(c, h, item.Id, slot, item.Name)
+        StatusLbl.Text = (ok and T("Applied") or T("ApplyFail")) .. item.Name
+        Last3D = 0 Refresh3D()
     end))
 end
 
@@ -643,7 +698,8 @@ local function LoadPage(reset)
                     if not SeenKeys[key] then
                         SeenKeys[key] = true
                         local kind = (CurrentTab == "Animations" or e.BundleType == Enum.BundleType.Animations) and "Animation"
-                            or ((CurrentTab == "BodyParts" or itype == "Bundle") and "BodyParts" or "Accessory")
+                            or (CurrentTab == "Emotes" and "Emote"
+                            or ((CurrentTab == "BodyParts" or itype == "Bundle") and "BodyParts" or "Accessory"))
                         AddCard({ Id = e.Id, Name = tostring(e.Name or e.Id), ItemType = itype, Kind = kind })
                         count += 1
                         if count % 24 == 0 then task.wait() end
@@ -676,7 +732,6 @@ for _, t in ipairs(TabDefs) do
     end))
 end
 
--- // ACTIONS
 Track(LangBtn.MouseButton1Click:Connect(function()
     Lang = (Lang == "VN") and "EN" or "VN"
     LangBtn.Text = Lang ToggleBtn.Text = T("ModPanel") TitleLbl.Text = T("WindowTitle")
