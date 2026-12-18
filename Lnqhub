@@ -1,588 +1,1251 @@
--- // ROBLOX CATALOG SHOP V27.2 - GUARANTEED RENDER (NO LNQ)
-if _G.DeltaCatalogForceKill then _G.DeltaCatalogForceKill = nil end
+-- // lnq | catalog (V29.2) - FREE DRAG MINI & MAIN, 6-LAYER ANIM FALLBACK, AUTO MOVE LOOP
+local Players = game:GetService("Players")
+local AvatarEditorService = game:GetService("AvatarEditorService")
+local InsertService = game:GetService("InsertService")
+local AssetService = game:GetService("AssetService")
+local UserInputService = game:GetService("UserInputService")
+local VirtualUser = game:GetService("VirtualUser")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
-local function SafeRun()
-	local Players = game:GetService("Players")
-	local AvatarEditorService = game:GetService("AvatarEditorService")
-	local AssetService = game:GetService("AssetService")
-	local InsertService = game:GetService("InsertService")
-	local UserInputService = game:GetService("UserInputService")
-	local VirtualUser = game:GetService("VirtualUser")
-	local Workspace = game:GetService("Workspace")
-	local Lighting = game:GetService("Lighting")
+local LocalPlayer = Players.LocalPlayer
+if not LocalPlayer then return end
 
-	local LocalPlayer = Players.LocalPlayer
-	if not LocalPlayer then
-		local t0 = os.clock()
-		repeat task.wait(0.1) LocalPlayer = Players.LocalPlayer until LocalPlayer or (os.clock() - t0 > 15)
-	end
-	if not LocalPlayer then return end
+local PlayerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 15)
+if not PlayerGui then return end
 
-	local PlayerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 15)
-	if not PlayerGui then return end
+for _, name in ipairs({ "DeltaCatalogV275", "DeltaCatalogV280", "DeltaCatalogV281", "DeltaCatalogV282", "lnq_catalog" }) do
+	local old = PlayerGui:FindFirstChild(name)
+	if old then pcall(function() old:Destroy() end) end
+end
 
-	-- Dọn GUI cũ (ưu tiên PlayerGui để tránh kẹt lớp ẩn của executor)
-	local OldNames = {
-		"DeltaCatalogFullV4","DeltaCatalogFullV5","DeltaCatalogFullV6","DeltaCatalogV7","DeltaCatalogV8",
-		"DeltaCatalogV9","DeltaCatalogV10","DeltaCatalogV11","DeltaCatalogV12","DeltaCatalogV13",
-		"DeltaCatalogV14","DeltaCatalogV15","DeltaCatalogV16","DeltaCatalogV17","DeltaCatalogV18",
-		"DeltaCatalogV19","DeltaCatalogV20","DeltaCatalogV21","DeltaCatalogV22","DeltaCatalogV23",
-		"DeltaCatalogV24","DeltaCatalogV25","DeltaCatalogV252","DeltaCatalogV253","DeltaCatalogV254",
-		"DeltaCatalogV255","DeltaCatalogV256","DeltaCatalogV257","DeltaCatalogV258","DeltaCatalogV259",
-		"DeltaCatalogV260","DeltaCatalogV261","DeltaCatalogV270","DeltaCatalogV271","DeltaCatalogV272"
+local Themes = {
+	Dark = {
+		Bg = Color3.fromRGB(16, 18, 24), Top = Color3.fromRGB(24, 27, 36), Card = Color3.fromRGB(29, 33, 43),
+		Accent = Color3.fromRGB(45, 115, 235), Stroke = Color3.fromRGB(68, 80, 102),
+		Text = Color3.fromRGB(242, 246, 255), Sub = Color3.fromRGB(180, 194, 214),
+	},
+	Tet = {
+		Bg = Color3.fromRGB(28, 12, 14), Top = Color3.fromRGB(48, 16, 18), Card = Color3.fromRGB(58, 20, 22),
+		Accent = Color3.fromRGB(235, 185, 45), Stroke = Color3.fromRGB(210, 62, 52),
+		Text = Color3.fromRGB(255, 246, 214), Sub = Color3.fromRGB(245, 205, 120),
+	},
+	Halloween = {
+		Bg = Color3.fromRGB(20, 15, 26), Top = Color3.fromRGB(34, 22, 44), Card = Color3.fromRGB(42, 28, 54),
+		Accent = Color3.fromRGB(238, 116, 28), Stroke = Color3.fromRGB(142, 72, 212),
+		Text = Color3.fromRGB(248, 240, 255), Sub = Color3.fromRGB(238, 158, 86),
+	},
+	Noel = {
+		Bg = Color3.fromRGB(13, 24, 22), Top = Color3.fromRGB(18, 38, 34), Card = Color3.fromRGB(24, 48, 42),
+		Accent = Color3.fromRGB(212, 52, 62), Stroke = Color3.fromRGB(72, 178, 132),
+		Text = Color3.fromRGB(242, 255, 248), Sub = Color3.fromRGB(172, 228, 202),
+	},
+}
+
+local Lang = "vi"
+local I18N = {
+	vi = {
+		ready = "lnq | catalog sẵn sàng", opt = "Tối ưu", opted = "Đã tối ưu",
+		stop = "Tắt Anim", close = "Đóng", mini = "Thu gọn", open = "Mở", stopShort = "Tắt",
+		placeholder = "Link catalog, bundle, ID hoặc tên...", apply = "Ép mặc", strip = "Gỡ hết",
+		autoOn = "AutoLoop: BẬT", autoOff = "AutoLoop: TẮT", loading = "Đang tải ",
+		stopped = "Đã tắt Anim.", stripped = "Đã gỡ hết.", noChar = "Chưa có nhân vật.",
+		worn = "Đang mặc: ", done = " (hết)", more = " (vuốt để tải tiếp)", loaded = " | Đã tải: ",
+		errList = "Lỗi list (dùng fallback/ID vẫn chạy).", ok = "OK", err = "Lỗi [",
+		cats = {
+			All = "Tất cả", Featured = "Nổi bật", Hat = "Mũ", Hair = "Tóc", Face = "Mặt",
+			Neck = "Cổ", Shoulder = "Vai", Front = "Trước", Back = "Sau", Shirt = "Áo",
+			Pants = "Quần", TShirt = "Áo thun", Animations = "Anim", Emotes = "Emote", Worn = "Đang mặc"
+		}
+	},
+	en = {
+		ready = "lnq | catalog ready", opt = "Boost FPS", opted = "FPS Boosted",
+		stop = "Stop Anim", close = "Hide", mini = "Mini", open = "Open", stopShort = "Stop",
+		placeholder = "Catalog link, bundle, ID or name...", apply = "Force", strip = "Strip All",
+		autoOn = "AutoLoop: ON", autoOff = "AutoLoop: OFF", loading = "Loading ",
+		stopped = "Animations stopped.", stripped = "Stripped all.", noChar = "Character not ready.",
+		worn = "Wearing: ", done = " (end)", more = " (scroll for more)", loaded = " | Loaded: ",
+		errList = "List error (fallback/ID still works).", ok = "OK", err = "Err [",
+		cats = {
+			All = "All", Featured = "Featured", Hat = "Hat", Hair = "Hair", Face = "Face",
+			Neck = "Neck", Shoulder = "Shoulder", Front = "Front", Back = "Back", Shirt = "Shirt",
+			Pants = "Pants", TShirt = "Tee", Animations = "Anim", Emotes = "Emote", Worn = "Worn"
+		}
 	}
-	for _, root in ipairs({ PlayerGui, (gethui and gethui()) or nil }) do
-		if root then
-			for _, g in ipairs(root:GetChildren()) do
-				for _, old in ipairs(OldNames) do
-					if g.Name == old then pcall(function() g:Destroy() end) break end
+}
+local function T(k) return (I18N[Lang] or I18N.vi)[k] end
+
+-- Bộ ID dự phòng khi API catalog / bundle bị chặn
+local FallbackAnimPacks = {
+	{ Id = 616006778, Name = "Ninja Pack (Fallback)", ItemType = "Bundle", Kind = "Animation", Loop = false },
+	{ Id = 616136790, Name = "Zombie Pack (Fallback)", ItemType = "Bundle", Kind = "Animation", Loop = false },
+	{ Id = 616111432, Name = "Oldschool Pack (Fallback)", ItemType = "Bundle", Kind = "Animation", Loop = false },
+	{ Id = 616087089, Name = "Knight Pack (Fallback)", ItemType = "Bundle", Kind = "Animation", Loop = false },
+}
+local FallbackEmotes = {
+	{ Id = 3360689775, Name = "Salute (Fallback)", ItemType = "Asset", Kind = "Emote", Loop = true },
+	{ Id = 3360692915, Name = "Stadium (Fallback)", ItemType = "Asset", Kind = "Emote", Loop = true },
+	{ Id = 3576686446, Name = "Tilt (Fallback)", ItemType = "Asset", Kind = "Emote", Loop = true },
+}
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "lnq_catalog"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.DisplayOrder = 200
+ScreenGui.Parent = PlayerGui
+
+-- Intro
+local IntroFrame = Instance.new("Frame")
+IntroFrame.Size = UDim2.fromScale(1, 1)
+IntroFrame.BackgroundColor3 = Color3.fromRGB(10, 12, 16)
+IntroFrame.BorderSizePixel = 0
+IntroFrame.ZIndex = 900
+IntroFrame.Parent = ScreenGui
+
+local IntroTitle = Instance.new("TextLabel")
+IntroTitle.Size = UDim2.new(0, 360, 0, 44)
+IntroTitle.Position = UDim2.new(0.5, -180, 0.5, -52)
+IntroTitle.BackgroundTransparency = 1
+IntroTitle.Text = "lnq | catalog"
+IntroTitle.TextColor3 = Color3.fromRGB(245, 248, 255)
+IntroTitle.Font = Enum.Font.GothamBlack
+IntroTitle.TextSize = 30
+IntroTitle.ZIndex = 901
+IntroTitle.Parent = IntroFrame
+
+local IntroSub = Instance.new("TextLabel")
+IntroSub.Size = UDim2.new(0, 360, 0, 22)
+IntroSub.Position = UDim2.new(0.5, -180, 0.5, -12)
+IntroSub.BackgroundTransparency = 1
+IntroSub.Text = "V29.2 • FREE DRAG • 6-LAYER ANIM FALLBACK"
+IntroSub.TextColor3 = Color3.fromRGB(115, 170, 255)
+IntroSub.Font = Enum.Font.GothamBold
+IntroSub.TextSize = 11
+IntroSub.ZIndex = 901
+IntroSub.Parent = IntroFrame
+
+local BarBg = Instance.new("Frame")
+BarBg.Size = UDim2.new(0, 260, 0, 6)
+BarBg.Position = UDim2.new(0.5, -130, 0.5, 22)
+BarBg.BackgroundColor3 = Color3.fromRGB(32, 37, 48)
+BarBg.BorderSizePixel = 0
+BarBg.ZIndex = 901
+BarBg.Parent = IntroFrame
+Instance.new("UICorner", BarBg).CornerRadius = UDim.new(1, 0)
+
+local BarFill = Instance.new("Frame")
+BarFill.Size = UDim2.new(0, 0, 1, 0)
+BarFill.BackgroundColor3 = Color3.fromRGB(45, 115, 235)
+BarFill.BorderSizePixel = 0
+BarFill.ZIndex = 902
+BarFill.Parent = BarBg
+Instance.new("UICorner", BarFill).CornerRadius = UDim.new(1, 0)
+
+local ToggleBtn = Instance.new("TextButton")
+ToggleBtn.Size = UDim2.new(0, 124, 0, 34)
+ToggleBtn.Position = UDim2.new(1, -136, 0, 16)
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(45, 115, 235)
+ToggleBtn.Text = "lnq | catalog"
+ToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ToggleBtn.Font = Enum.Font.GothamBold
+ToggleBtn.TextSize = 12
+ToggleBtn.ZIndex = 300
+ToggleBtn.Parent = ScreenGui
+Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(0, 8)
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 610, 0, 410)
+MainFrame.Position = UDim2.new(0, 120, 0, 90)
+MainFrame.BackgroundColor3 = Themes.Dark.Bg
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Visible = false
+MainFrame.ZIndex = 210
+MainFrame.Parent = ScreenGui
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 12)
+local MainStroke = Instance.new("UIStroke", MainFrame)
+MainStroke.Color = Themes.Dark.Stroke
+
+local TopBar = Instance.new("Frame")
+TopBar.Size = UDim2.new(1, 0, 0, 38)
+TopBar.BackgroundColor3 = Themes.Dark.Top
+TopBar.BorderSizePixel = 0
+TopBar.ZIndex = 215
+TopBar.Parent = MainFrame
+Instance.new("UICorner", TopBar).CornerRadius = UDim.new(0, 12)
+
+local TitleLbl = Instance.new("TextLabel")
+TitleLbl.Size = UDim2.new(1, -482, 1, 0)
+TitleLbl.Position = UDim2.new(0, 12, 0, 0)
+TitleLbl.BackgroundTransparency = 1
+TitleLbl.Text = "lnq | catalog V29.2"
+TitleLbl.TextColor3 = Themes.Dark.Text
+TitleLbl.Font = Enum.Font.GothamBold
+TitleLbl.TextSize = 12
+TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+TitleLbl.ZIndex = 216
+TitleLbl.Parent = TopBar
+
+local function makeTopBtn(text, width, offsetX, bg)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0, width, 0, 24)
+	b.Position = UDim2.new(1, offsetX, 0.5, -12)
+	b.BackgroundColor3 = bg
+	b.Text = text
+	b.TextColor3 = Color3.fromRGB(255, 255, 255)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 10
+	b.ZIndex = 216
+	b.Parent = TopBar
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+	return b
+end
+
+local MiniBtn = makeTopBtn("Thu gọn", 62, -456, Color3.fromRGB(48, 92, 165))
+local LangBtn = makeTopBtn("VI/EN", 54, -388, Color3.fromRGB(54, 62, 82))
+local ThemeBtn = makeTopBtn("Dark", 74, -328, Color3.fromRGB(64, 58, 92))
+local OptBtn = makeTopBtn("Tối ưu", 70, -248, Color3.fromRGB(52, 60, 76))
+local StopAnimBtn = makeTopBtn("Tắt Anim", 74, -172, Color3.fromRGB(70, 78, 96))
+local CloseBtn = makeTopBtn("Đóng", 64, -92, Color3.fromRGB(190, 56, 56))
+
+-- MiniBar (kéo tự do bất cứ đâu)
+local MiniBar = Instance.new("Frame")
+MiniBar.Size = UDim2.new(0, 276, 0, 36)
+MiniBar.Position = UDim2.new(0, 24, 0, 70)
+MiniBar.BackgroundColor3 = Themes.Dark.Top
+MiniBar.BorderSizePixel = 0
+MiniBar.Active = true
+MiniBar.Visible = false
+MiniBar.ZIndex = 260
+MiniBar.Parent = ScreenGui
+Instance.new("UICorner", MiniBar).CornerRadius = UDim.new(0, 10)
+local MiniStroke = Instance.new("UIStroke", MiniBar)
+MiniStroke.Color = Themes.Dark.Stroke
+
+local MiniTitle = Instance.new("TextLabel")
+MiniTitle.Size = UDim2.new(1, -126, 1, 0)
+MiniTitle.Position = UDim2.new(0, 10, 0, 0)
+MiniTitle.BackgroundTransparency = 1
+MiniTitle.Text = "lnq | mini"
+MiniTitle.TextColor3 = Themes.Dark.Text
+MiniTitle.Font = Enum.Font.GothamBold
+MiniTitle.TextSize = 11
+MiniTitle.TextXAlignment = Enum.TextXAlignment.Left
+MiniTitle.ZIndex = 261
+MiniTitle.Parent = MiniBar
+
+local MiniStopBtn = Instance.new("TextButton")
+MiniStopBtn.Size = UDim2.new(0, 56, 0, 24)
+MiniStopBtn.Position = UDim2.new(1, -118, 0.5, -12)
+MiniStopBtn.BackgroundColor3 = Color3.fromRGB(70, 78, 96)
+MiniStopBtn.Text = "Tắt"
+MiniStopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+MiniStopBtn.Font = Enum.Font.GothamBold
+MiniStopBtn.TextSize = 10
+MiniStopBtn.ZIndex = 262
+MiniStopBtn.Parent = MiniBar
+Instance.new("UICorner", MiniStopBtn).CornerRadius = UDim.new(0, 6)
+
+local MiniExpandBtn = Instance.new("TextButton")
+MiniExpandBtn.Size = UDim2.new(0, 54, 0, 24)
+MiniExpandBtn.Position = UDim2.new(1, -58, 0.5, -12)
+MiniExpandBtn.BackgroundColor3 = Themes.Dark.Accent
+MiniExpandBtn.Text = "Mở"
+MiniExpandBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+MiniExpandBtn.Font = Enum.Font.GothamBold
+MiniExpandBtn.TextSize = 10
+MiniExpandBtn.ZIndex = 262
+MiniExpandBtn.Parent = MiniBar
+Instance.new("UICorner", MiniExpandBtn).CornerRadius = UDim.new(0, 6)
+
+-- Free drag helper (không đè lên nút bấm, hỗ trợ chuột & touch)
+local function bindDragFree(target, handle)
+	local activeInput, dragStart, startPos = nil, nil, nil
+	handle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			activeInput = input
+			dragStart = input.Position
+			startPos = Vector2.new(target.AbsolutePosition.X, target.AbsolutePosition.Y)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if input == activeInput and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType.Touch) then
+			local delta = input.Position - dragStart
+			local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1920, 1080)
+			local maxX = math.max(0, vp.X - target.AbsoluteSize.X)
+			local maxY = math.max(0, vp.Y - target.AbsoluteSize.Y)
+			local nx = math.clamp(startPos.X + delta.X, 0, maxX)
+			local ny = math.clamp(startPos.Y + delta.Y, 0, maxY)
+			target.Position = UDim2.fromOffset(nx, ny)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input == activeInput then activeInput = nil end
+	end)
+end
+
+bindDragFree(MainFrame, TopBar)
+bindDragFree(MiniBar, MiniBar)
+bindDragFree(ToggleBtn, ToggleBtn)
+
+-- Input row
+local InputRow = Instance.new("Frame")
+InputRow.Size = UDim2.new(1, -16, 0, 30)
+InputRow.Position = UDim2.new(0, 8, 0, 44)
+InputRow.BackgroundTransparency = 1
+InputRow.ZIndex = 215
+InputRow.Parent = MainFrame
+
+local SearchBox = Instance.new("TextBox")
+SearchBox.Size = UDim2.new(0.60, -4, 1, 0)
+SearchBox.BackgroundColor3 = Color3.fromRGB(34, 38, 48)
+SearchBox.PlaceholderText = T("placeholder")
+SearchBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+SearchBox.Font = Enum.Font.Gotham
+SearchBox.TextSize = 11
+SearchBox.ClearTextOnFocus = false
+SearchBox.ZIndex = 216
+SearchBox.Parent = InputRow
+Instance.new("UICorner", SearchBox).CornerRadius = UDim.new(0, 6)
+
+local ApplyBtn = Instance.new("TextButton")
+ApplyBtn.Size = UDim2.new(0.20, -4, 1, 0)
+ApplyBtn.Position = UDim2.new(0.60, 2, 0, 0)
+ApplyBtn.BackgroundColor3 = Themes.Dark.Accent
+ApplyBtn.Text = T("apply")
+ApplyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ApplyBtn.Font = Enum.Font.GothamBold
+ApplyBtn.TextSize = 11
+ApplyBtn.ZIndex = 216
+ApplyBtn.Parent = InputRow
+Instance.new("UICorner", ApplyBtn).CornerRadius = UDim.new(0, 6)
+
+local StripBtn = Instance.new("TextButton")
+StripBtn.Size = UDim2.new(0.20, 0, 1, 0)
+StripBtn.Position = UDim2.new(0.80, 0, 0, 0)
+StripBtn.BackgroundColor3 = Color3.fromRGB(185, 58, 58)
+StripBtn.Text = T("strip")
+StripBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+StripBtn.Font = Enum.Font.GothamBold
+StripBtn.TextSize = 11
+StripBtn.ZIndex = 216
+StripBtn.Parent = InputRow
+Instance.new("UICorner", StripBtn).CornerRadius = UDim.new(0, 6)
+
+-- Size + AutoLoop + ForceLoop
+local SizeRow = Instance.new("Frame")
+SizeRow.Size = UDim2.new(1, -16, 0, 26)
+SizeRow.Position = UDim2.new(0, 8, 0, 78)
+SizeRow.BackgroundTransparency = 1
+SizeRow.ZIndex = 215
+SizeRow.Parent = MainFrame
+
+local function makeBox(ph, posX, width)
+	local tb = Instance.new("TextBox")
+	tb.Size = UDim2.new(0, width, 1, 0)
+	tb.Position = UDim2.new(0, posX, 0, 0)
+	tb.BackgroundColor3 = Color3.fromRGB(32, 36, 46)
+	tb.PlaceholderText = ph
+	tb.Text = ""
+	tb.TextColor3 = Color3.fromRGB(255, 255, 255)
+	tb.Font = Enum.Font.GothamSemibold
+	tb.TextSize = 10
+	tb.ZIndex = 216
+	tb.Parent = SizeRow
+	Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 6)
+	return tb
+end
+
+local WidthBox = makeBox("W (1-2000)", 0, 74)
+local HeightBox = makeBox("H (1-2000)", 80, 74)
+
+local ResizeBtn = Instance.new("TextButton")
+ResizeBtn.Size = UDim2.new(0, 68, 1, 0)
+ResizeBtn.Position = UDim2.new(0, 160, 0, 0)
+ResizeBtn.BackgroundColor3 = Color3.fromRGB(56, 66, 86)
+ResizeBtn.Text = "Resize"
+ResizeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ResizeBtn.Font = Enum.Font.GothamBold
+ResizeBtn.TextSize = 10
+ResizeBtn.ZIndex = 216
+ResizeBtn.Parent = SizeRow
+Instance.new("UICorner", ResizeBtn).CornerRadius = UDim.new(0, 6)
+
+local AutoLoopBtn = Instance.new("TextButton")
+AutoLoopBtn.Size = UDim2.new(0, 114, 1, 0)
+AutoLoopBtn.Position = UDim2.new(0, 234, 0, 0)
+AutoLoopBtn.BackgroundColor3 = Color3.fromRGB(36, 130, 82)
+AutoLoopBtn.Text = T("autoOn")
+AutoLoopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+AutoLoopBtn.Font = Enum.Font.GothamBold
+AutoLoopBtn.TextSize = 10
+AutoLoopBtn.ZIndex = 216
+AutoLoopBtn.Parent = SizeRow
+Instance.new("UICorner", AutoLoopBtn).CornerRadius = UDim.new(0, 6)
+
+local ForceLoopBtn = Instance.new("TextButton")
+ForceLoopBtn.Size = UDim2.new(0, 108, 1, 0)
+ForceLoopBtn.Position = UDim2.new(0, 354, 0, 0)
+ForceLoopBtn.BackgroundColor3 = Color3.fromRGB(88, 68, 148)
+ForceLoopBtn.Text = "ForceLoop: OFF"
+ForceLoopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ForceLoopBtn.Font = Enum.Font.GothamBold
+ForceLoopBtn.TextSize = 10
+ForceLoopBtn.ZIndex = 216
+ForceLoopBtn.Parent = SizeRow
+Instance.new("UICorner", ForceLoopBtn).CornerRadius = UDim.new(0, 6)
+
+-- Tabs
+local TabBar = Instance.new("ScrollingFrame")
+TabBar.Size = UDim2.new(1, -16, 0, 28)
+TabBar.Position = UDim2.new(0, 8, 0, 110)
+TabBar.BackgroundTransparency = 1
+TabBar.ScrollBarThickness = 2
+TabBar.ZIndex = 215
+TabBar.Parent = MainFrame
+
+local TabLayout = Instance.new("UIListLayout", TabBar)
+TabLayout.FillDirection = Enum.FillDirection.Horizontal
+TabLayout.Padding = UDim.new(0, 6)
+TabLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+	TabBar.CanvasSize = UDim2.new(0, TabLayout.AbsoluteContentSize.X + 12, 0, 0)
+end)
+
+local StatusLbl = Instance.new("TextLabel")
+StatusLbl.Size = UDim2.new(1, -16, 0, 20)
+StatusLbl.Position = UDim2.new(0, 10, 0, 142)
+StatusLbl.BackgroundTransparency = 1
+StatusLbl.Text = T("ready")
+StatusLbl.TextColor3 = Themes.Dark.Sub
+StatusLbl.Font = Enum.Font.Gotham
+StatusLbl.TextSize = 11
+StatusLbl.TextXAlignment = Enum.TextXAlignment.Left
+StatusLbl.ZIndex = 215
+StatusLbl.Parent = MainFrame
+
+local Grid = Instance.new("ScrollingFrame")
+Grid.Size = UDim2.new(1, -16, 1, -172)
+Grid.Position = UDim2.new(0, 8, 0, 164)
+Grid.BackgroundTransparency = 1
+Grid.ScrollBarThickness = 4
+Grid.ZIndex = 215
+Grid.Parent = MainFrame
+
+local GridLayout = Instance.new("UIGridLayout", Grid)
+GridLayout.CellSize = UDim2.new(0, 108, 0, 122)
+GridLayout.CellPadding = UDim2.new(0, 6, 0, 6)
+GridLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+	Grid.CanvasSize = UDim2.new(0, 0, 0, GridLayout.AbsoluteContentSize.Y + 12)
+end)
+
+local Categories = {
+	{ Key = "All", Kind = "Asset" },
+	{ Key = "Featured", Kind = "Bundle", BundleNames = { "Body", "Animations", "AvatarAnimations", "Shoes" } },
+	{ Key = "Hat", Kind = "Asset", AssetNames = { "Hat" } },
+	{ Key = "Hair", Kind = "Asset", AssetNames = { "HairAccessory" } },
+	{ Key = "Face", Kind = "Asset", AssetNames = { "FaceAccessory", "Face" } },
+	{ Key = "Neck", Kind = "Asset", AssetNames = { "NeckAccessory" } },
+	{ Key = "Shoulder", Kind = "Asset", AssetNames = { "ShoulderAccessory" } },
+	{ Key = "Front", Kind = "Asset", AssetNames = { "FrontAccessory" } },
+	{ Key = "Back", Kind = "Asset", AssetNames = { "BackAccessory" } },
+	{ Key = "Shirt", Kind = "Asset", AssetNames = { "Shirt" } },
+	{ Key = "Pants", Kind = "Asset", AssetNames = { "Pants" } },
+	{ Key = "TShirt", Kind = "Asset", AssetNames = { "TShirt" } },
+	{ Key = "Animations", Kind = "Animation", BundleNames = { "Animations", "AvatarAnimations" } },
+	{ Key = "Emotes", Kind = "Emote", AssetNames = { "EmoteAnimation" } },
+	{ Key = "Worn", Kind = "Worn" }
+}
+local CatByKey = {}
+for _, c in ipairs(Categories) do CatByKey[c.Key] = c end
+
+local ANIM_SLOTS = {
+	idle = "IdleAnimation", walk = "WalkAnimation", run = "RunAnimation",
+	jump = "JumpAnimation", fall = "FallAnimation", climb = "ClimbAnimation", swim = "SwimAnimation",
+}
+
+local CurrentTab, SearchKeyword = "All", ""
+local Session, Pages, Loading, HasMore = 0, nil, false, true
+local LoadedCount, ScrollCooldown, PageBatchSize = 0, 0, 10
+local Seen, AssetIds, AnimBackup, EmoteTracks = {}, {}, {}, {}
+local BundleCache, AssetObjCache = {}, {}
+local ActiveAnimConn, CurrentAnimMap = nil, nil
+local AnimLockToken = 0
+local LastDiag, LastSource = "OK", "None"
+local Optimized = false
+
+local MoveLoopConn, MoveTracks, ActiveMoveSlot = nil, {}, nil
+local MoveLoopEnabled, AutoMoveLoopOnLock, ForceMoveLoopAlways = false, true, false
+
+local ThemeOrder = { "Dark", "Tet", "Halloween", "Noel" }
+local ThemeIdx = 1
+local CurrentTheme = Themes.Dark
+
+local function Diag(tag, msg)
+	LastDiag = tag
+	warn("[lnq | catalog][" .. tag .. "] " .. tostring(msg))
+end
+
+local function CatLabel(key)
+	local map = (I18N[Lang] and I18N[Lang].cats) or I18N.vi.cats
+	return map[key] or key
+end
+
+local function ApplyTheme(name)
+	local th = Themes[name] or Themes.Dark
+	CurrentTheme = th
+	ThemeBtn.Text = name
+	MainFrame.BackgroundColor3 = th.Bg; MainStroke.Color = th.Stroke
+	TopBar.BackgroundColor3 = th.Top; TitleLbl.TextColor3 = th.Text
+	MiniBar.BackgroundColor3 = th.Top; MiniStroke.Color = th.Stroke
+	MiniTitle.TextColor3 = th.Text; MiniExpandBtn.BackgroundColor3 = th.Accent
+	StatusLbl.TextColor3 = th.Sub; ApplyBtn.BackgroundColor3 = th.Accent
+	ToggleBtn.BackgroundColor3 = th.Accent; BarFill.BackgroundColor3 = th.Accent
+	for _, child in ipairs(Grid:GetChildren()) do
+		if child:IsA("TextButton") then child.BackgroundColor3 = th.Card end
+	end
+end
+
+local function ApplyLanguage(langCode)
+	Lang = (langCode == "en") and "en" or "vi"
+	SearchBox.PlaceholderText = T("placeholder")
+	ApplyBtn.Text = T("apply"); StripBtn.Text = T("strip")
+	StopAnimBtn.Text = T("stop"); CloseBtn.Text = T("close")
+	MiniBtn.Text = T("mini"); MiniExpandBtn.Text = T("open"); MiniStopBtn.Text = T("stopShort")
+	OptBtn.Text = Optimized and T("opted") or T("opt")
+	AutoLoopBtn.Text = AutoMoveLoopOnLock and T("autoOn") or T("autoOff")
+	StatusLbl.Text = T("ready")
+end
+
+local function SafeEnumList(enumType, names)
+	if not names then return nil end
+	local list = {}
+	for _, n in ipairs(names) do
+		local ok, val = pcall(function() return enumType[n] end)
+		if ok and val then table.insert(list, val) end
+	end
+	return #list > 0 and list or nil
+end
+
+local function GetCharHum()
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not char or not hum or hum.Health <= 0 then return nil, nil end
+	return char, hum
+end
+
+local function GetAnimator(hum)
+	local anim = hum:FindFirstChildOfClass("Animator")
+	if not anim then pcall(function() anim = Instance.new("Animator"); anim.Parent = hum end) end
+	return anim
+end
+
+local function ParseId(text)
+	local s = tostring(text or "")
+	return tonumber(s:match("catalog/(%d+)") or s:match("bundles/(%d+)") or s:match("assets/(%d+)") or s:match("(%d+)"))
+end
+
+local function NormalizeUri(val)
+	if typeof(val) == "number" and val > 0 then return "rbxassetid://" .. tostring(math.floor(val)) end
+	local id = tostring(val or ""):match("(%d+)")
+	return id and ("rbxassetid://" .. id) or nil
+end
+
+local function GetBundleDetailsCached(bundleId)
+	bundleId = tonumber(bundleId)
+	if not bundleId or bundleId <= 0 then return nil end
+	if BundleCache[bundleId] then return BundleCache[bundleId] end
+	local ok, details = pcall(function() return AssetService:GetBundleDetailsAsync(bundleId) end)
+	if ok and type(details) == "table" then BundleCache[bundleId] = details; return details end
+	return nil
+end
+
+local function BindThumbFallback(imgLabel, id, isBundle)
+	local n = tonumber(id)
+	if not n or n <= 0 then
+		imgLabel.Image = string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150", LocalPlayer.UserId)
+		return
+	end
+	local t1 = isBundle and "BundleThumbnail" or "Asset"
+	local t2 = isBundle and "Asset" or "BundleThumbnail"
+	local urls = {
+		string.format("rbxthumb://type=%s&id=%d&w=420&h=420", t1, n),
+		string.format("rbxthumb://type=%s&id=%d&w=150&h=150", t1, n),
+		string.format("rbxthumb://type=%s&id=%d&w=150&h=150", t2, n),
+	}
+	local idx = 1
+	imgLabel.Image = urls[1]
+	imgLabel:GetPropertyChangedSignal("IsLoaded"):Connect(function()
+		if not imgLabel.IsLoaded and idx < #urls then idx += 1; imgLabel.Image = urls[idx] end
+	end)
+end
+
+local function StopTracks()
+	for i = #EmoteTracks, 1, -1 do
+		local tr = EmoteTracks[i]
+		pcall(function() tr:Stop(0.1); tr:Destroy() end)
+		EmoteTracks[i] = nil
+	end
+end
+
+local function ClearMoveTracks()
+	ActiveMoveSlot = nil
+	for slot, tr in pairs(MoveTracks) do
+		pcall(function() tr:Stop(0.1); tr:Destroy() end)
+		MoveTracks[slot] = nil
+	end
+end
+
+local function StopMoveAnimLoop()
+	MoveLoopEnabled = false
+	if MoveLoopConn then MoveLoopConn:Disconnect(); MoveLoopConn = nil end
+	ClearMoveTracks()
+end
+
+local function GetOrLoadMoveTrack(animator, slot, uri)
+	local cur = MoveTracks[slot]
+	if cur and cur.Animation and cur.Animation.AnimationId == uri then return cur end
+	if cur then pcall(function() cur:Stop(0.08); cur:Destroy() end); MoveTracks[slot] = nil end
+	local anim = Instance.new("Animation")
+	anim.AnimationId = uri
+	local ok, track = pcall(function() return animator:LoadAnimation(anim) end)
+	anim:Destroy()
+	if not (ok and track) then return nil end
+	track.Priority = Enum.AnimationPriority.Movement
+	track.Looped = true
+	MoveTracks[slot] = track
+	return track
+end
+
+local function StartMoveAnimLoop(map)
+	StopMoveAnimLoop()
+	if not map then return false end
+	MoveLoopEnabled = true
+	local lastTick = 0
+	MoveLoopConn = RunService.RenderStepped:Connect(function()
+		if not MoveLoopEnabled then return end
+		local now = os.clock()
+		if now - lastTick < 0.08 then return end
+		lastTick = now
+
+		local char, hum = GetCharHum()
+		if not char or not hum then return end
+		local root = char:FindFirstChild("HumanoidRootPart")
+		local animator = GetAnimator(hum)
+		if not (root and animator) then return end
+
+		for _, tr in ipairs(EmoteTracks) do
+			if tr.IsPlaying and tr.Priority == Enum.AnimationPriority.Action4 then return end
+		end
+
+		local state = hum:GetState()
+		local horizSpeed = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
+		local moving = hum.MoveDirection.Magnitude > 0.05 or horizSpeed > 1.2
+		local desiredSlot = "idle"
+		if state == Enum.HumanoidStateType.Climbing then
+			desiredSlot = "climb"
+		elseif state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall then
+			desiredSlot = (root.AssemblyLinearVelocity.Y > 2) and "jump" or "fall"
+		elseif moving then
+			desiredSlot = (horizSpeed >= 18) and "run" or "walk"
+		end
+
+		local uri = map[desiredSlot] or map.walk or map.run or map.idle
+		if not uri then return end
+
+		if ActiveMoveSlot ~= desiredSlot then
+			for slot, tr in pairs(MoveTracks) do
+				if slot ~= desiredSlot and tr.IsPlaying then pcall(function() tr:Stop(0.1) end) end
+			end
+			ActiveMoveSlot = desiredSlot
+		end
+		local track = GetOrLoadMoveTrack(animator, desiredSlot, uri)
+		if track and not track.IsPlaying then pcall(function() track:Play(0.12) end) end
+	end)
+	return true
+end
+
+local function PatchAnimateFolder(animate, map)
+	if not animate or not map then return 0 end
+	local patched = 0
+	for slot, uri in pairs(map) do
+		local folder = animate:FindFirstChild(slot)
+		if folder then
+			for _, child in ipairs(folder:GetDescendants()) do
+				if child:IsA("Animation") then
+					if AnimBackup[child] == nil then AnimBackup[child] = child.AnimationId end
+					if pcall(function() child.AnimationId = uri end) then patched += 1 end
 				end
 			end
 		end
 	end
+	return patched
+end
 
-	-- Tạo ScreenGui trước tiên (luôn có mặt trên màn hình)
-	local ScreenGui = Instance.new("ScreenGui")
-	ScreenGui.Name = "DeltaCatalogV272"
-	ScreenGui.ResetOnSpawn = false
-	ScreenGui.IgnoreGuiInset = false
-	ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	ScreenGui.DisplayOrder = 500
-	ScreenGui.Parent = PlayerGui
+local function IsAnimateLocked(animate, patched)
+	if not animate or not animate:IsA("LocalScript") or patched == 0 then return true end
+	local locked = false
+	pcall(function()
+		local prev = animate.Disabled
+		animate.Disabled = not prev
+		task.wait(0.04)
+		locked = (animate.Disabled == prev)
+		animate.Disabled = prev
+	end)
+	return locked
+end
 
-	local ToggleBtn = Instance.new("TextButton")
-	ToggleBtn.Size = UDim2.new(0, 96, 0, 32)
-	ToggleBtn.Position = UDim2.new(1, -108, 0.04, 0)
-	ToggleBtn.BackgroundColor3 = Color3.fromRGB(48, 120, 240)
-	ToggleBtn.Text = "CATALOG"
-	ToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	ToggleBtn.Font = Enum.Font.GothamBold
-	ToggleBtn.TextSize = 11
-	ToggleBtn.Parent = ScreenGui
-	Instance.new("UICorner", ToggleBtn).CornerRadius = UDim.new(0, 9)
-
-	local MainFrame = Instance.new("Frame")
-	MainFrame.Size = UDim2.new(0.64, 0, 0.70, 0)
-	MainFrame.Position = UDim2.new(0.34, 0, 0.14, 0)
-	MainFrame.BackgroundColor3 = Color3.fromRGB(18, 21, 28)
-	MainFrame.Visible = true
-	MainFrame.Parent = ScreenGui
-	Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 12)
-	local mStroke = Instance.new("UIStroke", MainFrame)
-	mStroke.Color = Color3.fromRGB(58, 118, 225)
-	mStroke.Thickness = 1.3
-
-	-- // Animation engine tự viết (không LNQ, giữ Animate gốc nếu lỗi)
-	local AnimBackup, EmoteTracks, AppliedObjs, AppliedAuras, AssetIdMap, Conns = {}, {}, {}, {}, {}, {}
-	local AssetCache, BundleCache, FailedAssetCache = {}, {}, {}
-	local IsDestroyed, StackMode, IsCornerDock, AntiAfkEnabled = false, false, true, true
-	local CurrentTab, CurrentSub, SearchKw = "All", "SubAll", ""
-	local MinPrice, MaxPrice = nil, nil
-	local PagesObj, IsLoading, HasMore = nil, false, true
-	local SessionId, LastScroll, TotalLoaded = 0, 0, 0
-	local SeenKeys = {}
-	local LoadPage
-
-	local function Track(c) if c then table.insert(Conns, c) end return c end
-	local function Char() return LocalPlayer.Character end
-	local function Hum(c)
-		local m = c or Char()
-		return m and (m:FindFirstChildOfClass("Humanoid") or m:FindFirstChildOfClass("AnimationController"))
+local function RestoreAnimations()
+	AnimLockToken += 1
+	StopMoveAnimLoop()
+	StopTracks()
+	CurrentAnimMap = nil
+	LastSource = "None"
+	if ActiveAnimConn then ActiveAnimConn:Disconnect(); ActiveAnimConn = nil end
+	for obj, oldId in pairs(AnimBackup) do
+		if obj and obj.Parent then pcall(function() obj.AnimationId = oldId end) end
 	end
-	local function Animator(h)
-		if not h or not h.Parent then return nil end
-		local ok, a = pcall(function()
-			local x = h:FindFirstChildOfClass("Animator")
-			if not x then x = Instance.new("Animator") x.Parent = h end
-			return x
-		end)
-		return ok and a or nil
+	table.clear(AnimBackup)
+	local char = LocalPlayer.Character
+	local animate = char and char:FindFirstChild("Animate")
+	if animate and animate:IsA("LocalScript") then
+		pcall(function() animate.Disabled = true; task.wait(0.05); animate.Disabled = false end)
 	end
-	local function EnsureMovementSafe(c, h)
-		if c then
-			for _, d in ipairs(c:GetDescendants()) do
-				if d:IsA("BasePart") and d.Name == "HumanoidRootPart" and d.Anchored then
-					pcall(function() d.Anchored = false end)
-				end
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local animator = hum and hum:FindFirstChildOfClass("Animator")
+	if animator then
+		for _, tr in ipairs(animator:GetPlayingAnimationTracks()) do
+			if tr.Priority == Enum.AnimationPriority.Movement or tr.Priority == Enum.AnimationPriority.Action4 then
+				pcall(function() tr:Stop(0.1) end)
 			end
 		end
-		if h and h:IsA("Humanoid") then
-			if h.PlatformStand then pcall(function() h.PlatformStand = false end) end
-			if h.Sit then pcall(function() h.Sit = false end) end
-			if h.WalkSpeed <= 0 then pcall(function() h.WalkSpeed = 16 end) end
-		end
 	end
-	local function NormalizeAnimUrl(idOrUrl)
-		local raw = tostring(idOrUrl or "")
-		if raw == "" then return nil end
-		if raw:find("^rbxassetid://") or raw:find("^http") then return raw end
-		local num = raw:match("(%d+)")
-		return num and ("rbxassetid://" .. num) or nil
+end
+
+local function LoadObjectsSafe(idNum)
+	idNum = tonumber(idNum)
+	if not idNum then return nil end
+	if AssetObjCache[idNum] then return AssetObjCache[idNum] end
+	local uri = "rbxassetid://" .. tostring(idNum)
+	local ok, res = pcall(function()
+		local m = InsertService:LoadLocalAsset(uri)
+		return m and { m } or {}
+	end)
+	if ok and type(res) == "table" and #res > 0 then AssetObjCache[idNum] = res; return res end
+	ok, res = pcall(function() return game:GetObjects(uri) end)
+	if ok and type(res) == "table" and #res > 0 then AssetObjCache[idNum] = res; return res end
+	return nil
+end
+
+local function ExtractAnimationUris(idNum, isBundle)
+	local uris, seenUri = {}, {}
+	local function addUri(u)
+		local n = NormalizeUri(u)
+		if n and not seenUri[n] then seenUri[n] = true; table.insert(uris, n) end
 	end
-	local function PatchAnimateFolder(animate, folderName, idStr)
-		local url = NormalizeAnimUrl(idStr)
-		local folder = animate and animate:FindFirstChild(folderName)
-		if not url or not folder then return 0 end
-		local count = 0
-		for _, ch in ipairs(folder:GetChildren()) do
-			if ch:IsA("Animation") then
-				if AnimBackup[ch] == nil then AnimBackup[ch] = ch.AnimationId end
-				if pcall(function() ch.AnimationId = url end) then count += 1 end
+	if isBundle then
+		local okDesc, desc = pcall(function() return Players:GetHumanoidDescriptionFromBundle(idNum) end)
+		if okDesc and desc then
+			for _, prop in pairs(ANIM_SLOTS) do
+				local okV, v = pcall(function() return desc[prop] end)
+				if okV and type(v) == "number" and v > 0 then addUri(v) end
 			end
 		end
-		return count
-	end
-	local function RestoreAnimate()
-		for animObj, oldId in pairs(AnimBackup) do
-			if animObj and animObj.Parent then pcall(function() animObj.AnimationId = oldId end) end
+		local details = GetBundleDetailsCached(idNum)
+		if details and type(details.Items) == "table" then
+			for _, it in ipairs(details.Items) do
+				if it.Type == "Asset" and it.Id then addUri(it.Id) end
+			end
 		end
-		AnimBackup = {}
-		for _, t in ipairs(EmoteTracks) do pcall(function() t:Stop(0.08) t:Destroy() end) end
-		EmoteTracks = {}
-		local c, h = Char(), Hum()
-		local animate = c and c:FindFirstChild("Animate")
-		if animate then
-			pcall(function()
-				animate.Enabled = true
-				animate.Disabled = true
-				task.wait(0.05)
-				animate.Disabled = false
+	end
+	local objs = LoadObjectsSafe(idNum)
+	if objs then
+		for _, root in ipairs(objs) do
+			if root:IsA("Animation") then addUri(root.AnimationId) end
+			for _, d in ipairs(root:GetDescendants()) do
+				if d:IsA("Animation") then addUri(d.AnimationId) end
+			end
+		end
+	end
+	addUri(idNum)
+	return uris
+end
+
+local function PlayTrackDirect(idNum, priority, looped, isBundle)
+	local _, hum = GetCharHum()
+	local animator = hum and GetAnimator(hum)
+	if not animator then Diag("NoAnimator", idNum); return false end
+	StopTracks()
+	for _, uri in ipairs(ExtractAnimationUris(idNum, isBundle == true)) do
+		local anim = Instance.new("Animation")
+		anim.AnimationId = uri
+		local ok, track = pcall(function() return animator:LoadAnimation(anim) end)
+		anim:Destroy()
+		if ok and track then
+			local playOk = pcall(function()
+				track.Priority = priority or Enum.AnimationPriority.Action4
+				track.Looped = (looped == true)
+				track:Play(0.1)
 			end)
+			if playOk then table.insert(EmoteTracks, track); LastSource = "Track"; return true end
+			pcall(function() track:Destroy() end)
 		end
-		local a = h and h:FindFirstChildOfClass("Animator")
-		if a then
-			for _, tr in ipairs(a:GetPlayingAnimationTracks()) do
-				if tr.Priority == Enum.AnimationPriority.Action or tr.Priority == Enum.AnimationPriority.Action4 then
-					pcall(function() tr:Stop(0.08) end)
-				end
-			end
-		end
-		EnsureMovementSafe(c, h)
 	end
-	local function ApplyAnimMap(stateMap, forcedState)
-		local c, h = Char(), Hum()
-		if not c or not h then return false end
-		EnsureMovementSafe(c, h)
-		local animate = c:FindFirstChild("Animate")
-		local patched = 0
-		if animate then
-			for st, url in pairs(stateMap or {}) do
-				patched += PatchAnimateFolder(animate, st, url)
-			end
-			if patched > 0 then
-				pcall(function()
-					animate.Enabled = true
-					animate.Disabled = true
-					task.wait(0.05)
-					animate.Disabled = false
-				end)
+	Diag("LoadAnimFail", idNum)
+	return false
+end
+
+local function CloneObjects(objs)
+	local out = {}
+	for _, obj in ipairs(objs) do
+		local ok, c = pcall(function() return obj:Clone() end)
+		if ok and c then table.insert(out, c) end
+	end
+	return out
+end
+
+local function WeldAccessoryExact(char, hum, acc)
+	local handle = acc:FindFirstChild("Handle")
+	if not (handle and handle:IsA("BasePart")) then return false end
+	handle.Anchored = false; handle.CanCollide = false; handle.Massless = true
+	local accAtt = handle:FindFirstChildOfClass("Attachment")
+	if accAtt then
+		for _, desc in ipairs(char:GetDescendants()) do
+			if desc:IsA("Attachment") and desc.Name == accAtt.Name and desc.Parent and desc.Parent:IsA("BasePart") then
+				handle.CFrame = desc.Parent.CFrame * accAtt.CFrame:Inverse()
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = desc.Parent; weld.Part1 = handle; weld.Parent = handle
+				acc.Parent = char
 				return true
 			end
 		end
-		local a = Animator(h)
-		local fallbackUrl = NormalizeAnimUrl((forcedState and stateMap[forcedState]) or stateMap.idle or stateMap.walk or stateMap.run)
-		if a and fallbackUrl then
-			local ok, tr = pcall(function()
-				local anim = Instance.new("Animation") anim.AnimationId = fallbackUrl
-				local loaded = a:LoadAnimation(anim)
-				loaded.Priority = Enum.AnimationPriority.Movement
-				loaded.Looped = true
-				loaded:Play(0.1)
-				anim:Destroy()
-				return loaded
-			end)
-			if ok and tr then return true end
-		end
-		return false
 	end
-	local function PlayEmoteNow(idOrUrl, looped)
-		local c, h = Char(), Hum()
-		if not c or not h then return false end
-		EnsureMovementSafe(c, h)
-		local a = Animator(h)
-		local url = NormalizeAnimUrl(idOrUrl)
-		if not a or not url then return false end
-		local ok, tr = pcall(function()
-			local anim = Instance.new("Animation") anim.AnimationId = url
-			local loaded = a:LoadAnimation(anim)
-			loaded.Priority = Enum.AnimationPriority.Action
-			loaded.Looped = looped == true
-			loaded:Play(0.12)
-			anim:Destroy()
-			return loaded
-		end)
-		if ok and tr then table.insert(EmoteTracks, tr) return true end
-		return false
-	end
-	local function ParseCatalogInput(raw)
-		local s = tostring(raw or "")
-		local b = string.match(s, "roblox%.com/bundles/(%d+)") if b then return tonumber(b), "Bundle" end
-		local a = string.match(s, "roblox%.com/catalog/(%d+)") if a then return tonumber(a), "Asset" end
-		local l = string.match(s, "roblox%.com/library/(%d+)") if l then return tonumber(l), "Asset" end
-		local n = tonumber(string.match(s, "(%d+)")) if n then return n, nil end
-		return nil, nil
-	end
-	local function ExtractIdFromUrl(v) return tonumber(string.match(tostring(v or ""), "(%d+)")) end
-	local function ThumbUrl(id, isBundle, w)
-		local n = tonumber(id) local sz = w or 150
-		if not n or n <= 0 then return string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=%d&h=%d", LocalPlayer.UserId, sz, sz) end
-		return isBundle and string.format("rbxthumb://type=BundleThumbnail&id=%d&w=%d&h=%d", n, sz, sz)
-			or string.format("rbxthumb://type=Asset&id=%d&w=%d&h=%d", n, sz, sz)
-	end
-	local function ResolveWornThumb(inst)
-		if not inst then return ThumbUrl(0,false,150) end
-		local attr = inst:GetAttribute("CatalogAssetId") if attr then return ThumbUrl(attr,false,150) end
-		if AssetIdMap[inst] then return ThumbUrl(AssetIdMap[inst],false,150) end
-		if inst:IsA("Shirt") then local id = ExtractIdFromUrl(inst.ShirtTemplate) if id then return ThumbUrl(id,false,150) end
-		elseif inst:IsA("Pants") then local id = ExtractIdFromUrl(inst.PantsTemplate) if id then return ThumbUrl(id,false,150) end
-		elseif inst:IsA("ShirtGraphic") then local id = ExtractIdFromUrl(inst.Graphic) if id then return ThumbUrl(id,false,150) end
-		elseif inst:IsA("Accessory") then
-			local hd = inst:FindFirstChild("Handle")
-			local mesh = hd and hd:FindFirstChildOfClass("SpecialMesh")
-			if mesh then local id = ExtractIdFromUrl(mesh.MeshId) or ExtractIdFromUrl(mesh.TextureId) if id then return ThumbUrl(id,false,150) end end
-		end
-		return ThumbUrl(0,false,150)
-	end
+	return pcall(function() hum:AddAccessory(acc) end)
+end
 
-	-- // TopBar
-	local TopBar = Instance.new("Frame")
-	TopBar.Size = UDim2.new(1, 0, 0, 34)
-	TopBar.BackgroundTransparency = 1
-	TopBar.Parent = MainFrame
-
-	local TitleLbl = Instance.new("TextLabel")
-	TitleLbl.Size = UDim2.new(1, -200, 1, 0)
-	TitleLbl.Position = UDim2.new(0, 10, 0, 0)
-	TitleLbl.BackgroundTransparency = 1
-	TitleLbl.Text = "CATALOG • V27.2"
-	TitleLbl.TextColor3 = Color3.fromRGB(245, 247, 250)
-	TitleLbl.Font = Enum.Font.GothamBold
-	TitleLbl.TextSize = 11
-	TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
-	TitleLbl.Parent = TopBar
-
-	local function MakeTopBtn(text, w, xOff, color)
-		local b = Instance.new("TextButton")
-		b.Size = UDim2.new(0, w, 0, 22)
-		b.Position = UDim2.new(1, xOff, 0.5, -11)
-		b.BackgroundColor3 = color
-		b.Text = text
-		b.TextColor3 = Color3.fromRGB(255, 255, 255)
-		b.Font = Enum.Font.GothamBold
-		b.TextSize = 10
-		b.Parent = TopBar
-		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
-		return b
-	end
-	local StopBtn = MakeTopBtn("Tắt Anim", 64, -132, Color3.fromRGB(68, 76, 94))
-	local CloseBtn = MakeTopBtn("Đóng", 56, -64, Color3.fromRGB(190, 56, 56))
-
-	-- // Thanh nhập ID/Link + nút Ép mặc / Gỡ hết
-	local Ctrl = Instance.new("Frame")
-	Ctrl.Size = UDim2.new(1, -16, 0, 28)
-	Ctrl.Position = UDim2.new(0, 8, 0, 38)
-	Ctrl.BackgroundTransparency = 1
-	Ctrl.Parent = MainFrame
-
-	local SearchBox = Instance.new("TextBox")
-	SearchBox.Size = UDim2.new(0.56, 0, 1, 0)
-	SearchBox.BackgroundColor3 = Color3.fromRGB(36, 40, 50)
-	SearchBox.PlaceholderText = "Link catalog, ID hoặc tên..."
-	SearchBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-	SearchBox.Font = Enum.Font.Gotham
-	SearchBox.TextSize = 10
-	SearchBox.ClearTextOnFocus = false
-	SearchBox.Parent = Ctrl
-	Instance.new("UICorner", SearchBox).CornerRadius = UDim.new(0, 6)
-
-	local SearchBtn = Instance.new("TextButton")
-	SearchBtn.Size = UDim2.new(0.20, -4, 1, 0)
-	SearchBtn.Position = UDim2.new(0.58, 0, 0, 0)
-	SearchBtn.BackgroundColor3 = Color3.fromRGB(48, 120, 240)
-	SearchBtn.Text = "Ép mặc"
-	SearchBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	SearchBtn.Font = Enum.Font.GothamBold
-	SearchBtn.TextSize = 10
-	SearchBtn.Parent = Ctrl
-	Instance.new("UICorner", SearchBtn).CornerRadius = UDim.new(0, 6)
-
-	local StripBtn = Instance.new("TextButton")
-	StripBtn.Size = UDim2.new(0.20, 0, 1, 0)
-	StripBtn.Position = UDim2.new(0.80, 0, 0, 0)
-	StripBtn.BackgroundColor3 = Color3.fromRGB(185, 58, 58)
-	StripBtn.Text = "Gỡ hết"
-	StripBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	StripBtn.Font = Enum.Font.GothamBold
-	StripBtn.TextSize = 10
-	StripBtn.Parent = Ctrl
-	Instance.new("UICorner", StripBtn).CornerRadius = UDim.new(0, 6)
-
-	-- // Tabs
-	local Tabs = { "All", "Accessories", "Clothing", "Animations", "Emotes", "Worn" }
-	local TabNames = { All="Tất cả", Accessories="Phụ kiện", Clothing="Quần áo", Animations="Anim", Emotes="Emote", Worn="Đang mặc" }
-	local TabBar = Instance.new("ScrollingFrame")
-	TabBar.Size = UDim2.new(1, -16, 0, 26)
-	TabBar.Position = UDim2.new(0, 8, 0, 72)
-	TabBar.BackgroundTransparency = 1
-	TabBar.ScrollBarThickness = 2
-	TabBar.Parent = MainFrame
-	local TabLay = Instance.new("UIListLayout", TabBar)
-	TabLay.FillDirection = Enum.FillDirection.Horizontal
-	TabLay.Padding = UDim.new(0, 5)
-	Track(TabLay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		TabBar.CanvasSize = UDim2.new(0, TabLay.AbsoluteContentSize.X + 10, 0, 0)
-	end))
-
-	local StatusLbl = Instance.new("TextLabel")
-	StatusLbl.Size = UDim2.new(1, -16, 0, 18)
-	StatusLbl.Position = UDim2.new(0, 10, 0, 100)
-	StatusLbl.BackgroundTransparency = 1
-	StatusLbl.Text = "Sẵn sàng"
-	StatusLbl.TextColor3 = Color3.fromRGB(185, 196, 212)
-	StatusLbl.Font = Enum.Font.Gotham
-	StatusLbl.TextSize = 10
-	StatusLbl.TextXAlignment = Enum.TextXAlignment.Left
-	StatusLbl.Parent = MainFrame
-
-	local GridScroll = Instance.new("ScrollingFrame")
-	GridScroll.Size = UDim2.new(1, -16, 1, -128)
-	GridScroll.Position = UDim2.new(0, 8, 0, 120)
-	GridScroll.BackgroundTransparency = 1
-	GridScroll.ScrollBarThickness = 4
-	GridScroll.Parent = MainFrame
-	local GridLay = Instance.new("UIGridLayout", GridScroll)
-	GridLay.CellSize = UDim2.new(0, 96, 0, 104)
-	GridLay.CellPadding = UDim2.new(0, 6, 0, 6)
-	Track(GridLay:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		GridScroll.CanvasSize = UDim2.new(0, 0, 0, GridLay.AbsoluteContentSize.Y + 12)
-	end))
-
-	local function ClearGrid()
-		for _, ch in ipairs(GridScroll:GetChildren()) do
-			if ch:IsA("TextButton") then ch:Destroy() end
-		end
-		SeenKeys = {}
-		TotalLoaded = 0
-	end
-
-	local function AddCard(item)
-		local card = Instance.new("TextButton")
-		card.BackgroundColor3 = Color3.fromRGB(34, 38, 48)
-		card.Text = ""
-		card.Parent = GridScroll
-		Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
-		local img = Instance.new("ImageLabel")
-		img.Size = UDim2.new(1, -8, 1, -28)
-		img.Position = UDim2.new(0, 4, 0, 4)
-		img.BackgroundColor3 = Color3.fromRGB(22, 25, 32)
-		img.Image = item.Thumb or ThumbUrl(item.Id, item.ItemType == "Bundle", 150)
-		img.ScaleType = Enum.ScaleType.Fit
-		img.Parent = card
-		local name = Instance.new("TextLabel")
-		name.Size = UDim2.new(1, -4, 0, 20)
-		name.Position = UDim2.new(0, 2, 1, -22)
-		name.BackgroundTransparency = 1
-		name.Text = item.Name
-		name.TextColor3 = Color3.fromRGB(240, 244, 250)
-		name.Font = Enum.Font.GothamSemibold
-		name.TextSize = 9
-		name.TextTruncate = Enum.TextTruncate.AtEnd
-		name.Parent = card
-		Track(card.MouseButton1Click:Connect(function()
-			if item.Kind == "WornRemove" and item.Ref then
-				pcall(function() AssetIdMap[item.Ref] = nil item.Ref:Destroy() end)
-				StatusLbl.Text = "Đã gỡ: " .. item.Name
-				task.defer(function() if CurrentTab == "Worn" and LoadPage then LoadPage(true) end end)
-				return
+local function ApplyAssetId(idNum)
+	local char, hum = GetCharHum()
+	if not char or not hum then return false end
+	local srcObjs = LoadObjectsSafe(idNum)
+	if not srcObjs then return false end
+	local applied = false
+	local function applyNode(obj)
+		if obj:IsA("Accessory") then
+			obj:SetAttribute("CatalogAssetId", idNum); AssetIds[obj] = idNum
+			if WeldAccessoryExact(char, hum, obj) then applied = true end
+		elseif obj:IsA("Shirt") or obj:IsA("Pants") or obj:IsA("ShirtGraphic") then
+			for _, old in ipairs(char:GetChildren()) do
+				if old.ClassName == obj.ClassName then pcall(function() old:Destroy() end) end
 			end
-			if item.Kind == "Emote" then
-				local ok = PlayEmoteNow("rbxassetid://" .. item.Id, item.Loop)
-				StatusLbl.Text = (ok and "Emote: " or "Lỗi Emote: ") .. item.Name
-				return
-			end
-			if item.Kind == "Animation" then
-				local ok = ApplyAnimMap({ idle = "rbxassetid://" .. item.Id, walk = "rbxassetid://" .. item.Id, run = "rbxassetid://" .. item.Id }, nil)
-				StatusLbl.Text = (ok and "Anim: " or "Giữ Animate gốc: ") .. item.Name
-				return
-			end
-			local c, h = Char(), Hum()
-			if not c or not h then return end
-			local ok = pcall(function()
-				local objs = game:GetObjects("rbxassetid://" .. item.Id)
-				for _, o in ipairs(objs or {}) do
-					if o:IsA("Accessory") then
-						local hd = o:FindFirstChild("Handle")
-						if hd then hd.Anchored = false hd.CanCollide = false end
-						o:SetAttribute("CatalogAssetId", item.Id)
-						AssetIdMap[o] = item.Id
-						o.Parent = c
-						if h:IsA("Humanoid") then pcall(function() h:AddAccessory(o) end) end
-						table.insert(AppliedObjs, o)
-					elseif o:IsA("Shirt") or o:IsA("Pants") or o:IsA("ShirtGraphic") then
-						for _, old in ipairs(c:GetChildren()) do if old.ClassName == o.ClassName then old:Destroy() end end
-						o:SetAttribute("CatalogAssetId", item.Id)
-						AssetIdMap[o] = item.Id
-						o.Parent = c
-						table.insert(AppliedObjs, o)
-					end
-				end
-			end)
-			StatusLbl.Text = (ok and "Đã áp dụng: " or "Không áp dụng được: ") .. item.Name
-		end))
-	end
-
-	LoadPage = function(reset)
-		if IsDestroyed then return end
-		if reset then SessionId += 1 IsLoading = false elseif IsLoading or not HasMore then return end
-		local sid = SessionId
-		if CurrentTab == "Worn" then
-			ClearGrid() HasMore = false
-			local c = Char()
-			if not c then StatusLbl.Text = "Chưa có nhân vật." return end
-			local n = 0
-			for _, ch in ipairs(c:GetChildren()) do
-				if ch:IsA("Accessory") or ch:IsA("Shirt") or ch:IsA("Pants") or ch:IsA("ShirtGraphic") then
-					AddCard({ Id = ch:GetAttribute("CatalogAssetId") or AssetIdMap[ch] or 0, Thumb = ResolveWornThumb(ch), Name = ch.Name, Kind = "WornRemove", Ref = ch })
-					n += 1
-				end
-			end
-			StatusLbl.Text = "Đang mặc: " .. n
-			return
+			obj:SetAttribute("CatalogAssetId", idNum); AssetIds[obj] = idNum; obj.Parent = char; applied = true
 		end
-		IsLoading = true
-		StatusLbl.Text = "Đang tải " .. (TabNames[CurrentTab] or CurrentTab) .. "..."
-		task.spawn(function()
-			local okAll = pcall(function()
-				if IsDestroyed or sid ~= SessionId then return end
-				if reset then
-					ClearGrid() PagesObj = nil HasMore = true
-					if CurrentTab == "Animations" then
-						AddCard({ Id = 507766388, Name = "Default Idle", Kind = "Animation" })
-						AddCard({ Id = 507777826, Name = "Default Walk", Kind = "Animation" })
-						AddCard({ Id = 507767714, Name = "Default Run", Kind = "Animation" })
-					elseif CurrentTab == "Emotes" then
-						AddCard({ Id = 507770239, Name = "Wave", Kind = "Emote", Loop = false })
-						AddCard({ Id = 507771019, Name = "Dance 1", Kind = "Emote", Loop = true })
-					end
-					local p = CatalogSearchParams.new()
-					p.SearchKeyword = SearchKw
-					if CurrentTab == "Accessories" then
-						pcall(function() p.AssetTypes = { Enum.AvatarAssetType.Hat, Enum.AvatarAssetType.HairAccessory, Enum.AvatarAssetType.FaceAccessory, Enum.AvatarAssetType.BackAccessory } end)
-					elseif CurrentTab == "Clothing" then
-						pcall(function() p.AssetTypes = { Enum.AvatarAssetType.Shirt, Enum.AvatarAssetType.Pants, Enum.AvatarAssetType.TShirt } end)
-					elseif CurrentTab == "Animations" then
-						pcall(function() p.BundleTypes = { Enum.BundleType.Animations } end)
-					elseif CurrentTab == "Emotes" then
-						pcall(function() p.AssetTypes = { Enum.AvatarAssetType.EmoteAnimation } end)
-					end
-					local ok, pg = pcall(function() return AvatarEditorService:SearchCatalog(p) end)
-					if ok and pg then PagesObj = pg else HasMore = false StatusLbl.Text = "Catalog chặn list (vẫn dán ID/link)." return end
-				elseif PagesObj and not PagesObj.IsFinished then
-					if not pcall(function() PagesObj:AdvanceToNextPageAsync() end) then HasMore = false return end
-				else HasMore = false return end
-				local page = PagesObj:GetCurrentPage()
-				for _, e in ipairs(page) do
-					if IsDestroyed or sid ~= SessionId then return end
-					if type(e) == "table" and e.Id then
-						local key = tostring(e.ItemType or "Asset") .. "_" .. tostring(e.Id)
-						if not SeenKeys[key] then
-							SeenKeys[key] = true
-							AddCard({ Id = e.Id, Name = tostring(e.Name or e.Id), ItemType = e.ItemType, Kind = (CurrentTab == "Animations" and "Animation") or (CurrentTab == "Emotes" and "Emote") or "Accessory" })
-							TotalLoaded += 1
+		for _, child in ipairs(obj:GetChildren()) do applyNode(child) end
+	end
+	for _, root in ipairs(CloneObjects(srcObjs)) do applyNode(root) end
+	return applied
+end
+
+local function BuildAnimMap(idNum, isBundle)
+	local map = {}
+	LastSource = "None"
+	if isBundle then
+		local okDesc, desc = pcall(function() return Players:GetHumanoidDescriptionFromBundle(idNum) end)
+		if okDesc and desc then
+			for slot, prop in pairs(ANIM_SLOTS) do
+				local okV, v = pcall(function() return desc[prop] end)
+				local uri = okV and NormalizeUri(v) or nil
+				if uri then map[slot] = uri end
+			end
+			if next(map) ~= nil then LastSource = "Desc" end
+		end
+		if next(map) == nil then
+			local details = GetBundleDetailsCached(idNum)
+			if details and type(details.Items) == "table" then
+				for _, it in ipairs(details.Items) do
+					if it.Type == "Asset" and it.Id then
+						local n = string.lower(tostring(it.Name or ""))
+						local uri = "rbxassetid://" .. tostring(it.Id)
+						for slot in pairs(ANIM_SLOTS) do
+							if not map[slot] and n:find(slot, 1, true) then map[slot] = uri end
 						end
 					end
 				end
-				HasMore = not PagesObj.IsFinished
-				StatusLbl.Text = (TabNames[CurrentTab] or CurrentTab) .. ": " .. TotalLoaded
+				if next(map) ~= nil then LastSource = "Bundle" end
+			end
+		end
+	end
+	if next(map) == nil then
+		local uris = ExtractAnimationUris(idNum, isBundle)
+		local fallbackUri = uris[1] or NormalizeUri(idNum)
+		if fallbackUri then
+			for slot in pairs(ANIM_SLOTS) do map[slot] = fallbackUri end
+			LastSource = "Obj/ID"
+		end
+	end
+	return map
+end
+
+local function ForceFullAnimation(idNum, isBundle)
+	local char, hum = GetCharHum()
+	if not char or not hum then return false end
+	local map = BuildAnimMap(idNum, isBundle)
+	if next(map) == nil then Diag("NoBundleMap", idNum); return false end
+
+	AnimLockToken += 1
+	local token = AnimLockToken
+	CurrentAnimMap = map
+
+	local animate = char:FindFirstChild("Animate")
+	local patched = PatchAnimateFolder(animate, map)
+	local locked = IsAnimateLocked(animate, patched)
+
+	if animate and animate:IsA("LocalScript") and not locked then
+		pcall(function()
+			animate.Disabled = true
+			task.delay(0.15, function()
+				if token ~= AnimLockToken then return end
+				if animate and animate.Parent and CurrentAnimMap then
+					PatchAnimateFolder(animate, CurrentAnimMap)
+					animate.Disabled = false
+				end
 			end)
-			if not okAll then StatusLbl.Text = "Catalog chặn list (vẫn dán ID/link)." HasMore = false end
-			if sid == SessionId then IsLoading = false end
 		end)
 	end
 
-	local TabBtns = {}
-	for _, k in ipairs(Tabs) do
-		local b = Instance.new("TextButton")
-		b.Size = UDim2.new(0, 72, 1, 0)
-		b.BackgroundColor3 = (k == CurrentTab) and Color3.fromRGB(48, 120, 240) or Color3.fromRGB(38, 43, 54)
-		b.Text = TabNames[k] or k
-		b.TextColor3 = Color3.fromRGB(255, 255, 255)
-		b.Font = Enum.Font.GothamBold
-		b.TextSize = 10
-		b.Parent = TabBar
-		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
-		TabBtns[k] = b
-		Track(b.MouseButton1Click:Connect(function()
-			CurrentTab = k
-			for tk, tb in pairs(TabBtns) do
-				tb.BackgroundColor3 = (tk == CurrentTab) and Color3.fromRGB(48, 120, 240) or Color3.fromRGB(38, 43, 54)
+	if ActiveAnimConn then ActiveAnimConn:Disconnect(); ActiveAnimConn = nil end
+	ActiveAnimConn = char.DescendantAdded:Connect(function(desc)
+		if token ~= AnimLockToken or not CurrentAnimMap then return end
+		if desc:IsA("Animation") then
+			local parentFolder = desc.Parent
+			local slotName = parentFolder and string.lower(parentFolder.Name)
+			local uri = slotName and CurrentAnimMap[slotName]
+			if uri then
+				if AnimBackup[desc] == nil then AnimBackup[desc] = desc.AnimationId end
+				pcall(function() desc.AnimationId = uri end)
 			end
-			LoadPage(true)
-		end))
+		end
+	end)
+
+	local animator = GetAnimator(hum)
+	if animator then
+		for _, tr in ipairs(animator:GetPlayingAnimationTracks()) do
+			if tr.Priority ~= Enum.AnimationPriority.Core then pcall(function() tr:Stop(0.08) end) end
+		end
 	end
 
-	-- Kéo thả thanh trên
-	local drag, dStart, sPos = false, nil, nil
-	Track(TopBar.InputBegan:Connect(function(i)
-		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-			drag = true dStart = i.Position sPos = MainFrame.Position
-		end
-	end))
-	Track(UserInputService.InputEnded:Connect(function(i)
-		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then drag = false end
-	end))
-	Track(UserInputService.InputChanged:Connect(function(i)
-		if drag and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
-			local d = i.Position - dStart
-			MainFrame.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + d.X, sPos.Y.Scale, sPos.Y.Offset + d.Y)
-		end
-	end))
-
-	local function DoSearch()
-		local raw = SearchBox.Text or ""
-		local idNum = ParseCatalogInput(raw)
-		if idNum then
-			if CurrentTab == "Animations" then
-				local ok = ApplyAnimMap({ idle = "rbxassetid://" .. idNum, walk = "rbxassetid://" .. idNum, run = "rbxassetid://" .. idNum }, nil)
-				StatusLbl.Text = (ok and "Anim: " or "Giữ Animate gốc: ") .. tostring(idNum)
-				return
-			elseif CurrentTab == "Emotes" then
-				local ok = PlayEmoteNow("rbxassetid://" .. idNum, false)
-				StatusLbl.Text = (ok and "Emote: " or "Lỗi Emote: ") .. tostring(idNum)
-				return
-			end
-		end
-		SearchKw = raw
-		LoadPage(true)
+	if ForceMoveLoopAlways or (AutoMoveLoopOnLock and locked) then
+		StartMoveAnimLoop(map)
+		LastSource = LastSource .. "+Loop"
+	else
+		StopMoveAnimLoop()
+		local previewUri = map.idle or map.walk or map.run
+		local idMatch = previewUri and tonumber(previewUri:match("(%d+)"))
+		if idMatch then PlayTrackDirect(idMatch, Enum.AnimationPriority.Movement, true, false) end
 	end
-
-	Track(SearchBtn.MouseButton1Click:Connect(DoSearch))
-	Track(SearchBox.FocusLost:Connect(function(enter) if enter then DoSearch() end end))
-	Track(StopBtn.MouseButton1Click:Connect(function() RestoreAnimate() StatusLbl.Text = "Đã tắt Anim & khôi phục." end))
-	Track(CloseBtn.MouseButton1Click:Connect(function() MainFrame.Visible = false end))
-	Track(ToggleBtn.MouseButton1Click:Connect(function() MainFrame.Visible = not MainFrame.Visible end))
-	Track(StripBtn.MouseButton1Click:Connect(function()
-		RestoreAnimate()
-		for _, o in ipairs(AppliedObjs) do if o and o.Parent then pcall(function() o:Destroy() end) end end
-		for _, o in ipairs(AppliedAuras) do if o and o.Parent then pcall(function() o:Destroy() end) end end
-		AppliedObjs, AppliedAuras, AssetIdMap = {}, {}, {}
-		local c = Char()
-		if c then
-			for _, ch in ipairs(c:GetChildren()) do
-				if ch:IsA("Accessory") or ch:IsA("Shirt") or ch:IsA("Pants") or ch:IsA("ShirtGraphic") then
-					pcall(function() ch:Destroy() end)
-				end
-			end
-		end
-		StatusLbl.Text = "Đã gỡ hết."
-		task.defer(function() if CurrentTab == "Worn" then LoadPage(true) end end)
-	end))
-	Track(LocalPlayer.Idled:Connect(function()
-		if AntiAfkEnabled and VirtualUser then pcall(function() VirtualUser:CaptureController() VirtualUser:ClickButton2(Vector2.new()) end) end
-	end))
-
-	task.defer(function() LoadPage(true) end)
+	return true
 end
 
-local okBoot, errBoot = xpcall(SafeRun, debug.traceback)
-if not okBoot then warn("[V27.2] Boot error:\n" .. tostring(errBoot)) end
+local function ApplyBundleId(bundleId)
+	local details = GetBundleDetailsCached(bundleId)
+	if not (details and type(details.Items) == "table") then return false end
+	local applied = false
+	for _, it in ipairs(details.Items) do
+		if it.Type == "Asset" and it.Id and ApplyAssetId(it.Id) then applied = true end
+	end
+	return applied
+end
+
+local function ClearGrid()
+	for _, child in ipairs(Grid:GetChildren()) do
+		if child:IsA("TextButton") then child:Destroy() end
+	end
+	table.clear(Seen)
+end
+
+local LoadCatalog
+
+local function AddCard(item)
+	local isBundle = (item.ItemType == "Bundle")
+	local key = tostring(item.ItemType or "Asset") .. "_" .. tostring(item.Id)
+	if Seen[key] then return end
+	Seen[key] = true
+
+	local card = Instance.new("TextButton")
+	card.BackgroundColor3 = CurrentTheme.Card
+	card.Text = ""; card.ZIndex = 220; card.Parent = Grid
+	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
+
+	local img = Instance.new("ImageLabel")
+	img.Size = UDim2.new(1, -8, 1, -34); img.Position = UDim2.new(0, 4, 0, 4)
+	img.BackgroundColor3 = Color3.fromRGB(20, 23, 30); img.ScaleType = Enum.ScaleType.Fit
+	img.ZIndex = 221; img.Parent = card
+	Instance.new("UICorner", img).CornerRadius = UDim.new(0, 6)
+	BindThumbFallback(img, item.Id, isBundle)
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -4, 0, 26); lbl.Position = UDim2.new(0, 2, 1, -28)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = string.format("%s\nID: %s", tostring(item.Name or item.Id), tostring(item.Id))
+	lbl.TextColor3 = CurrentTheme.Text; lbl.Font = Enum.Font.GothamSemibold; lbl.TextSize = 9
+	lbl.TextTruncate = Enum.TextTruncate.AtEnd; lbl.ZIndex = 221; lbl.Parent = card
+
+	card.MouseButton1Click:Connect(function()
+		if item.Kind == "WornRemove" and item.Ref then
+			pcall(function() AssetIds[item.Ref] = nil; item.Ref:Destroy() end)
+			if CurrentTab == "Worn" then LoadCatalog(true) end
+			return
+		end
+		local ok = false
+		if item.Kind == "Emote" then
+			ok = PlayTrackDirect(item.Id, Enum.AnimationPriority.Action4, item.Loop == true, isBundle)
+				or ForceFullAnimation(item.Id, isBundle)
+		elseif item.Kind == "Animation" then
+			ok = ForceFullAnimation(item.Id, true) or PlayTrackDirect(item.Id, Enum.AnimationPriority.Movement, true, true)
+		elseif isBundle then
+			ok = ApplyBundleId(item.Id) or ForceFullAnimation(item.Id, true)
+		else
+			ok = ApplyAssetId(item.Id) or PlayTrackDirect(item.Id, Enum.AnimationPriority.Action4, false, false)
+		end
+		StatusLbl.Text = (ok and (T("ok") .. "[" .. LastSource .. "]: ") or (T("err") .. LastDiag .. "]: ")) .. tostring(item.Name)
+	end)
+end
+
+local function AddCardBatch(items, sid, onDone)
+	task.spawn(function()
+		local i, total = 1, #items
+		while i <= total and sid == Session do
+			local limit = math.min(i + PageBatchSize - 1, total)
+			for k = i, limit do
+				if sid ~= Session then return end
+				AddCard(items[k])
+			end
+			i = limit + 1
+			if i <= total then task.wait() end
+		end
+		if sid == Session and onDone then onDone() end
+	end)
+end
+
+local function BuildCatalogParams(cat, keyword)
+	local params = CatalogSearchParams.new()
+	params.SearchKeyword = keyword or ""
+	if cat.Kind == "Emote" then
+		params.AssetTypes = SafeEnumList(Enum.AvatarAssetType, { "EmoteAnimation" })
+	elseif cat.Kind == "Animation" then
+		params.BundleTypes = SafeEnumList(Enum.BundleType, { "Animations", "AvatarAnimations" })
+	else
+		local assets = SafeEnumList(Enum.AvatarAssetType, cat.AssetNames)
+		local bundles = SafeEnumList(Enum.BundleType, cat.BundleNames)
+		if assets then params.AssetTypes = assets end
+		if bundles then params.BundleTypes = bundles end
+	end
+	pcall(function() params.IncludeOffSale = false end)
+	return params
+end
+
+LoadCatalog = function(reset)
+	if reset then
+		Session += 1; Loading = false; Pages = nil; HasMore = true; LoadedCount = 0
+		ScrollCooldown = os.clock() + 0.25; ClearGrid()
+	elseif Loading or not HasMore or os.clock() < ScrollCooldown then
+		return
+	end
+
+	local sid = Session
+	local cat = CatByKey[CurrentTab] or Categories[1]
+	local label = CatLabel(cat.Key)
+
+	if cat.Kind == "Worn" then
+		HasMore = false
+		local char = LocalPlayer.Character
+		if not char then StatusLbl.Text = T("noChar"); return end
+		local wornItems = {}
+		for _, child in ipairs(char:GetChildren()) do
+			if child:IsA("Accessory") or child:IsA("Shirt") or child:IsA("Pants") or child:IsA("ShirtGraphic") then
+				local aid = child:GetAttribute("CatalogAssetId") or AssetIds[child] or 0
+				table.insert(wornItems, { Id = aid, Name = child.Name, ItemType = "Asset", Kind = "WornRemove", Ref = child })
+			end
+		end
+		AddCardBatch(wornItems, sid, function() StatusLbl.Text = T("worn") .. tostring(#wornItems) end)
+		return
+	end
+
+	Loading = true
+	StatusLbl.Text = T("loading") .. label .. "..."
+	task.spawn(function()
+		local okRun, pageItems = pcall(function()
+			if sid ~= Session then return {} end
+			if not Pages then
+				local params = BuildCatalogParams(cat, SearchKeyword)
+				local okS, pg = pcall(function() return AvatarEditorService:SearchCatalog(params) end)
+				if not (okS and pg) then HasMore = false; Diag("SearchFail", cat.Key); return {} end
+				Pages = pg
+			elseif not Pages.IsFinished then
+				if not pcall(function() Pages:AdvanceToNextPageAsync() end) then HasMore = false; return {} end
+			else
+				HasMore = false; return {}
+			end
+			local out = {}
+			for _, item in ipairs(Pages:GetCurrentPage()) do
+				if type(item) == "table" and item.Id then
+					local itemType = tostring(item.ItemType or (cat.Kind == "Animation" and "Bundle" or "Asset"))
+					local kind = (cat.Kind == "Animation" and "Animation") or (cat.Kind == "Emote" and "Emote") or (itemType == "Bundle" and "Bundle") or "Asset"
+					table.insert(out, { Id = item.Id, Name = tostring(item.Name or item.Id), ItemType = itemType, Kind = kind, Loop = (kind == "Emote") })
+				end
+			end
+			HasMore = Pages and (not Pages.IsFinished) or false
+			return out
+		end)
+		if sid ~= Session then return end
+		if (not okRun or #pageItems == 0) and LoadedCount == 0 then
+			local fb = (cat.Kind == "Animation") and FallbackAnimPacks or ((cat.Kind == "Emote") and FallbackEmotes or {})
+			if #fb > 0 then
+				LoadedCount = #fb; HasMore = false
+				AddCardBatch(fb, sid, function()
+					Loading = false
+					StatusLbl.Text = label .. " | Fallback: " .. tostring(#fb)
+				end)
+				return
+			end
+		end
+		if not okRun then HasMore = false; Loading = false; StatusLbl.Text = T("errList"); return end
+		LoadedCount += #pageItems
+		AddCardBatch(pageItems, sid, function()
+			ScrollCooldown = os.clock() + 0.35; Loading = false
+			StatusLbl.Text = label .. T("loaded") .. tostring(LoadedCount) .. (HasMore and T("more") or T("done"))
+		end)
+	end)
+end
+
+local TabButtons = {}
+for _, t in ipairs(Categories) do
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0, 74, 1, 0)
+	btn.BackgroundColor3 = (t.Key == CurrentTab) and CurrentTheme.Accent or Color3.fromRGB(36, 41, 52)
+	btn.Text = CatLabel(t.Key)
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Font = Enum.Font.GothamBold; btn.TextSize = 10; btn.ZIndex = 216; btn.Parent = TabBar
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+	TabButtons[t.Key] = btn
+	btn.MouseButton1Click:Connect(function()
+		CurrentTab = t.Key
+		for k, b in pairs(TabButtons) do b.BackgroundColor3 = (k == CurrentTab) and CurrentTheme.Accent or Color3.fromRGB(36, 41, 52) end
+		LoadCatalog(true)
+	end)
+end
+
+local function ApplyFromBox()
+	local raw = SearchBox.Text or ""
+	local idNum = ParseId(raw)
+	if idNum then
+		local cat = CatByKey[CurrentTab] or Categories[1]
+		local isBundle = raw:find("bundles/") ~= nil or cat.Kind == "Bundle" or cat.Kind == "Animation"
+		local ok = (cat.Kind == "Animation" and ForceFullAnimation(idNum, true))
+			or (cat.Kind == "Emote" and PlayTrackDirect(idNum, Enum.AnimationPriority.Action4, false, isBundle))
+			or (isBundle and (ApplyBundleId(idNum) or ForceFullAnimation(idNum, true)))
+			or ApplyAssetId(idNum)
+		StatusLbl.Text = (ok and (T("ok") .. "[" .. LastSource .. "]: ") or (T("err") .. LastDiag .. "]: ")) .. tostring(idNum)
+		return
+	end
+	SearchKeyword = raw; LoadCatalog(true)
+end
+
+ApplyBtn.MouseButton1Click:Connect(ApplyFromBox)
+SearchBox.FocusLost:Connect(function(enter) if enter then ApplyFromBox() end end)
+
+ResizeBtn.MouseButton1Click:Connect(function()
+	local w = math.clamp(tonumber(WidthBox.Text) or MainFrame.Size.X.Offset, 1, 2000)
+	local h = math.clamp(tonumber(HeightBox.Text) or MainFrame.Size.Y.Offset, 1, 2000)
+	w = math.max(w, 260); h = math.max(h, 220)
+	MainFrame.Size = UDim2.fromOffset(w, h)
+end)
+
+AutoLoopBtn.MouseButton1Click:Connect(function()
+	AutoMoveLoopOnLock = not AutoMoveLoopOnLock
+	AutoLoopBtn.BackgroundColor3 = AutoMoveLoopOnLock and Color3.fromRGB(36, 130, 82) or Color3.fromRGB(90, 96, 110)
+	AutoLoopBtn.Text = AutoMoveLoopOnLock and T("autoOn") or T("autoOff")
+	if not AutoMoveLoopOnLock and not ForceMoveLoopAlways then StopMoveAnimLoop() end
+end)
+
+ForceLoopBtn.MouseButton1Click:Connect(function()
+	ForceMoveLoopAlways = not ForceMoveLoopAlways
+	ForceLoopBtn.BackgroundColor3 = ForceMoveLoopAlways and Color3.fromRGB(145, 78, 220) or Color3.fromRGB(88, 68, 148)
+	ForceLoopBtn.Text = ForceMoveLoopAlways and "ForceLoop: ON" or "ForceLoop: OFF"
+	if ForceMoveLoopAlways and CurrentAnimMap then
+		StartMoveAnimLoop(CurrentAnimMap)
+	elseif not ForceMoveLoopAlways and not AutoMoveLoopOnLock then
+		StopMoveAnimLoop()
+	end
+end)
+
+ThemeBtn.MouseButton1Click:Connect(function()
+	ThemeIdx = (ThemeIdx % #ThemeOrder) + 1
+	ApplyTheme(ThemeOrder[ThemeIdx])
+end)
+
+LangBtn.MouseButton1Click:Connect(function()
+	ApplyLanguage(Lang == "vi" and "en" or "vi")
+	for k, b in pairs(TabButtons) do b.Text = CatLabel(k) end
+end)
+
+OptBtn.MouseButton1Click:Connect(function()
+	if Optimized then return end
+	Optimized = true
+	pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end)
+	for _, desc in ipairs(workspace:GetDescendants()) do
+		if desc:IsA("ParticleEmitter") or desc:IsA("Trail") or desc:IsA("Beam") then pcall(function() desc.Enabled = false end) end
+	end
+	OptBtn.Text = T("opted"); OptBtn.BackgroundColor3 = Color3.fromRGB(36, 130, 82)
+end)
+
+LocalPlayer.Idled:Connect(function()
+	pcall(function() VirtualUser:CaptureController(); VirtualUser:ClickButton2(Vector2.new()) end)
+end)
+
+StopAnimBtn.MouseButton1Click:Connect(function() RestoreAnimations(); StatusLbl.Text = T("stopped") end)
+MiniStopBtn.MouseButton1Click:Connect(function() RestoreAnimations(); StatusLbl.Text = T("stopped") end)
+
+MiniBtn.MouseButton1Click:Connect(function() MainFrame.Visible = false; MiniBar.Visible = true end)
+MiniExpandBtn.MouseButton1Click:Connect(function() MiniBar.Visible = false; MainFrame.Visible = true end)
+CloseBtn.MouseButton1Click:Connect(function() MainFrame.Visible = false; MiniBar.Visible = false end)
+ToggleBtn.MouseButton1Click:Connect(function()
+	if MiniBar.Visible then MiniBar.Visible = false; MainFrame.Visible = true
+	else MainFrame.Visible = not MainFrame.Visible end
+end)
+
+StripBtn.MouseButton1Click:Connect(function()
+	RestoreAnimations(); table.clear(AssetIds)
+	local char = LocalPlayer.Character
+	if char then
+		for _, child in ipairs(char:GetChildren()) do
+			if child:IsA("Accessory") or child:IsA("Shirt") or child:IsA("Pants") or child:IsA("ShirtGraphic") then
+				pcall(function() child:Destroy() end)
+			end
+		end
+	end
+	StatusLbl.Text = T("stripped")
+	if CurrentTab == "Worn" then LoadCatalog(true) end
+end)
+
+LocalPlayer.CharacterAdded:Connect(function() RestoreAnimations() end)
+
+Grid:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+	if Loading or not HasMore or os.clock() < ScrollCooldown then return end
+	local viewH, totalH = Grid.AbsoluteSize.Y, Grid.CanvasSize.Y.Offset
+	if viewH > 0 and totalH > viewH and Grid.CanvasPosition.Y >= (totalH - viewH - 180) then LoadCatalog(false) end
+end)
+
+task.spawn(function()
+	TweenService:Create(BarFill, TweenInfo.new(0.95, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = UDim2.new(1, 0, 1, 0) }):Play()
+	task.wait(1.05)
+	local fade = TweenService:Create(IntroFrame, TweenInfo.new(0.28), { BackgroundTransparency = 1 })
+	TweenService:Create(IntroTitle, TweenInfo.new(0.28), { TextTransparency = 1 }):Play()
+	TweenService:Create(IntroSub, TweenInfo.new(0.28), { TextTransparency = 1 }):Play()
+	TweenService:Create(BarBg, TweenInfo.new(0.28), { BackgroundTransparency = 1 }):Play()
+	TweenService:Create(BarFill, TweenInfo.new(0.28), { BackgroundTransparency = 1 }):Play()
+	fade:Play(); fade.Completed:Wait()
+	IntroFrame:Destroy()
+	MainFrame.Visible = true
+	LoadCatalog(true)
+end)
