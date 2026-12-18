@@ -1,4 +1,4 @@
--- // lnq | catalog (FULL: 3S INTRO, 12-MONTH FX, DYNAMIC ANIM SCAN, REAL BODY MOD, PERSISTENT FAV)
+-- // lnq | catalog (FIX SCROLL, KEEP HEADLESS, FIX KORBLOX, FIX ANIM PACKS)
 local Players = game:GetService("Players")
 local AvatarEditorService = game:GetService("AvatarEditorService")
 local InsertService = game:GetService("InsertService")
@@ -42,6 +42,24 @@ local function AddCorner(parent, radius)
 	c.CornerRadius = UDim.new(0, radius)
 	c.Parent = parent
 	return c
+end
+
+local function SetupScroll(sf, layout, padX, padY)
+	sf.ScrollingEnabled = true
+	sf.Active = true
+	sf.ClipsDescendants = true
+	sf.ElasticBehavior = Enum.ElasticBehavior.WhenScrollable
+	sf.ScrollBarImageTransparency = 0.25
+	local function refresh()
+		local sz = layout.AbsoluteContentSize
+		sf.CanvasSize = UDim2.fromOffset(
+			padX and (sz.X + padX) or 0,
+			padY and (sz.Y + padY) or 0
+		)
+	end
+	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refresh)
+	task.defer(refresh)
+	return refresh
 end
 
 local function MakeButton(parent, props)
@@ -232,15 +250,15 @@ local ApplyBtn = MakeButton(FilterBar, { Size = UDim2.fromOffset(190,30), Positi
 -- Tầng 3: Sub-Tag, SideCats, Grid
 local SubBar = Instance.new("ScrollingFrame"); SubBar.Size = UDim2.new(1,-148,0,28); SubBar.Position = UDim2.fromOffset(140,89); SubBar.BackgroundTransparency = 1; SubBar.ScrollBarThickness = 2; SubBar.ZIndex = 510; SubBar.Parent = Shop
 local SubLayout = Instance.new("UIListLayout", SubBar); SubLayout.FillDirection = Enum.FillDirection.Horizontal; SubLayout.Padding = UDim.new(0,6)
-SubLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() SubBar.CanvasSize = UDim2.new(0, SubLayout.AbsoluteContentSize.X + 16, 0, 0) end)
+local RefreshSub = SetupScroll(SubBar, SubLayout, 24, nil)
 
 local SideCats = Instance.new("ScrollingFrame"); SideCats.Size = UDim2.new(0,126,1,-98); SideCats.Position = UDim2.fromOffset(8,90); SideCats.BackgroundColor3 = CurTheme.Top; SideCats.ScrollBarThickness = 3; SideCats.ZIndex = 510; SideCats.Parent = Shop; AddCorner(SideCats, 10)
 local SideLayout = Instance.new("UIListLayout", SideCats); SideLayout.Padding = UDim.new(0,4)
-SideLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() SideCats.CanvasSize = UDim2.new(0, 0, 0, SideLayout.AbsoluteContentSize.Y + 10) end)
+local RefreshSide = SetupScroll(SideCats, SideLayout, nil, 24)
 
-local Grid = Instance.new("ScrollingFrame"); Grid.Size = UDim2.new(1,-148,1,-126); Grid.Position = UDim2.fromOffset(140,120); Grid.BackgroundTransparency = 1; Grid.ScrollBarThickness = 5; Grid.ZIndex = 510; Grid.Parent = Shop
+local Grid = Instance.new("ScrollingFrame"); Grid.Size = UDim2.new(1,-148,1,-126); Grid.Position = UDim2.fromOffset(140,120); Grid.BackgroundTransparency = 1; Grid.ScrollBarThickness = 6; Grid.ZIndex = 510; Grid.Parent = Shop
 local GridLayout = Instance.new("UIGridLayout", Grid); GridLayout.CellSize = UDim2.fromOffset(124,166); GridLayout.CellPadding = UDim2.fromOffset(8,8)
-GridLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() Grid.CanvasSize = UDim2.new(0, 0, 0, GridLayout.AbsoluteContentSize.Y + 18) end)
+local RefreshGrid = SetupScroll(Grid, GridLayout, nil, 48)
 
 -- Modal Cài đặt kích thước (1 - 2000px)
 local CfgModal = Instance.new("Frame"); CfgModal.Size = UDim2.fromOffset(310,210); CfgModal.Position = UDim2.new(0.5,0,0.5,0); CfgModal.AnchorPoint = Vector2.new(0.5,0.5); CfgModal.BackgroundColor3 = CurTheme.Top; CfgModal.Visible = false; CfgModal.ZIndex = 820; CfgModal.Parent = Gui; AddCorner(CfgModal, 12)
@@ -259,9 +277,9 @@ local BodyImg = Instance.new("ImageLabel"); BodyImg.Size = UDim2.fromOffset(78,7
 local BodyTitle = Instance.new("TextLabel"); BodyTitle.Size = UDim2.new(1,-110,0,42); BodyTitle.Position = UDim2.fromOffset(100,12); BodyTitle.BackgroundTransparency = 1; BodyTitle.Text = "Body Parts"; BodyTitle.TextColor3 = CurTheme.Text; BodyTitle.Font = Enum.Font.GothamBold; BodyTitle.TextSize = 12; BodyTitle.TextXAlignment = Enum.TextXAlignment.Left; BodyTitle.ZIndex = 861; BodyTitle.Parent = BodyModal
 local BodyAllBtn = MakeButton(BodyModal, { Size = UDim2.fromOffset(124,30), Position = UDim2.fromOffset(100,60), BackgroundColor3 = CurTheme.Accent, Text = "Mặc cả bộ", ZIndex = 861 })
 local BodyCloseBtn = MakeButton(BodyModal, { Size = UDim2.fromOffset(76,30), Position = UDim2.fromOffset(232,60), BackgroundColor3 = Color3.fromRGB(185,58,58), Text = "Đóng", ZIndex = 861 })
-local BodyList = Instance.new("ScrollingFrame"); BodyList.Size = UDim2.new(1,-24,1,-112); BodyList.Position = UDim2.fromOffset(12,100); BodyList.BackgroundColor3 = CurTheme.Bg; BodyList.ScrollBarThickness = 4; BodyList.ZIndex = 861; BodyList.Parent = BodyModal; AddCorner(BodyList, 8)
+local BodyList = Instance.new("ScrollingFrame"); BodyList.Size = UDim2.new(1,-24,1,-112); BodyList.Position = UDim2.fromOffset(12,100); BodyList.BackgroundColor3 = CurTheme.Bg; BodyList.ScrollBarThickness = 5; BodyList.ZIndex = 861; BodyList.Parent = BodyModal; AddCorner(BodyList, 8)
 local BodyLayout = Instance.new("UIListLayout", BodyList); BodyLayout.Padding = UDim.new(0,6)
-BodyLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() BodyList.CanvasSize = UDim2.new(0, 0, 0, BodyLayout.AbsoluteContentSize.Y + 10) end)
+local RefreshBodyList = SetupScroll(BodyList, BodyLayout, nil, 24)
 
 local function ApplyTheme(t)
 	CurTheme = t
@@ -311,6 +329,7 @@ local function ApplyAutoMobileScale(customW, customH)
 	Shop.Size = UDim2.fromOffset(w, h)
 	local fit = math.min((vp.X * 0.94) / math.max(1, w), (vp.Y * 0.90) / math.max(1, h), 1.0)
 	ShopScale.Scale = math.clamp(fit, 0.25, 1.25)
+	RefreshGrid(); RefreshSide(); RefreshSub()
 end
 
 local function SetShopVisible(open)
@@ -525,11 +544,46 @@ local function HideHeadVisuals(char)
 	end
 end
 
+-- Korblox R15/R6 fallback riêng khi ApplyDescription không đổi chân trái
+local function ApplyKorbloxFallback(char, hum, legId)
+	local applied = false
+	local legParts = { "LeftUpperLeg", "LeftLowerLeg", "LeftFoot" }
+	for _, partName in ipairs(legParts) do
+		local p = char:FindFirstChild(partName)
+		if p and p:IsA("BasePart") then
+			for _, ch in ipairs(p:GetChildren()) do
+				if ch:IsA("SpecialMesh") or ch:IsA("CharacterMesh") then
+					pcall(function() ch:Destroy() end)
+				end
+			end
+		end
+	end
+	if legId and legId > 0 then
+		applied = ApplyAssetId(legId, true)
+	end
+	if not applied and hum.RigType == Enum.HumanoidRigType.R6 then
+		local cm = Instance.new("CharacterMesh")
+		cm.BodyPart = Enum.BodyPart.LeftLeg
+		cm.MeshId = 139607718
+		cm.Parent = char
+		applied = true
+	end
+	return applied
+end
+
 local function ApplyBodyPack(pack, onlySlot)
 	local char, hum = GetCharHum(); if not char or not hum then return false end
 	local parts = ResolveBodyParts(pack)
-	local isHeadless = (tostring(pack.Key or ""):find("headless", 1, true) ~= nil) or (tonumber(pack.BundleId or pack.Id) == 201)
+	local bId = tonumber(pack.BundleId or pack.Id) or 0
+	local isHeadless = (tostring(pack.Key or ""):find("headless", 1, true) ~= nil) or (bId == 201)
+	local isKorblox = (tostring(pack.Key or ""):find("korblox", 1, true) ~= nil) or (bId == 192)
 	local applied = false
+
+	-- Giữ nguyên cơ chế Headless vốn chạy tốt
+	if isHeadless and (not onlySlot or onlySlot == "Head") then
+		HideHeadVisuals(char)
+		applied = true
+	end
 
 	local okDesc, desc = pcall(function() return hum:GetAppliedDescription() end)
 	if okDesc and desc then
@@ -546,16 +600,17 @@ local function ApplyBodyPack(pack, onlySlot)
 			end
 		end
 		if changed then
-			applied = pcall(function() hum:ApplyDescription(desc) end)
+			local okApply = pcall(function() hum:ApplyDescription(desc) end)
+			if okApply then applied = true end
 		end
 	end
 
-	if isHeadless and (not onlySlot or onlySlot == "Head") then
-		HideHeadVisuals(char)
-		applied = true
-	end
-
-	if not applied then
+	if isKorblox and (not onlySlot or onlySlot == "LeftLeg") then
+		local legId = tonumber(parts.LeftLeg) or 139607718
+		if ApplyKorbloxFallback(char, hum, legId) then
+			applied = true
+		end
+	elseif not applied then
 		for _, slot in ipairs(BodySlots) do
 			if not onlySlot or onlySlot == slot then
 				local pid = tonumber(parts[slot]) or 0
@@ -609,6 +664,7 @@ local function OpenBodyModal(pack)
 			StatusLbl.Text = "Đã gỡ phần " .. slot
 		end)
 	end
+	RefreshBodyList()
 end
 BodyCloseBtn.MouseButton1Click:Connect(function() BodyModal.Visible = false end)
 
@@ -622,36 +678,65 @@ local function ResolveAnimMapFromBundle(bundleId)
 	bundleId = tonumber(bundleId)
 	if not bundleId or bundleId <= 0 then return nil end
 	if DynamicAnimCache[bundleId] then return DynamicAnimCache[bundleId] end
+
 	local ok, desc = pcall(function() return Players:GetHumanoidDescriptionFromBundle(bundleId) end)
-	if not ok or not desc then return nil end
-	local map = {
-		id = bundleId,
-		idle = NormalizeAnimUri(desc.IdleAnimation),
-		walk = NormalizeAnimUri(desc.WalkAnimation),
-		run = NormalizeAnimUri(desc.RunAnimation),
-		jump = NormalizeAnimUri(desc.JumpAnimation),
-		fall = NormalizeAnimUri(desc.FallAnimation),
-		climb = NormalizeAnimUri(desc.ClimbAnimation),
-		swim = NormalizeAnimUri(desc.SwimAnimation),
-	}
-	if not (map.idle or map.walk or map.run or map.jump or map.fall or map.climb or map.swim) then return nil end
-	DynamicAnimCache[bundleId] = map
-	return map
+	if ok and desc then
+		local map = {
+			id = bundleId,
+			idle = NormalizeAnimUri(desc.IdleAnimation),
+			walk = NormalizeAnimUri(desc.WalkAnimation),
+			run = NormalizeAnimUri(desc.RunAnimation),
+			jump = NormalizeAnimUri(desc.JumpAnimation),
+			fall = NormalizeAnimUri(desc.FallAnimation),
+			climb = NormalizeAnimUri(desc.ClimbAnimation),
+			swim = NormalizeAnimUri(desc.SwimAnimation),
+		}
+		if map.idle or map.walk or map.run or map.jump or map.fall or map.climb or map.swim then
+			DynamicAnimCache[bundleId] = map
+			return map
+		end
+	end
+
+	-- Fallback nếu GetHumanoidDescriptionFromBundle bị chặn/lỗi: lấy clip từ BundleDetails
+	local okB, det = pcall(function() return AssetService:GetBundleDetailsAsync(bundleId) end)
+	if okB and type(det) == "table" and type(det.Items) == "table" then
+		local fallbackUri = nil
+		for _, it in ipairs(det.Items) do
+			if it.Type == "Asset" and tonumber(it.Id) then
+				fallbackUri = "rbxassetid://" .. tostring(it.Id)
+				break
+			end
+		end
+		if fallbackUri then
+			local map = {
+				id = bundleId,
+				idle = fallbackUri,
+				walk = fallbackUri,
+				run = fallbackUri,
+				jump = fallbackUri,
+				fall = fallbackUri,
+				climb = fallbackUri,
+				swim = fallbackUri,
+			}
+			DynamicAnimCache[bundleId] = map
+			return map
+		end
+	end
+	return nil
 end
 
 local function ApplyAnimPack(itemOrMap)
 	local char, hum = GetCharHum(); if not char or not hum then return false end
-	local animate = char:FindFirstChild("Animate"); if not animate then return false end
+	local animate = char:FindFirstChild("Animate")
 	local map = itemOrMap
 	if type(itemOrMap) == "table" and itemOrMap.Map then
 		map = itemOrMap.Map
 	elseif type(itemOrMap) == "table" and itemOrMap.BundleId and not itemOrMap.idle then
 		map = ResolveAnimMapFromBundle(itemOrMap.BundleId)
 	end
-	map = map or AnimPacks[1]
-	if not map then return false end
+	if type(map) ~= "table" then return false end
 
-	if next(AnimBackup) == nil then
+	if animate and next(AnimBackup) == nil then
 		for _, f in ipairs(animate:GetChildren()) do
 			if f:IsA("Folder") then
 				AnimBackup[f.Name] = {}
@@ -661,22 +746,42 @@ local function ApplyAnimPack(itemOrMap)
 			end
 		end
 	end
+
 	local appliedAny = false
-	for slot, uri in pairs(map) do
-		if slot ~= "id" and slot ~= "name" and type(uri) == "string" and uri ~= "" then
-			local folder = animate:FindFirstChild(slot)
-			if folder then
-				for _, ch in ipairs(folder:GetDescendants()) do
-					if ch:IsA("Animation") then ch.AnimationId = uri; appliedAny = true end
+	if animate then
+		for slot, uri in pairs(map) do
+			if slot ~= "id" and slot ~= "name" and type(uri) == "string" and uri ~= "" then
+				local folder = animate:FindFirstChild(slot)
+				if folder then
+					for _, ch in ipairs(folder:GetDescendants()) do
+						if ch:IsA("Animation") then ch.AnimationId = uri; appliedAny = true end
+					end
 				end
 			end
 		end
 	end
-	if appliedAny then
-		LastAnimPack = map
-		pcall(function() animate.Disabled = true; task.wait(0.05); animate.Disabled = false; hum:ChangeState(Enum.HumanoidStateType.Landed) end)
+
+	-- Ép dừng track cũ trên Animator để game không giữ dáng cũ
+	local animator = hum:FindFirstChildOfClass("Animator")
+	if animator then
+		for _, tr in ipairs(animator:GetPlayingAnimationTracks()) do
+			if tr.Priority ~= Enum.AnimationPriority.Action4 then
+				pcall(function() tr:Stop(0.1) end)
+			end
+		end
 	end
-	return appliedAny
+
+	if animate and appliedAny then
+		pcall(function()
+			animate.Disabled = true
+			task.wait(0.05)
+			animate.Disabled = false
+			hum:ChangeState(Enum.HumanoidStateType.Landed)
+		end)
+	end
+
+	LastAnimPack = map
+	return appliedAny or (animator ~= nil)
 end
 
 local function ResolveEmoteUri(id)
@@ -732,6 +837,8 @@ local function ClearGrid()
 	for _, ch in ipairs(Grid:GetChildren()) do if ch:IsA("Frame") then ch:Destroy() end end
 	table.clear(Seen)
 	LoadedCount = 0
+	Grid.CanvasPosition = Vector2.zero
+	RefreshGrid()
 end
 
 local function AddCard(item)
@@ -788,6 +895,7 @@ local function AddCard(item)
 		elseif item.Kind == "Emote" then StatusLbl.Text = (PlayEmote(id) and "Đang chạy Emote: " or "Lỗi Emote: ") .. tostring(item.Name)
 		else StatusLbl.Text = (ApplyAssetId(id) and "Đang mặc: " or "Lỗi mặc: ") .. tostring(item.Name) end
 	end)
+	RefreshGrid()
 end
 
 local LoadTab
@@ -864,6 +972,7 @@ local function RebuildSubTags(cat)
 			LoadTab(cat.Key, SearchBox.Text)
 		end)
 	end
+	RefreshSub()
 end
 
 local function OpenNextSearchPages(catKey, term)
@@ -1017,7 +1126,7 @@ end
 Grid:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 	local now = os.clock()
 	if now - LastScroll < ScrollCooldown then return end
-	if Grid.CanvasPosition.Y + Grid.AbsoluteSize.Y >= Grid.AbsoluteCanvasSize.Y - 240 then
+	if Grid.CanvasPosition.Y + Grid.AbsoluteSize.Y >= Grid.AbsoluteCanvasSize.Y - 260 then
 		LastScroll = now
 		if not Loading and (ActivePages ~= nil or #SearchQueue > 0) then
 			local s = Session
@@ -1030,6 +1139,7 @@ for _, c in ipairs(Categories) do
 	local b = MakeButton(SideCats, { Size = UDim2.new(1,-8,0,26), BackgroundColor3 = CurTheme.Chip, Text = c.Label, TextColor3 = CurTheme.Text })
 	b.MouseButton1Click:Connect(function() CurrentSubKw = ""; LoadTab(c.Key, SearchBox.Text) end)
 end
+RefreshSide()
 
 local function applyPrice() MinPrice = tonumber(MinPriceBox.Text); MaxPrice = tonumber(MaxPriceBox.Text); LoadTab(CurrentTab, SearchBox.Text) end
 FilterBtn.MouseButton1Click:Connect(applyPrice)
