@@ -1,4 +1,4 @@
--- // lnq | catalog (FULL ALL-IN-ONE - NO VERSION SUFFIX, SMOOTH LOAD, 3-TIER LAYOUT)
+-- // lnq | catalog (FULL ALL-IN-ONE - FIXED LOAD CRASH)
 local Players = game:GetService("Players")
 local AvatarEditorService = game:GetService("AvatarEditorService")
 local InsertService = game:GetService("InsertService")
@@ -504,14 +504,14 @@ local function stopAllAnim()
 	if a and next(AnimBackup) then for k, v in pairs(AnimBackup) do local f = a:FindFirstChild(k); if f then for n, id in pairs(v) do local an = f:FindFirstChild(n); if an and an:IsA("Animation") then an.AnimationId = id end end end end; pcall(function() a.Disabled = true; task.wait(0.05); a.Disabled = false end) end
 	StatusLbl.Text = "Đã tắt Anim."
 end
-StopBtn.MouseButton1Click:Connect(stopAllAnim); DockStop.MouseButton1Click:Connect(stopAllAnim)
+DockStop.MouseButton1Click:Connect(stopAllAnim)
 
 local function stripAll()
 	stopAllAnim(); table.clear(AssetIds); local c = LocalPlayer.Character
 	if c then for _, ch in ipairs(c:GetChildren()) do if ch:IsA("Accessory") or ch:IsA("Shirt") or ch:IsA("Pants") or ch:IsA("ShirtGraphic") or ch:IsA("BodyColors") or ch:IsA("CharacterMesh") then pcall(function() ch:Destroy() end) end end end
 	BroadcastPeer(); StatusLbl.Text = "Đã gỡ hết."
 end
-StripBtn.MouseButton1Click:Connect(stripAll); DockStrip.MouseButton1Click:Connect(stripAll)
+DockStrip.MouseButton1Click:Connect(stripAll)
 
 ApplyBtn.MouseButton1Click:Connect(function()
 	local ids = {}; for s in tostring(SearchBox.Text or ""):gmatch("%d+") do table.insert(ids, tonumber(s)) end
@@ -534,7 +534,7 @@ local function FinishLoadingSmooth()
 	LoadScreen.Visible = false
 	ApplyAutoMobileScale(WBox.Text, HBox.Text)
 	Shop.Visible = true
-	LoadTab("Animations", "")
+	pcall(function() LoadTab("Animations", "") end)
 end
 
 SkipBtn.MouseButton1Click:Connect(FinishLoadingSmooth)
