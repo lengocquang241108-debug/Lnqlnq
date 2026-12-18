@@ -1,4 +1,4 @@
--- // lnq | catalog (FULL ROBLOX ANIM PACKS + 2 FORCE BODIES + DETAILED CATALOG TAGS + THUMB/SCROLL FIX)
+-- // lnq | catalog (44PX TOP-LEFT AVT + DEFAULT CLOSED AFTER INTRO + FULL CATALOG/ANIM/BODY/VI-EN/FPS/AFK)
 local Players = game:GetService("Players")
 local AvatarEditorService = game:GetService("AvatarEditorService")
 local InsertService = game:GetService("InsertService")
@@ -7,6 +7,7 @@ local VirtualUser = game:GetService("VirtualUser")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
+local Lighting = game:GetService("Lighting")
 
 local LocalPlayer = Players.LocalPlayer
 if not LocalPlayer then return end
@@ -54,9 +55,9 @@ local function SetupScroll(sf, layout, axis, pad)
 	local function refresh()
 		local sz = layout.AbsoluteContentSize
 		if axis == "X" then
-			sf.CanvasSize = UDim2.fromOffset(math.max(sf.AbsoluteSize.X + 1, sz.X + (pad or 80)), 0)
+			sf.CanvasSize = UDim2.fromOffset(math.max(0, sz.X + (pad or 40)), 0)
 		else
-			sf.CanvasSize = UDim2.fromOffset(0, math.max(sf.AbsoluteSize.Y + 1, sz.Y + (pad or 160)))
+			sf.CanvasSize = UDim2.fromOffset(0, math.max(0, sz.Y + (pad or 60)))
 		end
 	end
 
@@ -88,10 +89,36 @@ local function MakeButton(parent, props)
 	return b, stroke
 end
 
+-- // SONG NGỮ VI / EN
+local Lang = "VI"
+local I18n = {
+	VI = {
+		stop = "Dừng Anim", strip = "Gỡ đồ", sync_on = "Sync", sync_off = "Tắt",
+		search = "Tìm tên hoặc ID...", min = "Min", max = "Max", filter = "Lọc", clear = "Xóa", force = "Ép ID",
+		equip_apply = "Mặc / Áp", body_parts = "Bộ phận", equip_bundle = "Mặc cả bộ", close = "Đóng",
+		cfg_title = "⚙ Kích thước (1-2000) & Tối ưu", apply = "Áp dụng", auto_mob = "Tự động",
+		fps_on = "FPS Boost: BẬT", fps_off = "FPS Boost: TẮT", afk_on = "Anti-AFK: BẬT", afk_off = "Anti-AFK: TẮT",
+		insp_idle = "14 Anim Roblox • 2 Body\nĐầy đủ chi tiết mục", anim_stopped = "Đã dừng anim.", stripped = "Đã gỡ đồ.",
+		equipped = "Đã áp: ", err = "Lỗi: ", forced = "Đã ép ID: ", removed_slot = "Đã gỡ ",
+		select_body = "Chọn Korblox hoặc Headless",
+	},
+	EN = {
+		stop = "Stop Anim", strip = "Strip", sync_on = "Sync", sync_off = "Off",
+		search = "Search name or ID...", min = "Min", max = "Max", filter = "Filter", clear = "Clear", force = "Force ID",
+		equip_apply = "Equip / Apply", body_parts = "Body Parts", equip_bundle = "Equip Bundle", close = "Close",
+		cfg_title = "⚙ Size (1-2000) & Optimize", apply = "Apply", auto_mob = "Auto Mobile",
+		fps_on = "FPS Boost: ON", fps_off = "FPS Boost: OFF", afk_on = "Anti-AFK: ON", afk_off = "Anti-AFK: OFF",
+		insp_idle = "14 Roblox Anims • 2 Bodies\nFull item details", anim_stopped = "Anim stopped.", stripped = "Stripped.",
+		equipped = "Equipped: ", err = "Error: ", forced = "Forced ID: ", removed_slot = "Removed ",
+		select_body = "Select Korblox or Headless for Parts",
+	},
+}
+local function T(k) return (I18n[Lang] and I18n[Lang][k]) or I18n.EN[k] or k end
+
 -- // 12 THEME THEO THÁNG (T1 - T12)
 local MonthThemes = {
 	{ Key = "M01", Label = "T1 ❄", Icon = "❄", Fx = "frost", Bg = Color3.fromRGB(11,17,28), Top = Color3.fromRGB(18,29,46), Card = Color3.fromRGB(24,38,58), Accent = Color3.fromRGB(86,196,255), Accent2 = Color3.fromRGB(210,245,255), Stroke = Color3.fromRGB(115,205,255), Text = Color3.fromRGB(240,250,255), Sub = Color3.fromRGB(165,212,240), Chip = Color3.fromRGB(32,50,76) },
-	{ Key = "M02", Label = "T2 🧧", Icon = "🧧", Fx = "tet", Bg = Color3.fromRGB(24,9,11), Top = Color3.fromRGB(46,14,17), Card = Color3.fromRGB(58,19,22), Accent = Color3.fromRGB(242,192,48), Accent2 = Color3.fromRGB(255,92,72), Stroke = Color3.fromRGB(224,66,54), Text = Color3.fromRGB(255,246,214), Sub = Color3.fromRGB(248,205,118), Chip = Color3.fromRGB(74,24,28) },
+	{ Key = "M02", Label = "Tết 🧧", Icon = "🧧", Fx = "tet", Bg = Color3.fromRGB(24,9,11), Top = Color3.fromRGB(46,14,17), Card = Color3.fromRGB(58,19,22), Accent = Color3.fromRGB(242,192,48), Accent2 = Color3.fromRGB(255,92,72), Stroke = Color3.fromRGB(224,66,54), Text = Color3.fromRGB(255,246,214), Sub = Color3.fromRGB(248,205,118), Chip = Color3.fromRGB(74,24,28) },
 	{ Key = "M03", Label = "T3 🌸", Icon = "🌸", Fx = "bloom", Bg = Color3.fromRGB(24,13,21), Top = Color3.fromRGB(41,21,35), Card = Color3.fromRGB(52,27,44), Accent = Color3.fromRGB(248,136,184), Accent2 = Color3.fromRGB(255,216,232), Stroke = Color3.fromRGB(236,120,172), Text = Color3.fromRGB(255,244,249), Sub = Color3.fromRGB(238,184,208), Chip = Color3.fromRGB(68,36,56) },
 	{ Key = "M04", Label = "T4 🌿", Icon = "🌿", Fx = "leaf", Bg = Color3.fromRGB(12,22,17), Top = Color3.fromRGB(18,36,27), Card = Color3.fromRGB(24,46,35), Accent = Color3.fromRGB(64,214,132), Accent2 = Color3.fromRGB(180,255,212), Stroke = Color3.fromRGB(78,188,124), Text = Color3.fromRGB(240,255,246), Sub = Color3.fromRGB(168,226,192), Chip = Color3.fromRGB(31,59,44) },
 	{ Key = "M05", Label = "T5 ☀", Icon = "☀", Fx = "sun", Bg = Color3.fromRGB(25,20,10), Top = Color3.fromRGB(42,32,14), Card = Color3.fromRGB(54,41,18), Accent = Color3.fromRGB(255,184,36), Accent2 = Color3.fromRGB(255,236,158), Stroke = Color3.fromRGB(236,164,44), Text = Color3.fromRGB(255,250,232), Sub = Color3.fromRGB(238,208,138), Chip = Color3.fromRGB(69,52,24) },
@@ -99,9 +126,9 @@ local MonthThemes = {
 	{ Key = "M07", Label = "T7 ⚡", Icon = "⚡", Fx = "bolt", Bg = Color3.fromRGB(13,15,28), Top = Color3.fromRGB(21,25,45), Card = Color3.fromRGB(28,33,58), Accent = Color3.fromRGB(118,142,255), Accent2 = Color3.fromRGB(255,228,94), Stroke = Color3.fromRGB(130,152,255), Text = Color3.fromRGB(244,247,255), Sub = Color3.fromRGB(174,188,235), Chip = Color3.fromRGB(38,44,74) },
 	{ Key = "M08", Label = "T8 🏮", Icon = "🏮", Fx = "glow", Bg = Color3.fromRGB(24,13,12), Top = Color3.fromRGB(41,22,18), Card = Color3.fromRGB(52,28,22), Accent = Color3.fromRGB(246,118,54), Accent2 = Color3.fromRGB(255,208,112), Stroke = Color3.fromRGB(224,104,58), Text = Color3.fromRGB(255,246,240), Sub = Color3.fromRGB(236,182,150), Chip = Color3.fromRGB(68,37,29) },
 	{ Key = "M09", Label = "T9 🍂", Icon = "🍂", Fx = "leaf", Bg = Color3.fromRGB(23,16,11), Top = Color3.fromRGB(39,27,17), Card = Color3.fromRGB(49,34,21), Accent = Color3.fromRGB(218,128,52), Accent2 = Color3.fromRGB(246,198,116), Stroke = Color3.fromRGB(194,116,54), Text = Color3.fromRGB(255,247,236), Sub = Color3.fromRGB(226,186,148), Chip = Color3.fromRGB(64,45,28) },
-	{ Key = "M10", Label = "T10 🎃", Icon = "🎃", Fx = "halloween", Bg = Color3.fromRGB(17,12,24), Top = Color3.fromRGB(32,19,43), Card = Color3.fromRGB(42,26,55), Accent = Color3.fromRGB(242,118,26), Accent2 = Color3.fromRGB(168,86,255), Stroke = Color3.fromRGB(154,78,228), Text = Color3.fromRGB(250,242,255), Sub = Color3.fromRGB(238,162,92), Chip = Color3.fromRGB(54,34,72) },
+	{ Key = "M10", Label = "Hall 🎃", Icon = "🎃", Fx = "halloween", Bg = Color3.fromRGB(17,12,24), Top = Color3.fromRGB(32,19,43), Card = Color3.fromRGB(42,26,55), Accent = Color3.fromRGB(242,118,26), Accent2 = Color3.fromRGB(168,86,255), Stroke = Color3.fromRGB(154,78,228), Text = Color3.fromRGB(250,242,255), Sub = Color3.fromRGB(238,162,92), Chip = Color3.fromRGB(54,34,72) },
 	{ Key = "M11", Label = "T11 ✨", Icon = "✨", Fx = "spark", Bg = Color3.fromRGB(17,15,24), Top = Color3.fromRGB(29,25,41), Card = Color3.fromRGB(37,32,52), Accent = Color3.fromRGB(196,154,255), Accent2 = Color3.fromRGB(255,216,138), Stroke = Color3.fromRGB(168,136,232), Text = Color3.fromRGB(248,245,255), Sub = Color3.fromRGB(196,184,226), Chip = Color3.fromRGB(48,43,68) },
-	{ Key = "M12", Label = "T12 🎄", Icon = "🎄", Fx = "noel", Bg = Color3.fromRGB(10,20,19), Top = Color3.fromRGB(16,35,31), Card = Color3.fromRGB(21,46,40), Accent = Color3.fromRGB(220,56,66), Accent2 = Color3.fromRGB(92,220,156), Stroke = Color3.fromRGB(78,188,138), Text = Color3.fromRGB(244,255,249), Sub = Color3.fromRGB(174,230,204), Chip = Color3.fromRGB(28,60,51) },
+	{ Key = "M12", Label = "Noel 🎄", Icon = "🎄", Fx = "noel", Bg = Color3.fromRGB(10,20,19), Top = Color3.fromRGB(16,35,31), Card = Color3.fromRGB(21,46,40), Accent = Color3.fromRGB(220,56,66), Accent2 = Color3.fromRGB(92,220,156), Stroke = Color3.fromRGB(78,188,138), Text = Color3.fromRGB(244,255,249), Sub = Color3.fromRGB(174,230,204), Chip = Color3.fromRGB(28,60,51) },
 }
 
 local function GetCurrentMonthIndex()
@@ -140,21 +167,13 @@ local function NormalizeFavKey(item)
 	return kind .. "_" .. tostring(tonumber(item.Id) or 0)
 end
 
--- // CHỈ GIỮ 2 BODY: KORBLOX (192) & HEADLESS (201)
+-- // 2 BODY: KORBLOX (192) & HEADLESS (201)
 local VipBodyPacks = {
-	{
-		Key = "body_korblox", Id = 192, BundleId = 192, ThumbId = 192, ThumbBundle = true,
-		Name = "Korblox Deathspeaker", Cluster = "korblox", ItemType = "Bundle", Kind = "BodyParts", Price = 17000,
-		FallbackParts = { Head = 0, Torso = 139610124, LeftArm = 139610190, RightArm = 139610166, LeftLeg = 139607718, RightLeg = 139610240 },
-	},
-	{
-		Key = "body_headless", Id = 201, BundleId = 201, ThumbId = 201, ThumbBundle = true,
-		Name = "Headless Horseman", Cluster = "headless", ItemType = "Bundle", Kind = "BodyParts", Price = 31000,
-		FallbackParts = { Head = 134082579, Torso = 134082560, LeftArm = 134082610, RightArm = 134082595, LeftLeg = 134082640, RightLeg = 134082625 },
-	},
+	{ Key = "body_korblox", Id = 192, BundleId = 192, ThumbId = 192, ThumbBundle = true, Name = "Korblox Deathspeaker", Cluster = "korblox", ItemType = "Bundle", Kind = "BodyParts", Price = 17000, SlotsInfo = "Head, Torso, LeftArm, RightArm, LeftLeg, RightLeg", FallbackParts = { Head = 0, Torso = 139610124, LeftArm = 139610190, RightArm = 139610166, LeftLeg = 139607718, RightLeg = 139610240 } },
+	{ Key = "body_headless", Id = 201, BundleId = 201, ThumbId = 201, ThumbBundle = true, Name = "Headless Horseman", Cluster = "headless", ItemType = "Bundle", Kind = "BodyParts", Price = 31000, SlotsInfo = "Head, Torso, LeftArm, RightArm, LeftLeg, RightLeg", FallbackParts = { Head = 134082579, Torso = 134082560, LeftArm = 134082610, RightArm = 134082595, LeftLeg = 134082640, RightLeg = 134082625 } },
 }
 
--- // DANH SÁCH ĐẦY ĐỦ 14 BỘ ANIMATION CHÍNH THỨC CỦA ROBLOX
+-- // 14 BỘ ANIMATION CHÍNH THỨC CỦA ROBLOX
 local RobloxAnimPacks = {
 	{ id = 616006778, name = "Ninja", cluster = "action", idle = "rbxassetid://656117400", walk = "rbxassetid://656121766", run = "rbxassetid://656118852", jump = "rbxassetid://656117878", fall = "rbxassetid://656115606", climb = "rbxassetid://656114359", swim = "rbxassetid://656119721" },
 	{ id = 616136790, name = "Zombie", cluster = "horror", idle = "rbxassetid://616158929", walk = "rbxassetid://616168032", run = "rbxassetid://616163682", jump = "rbxassetid://616161997", fall = "rbxassetid://616157476", climb = "rbxassetid://616156119", swim = "rbxassetid://616165109" },
@@ -176,19 +195,19 @@ local AnimCatalog = {}
 for _, p in ipairs(RobloxAnimPacks) do
 	table.insert(AnimCatalog, {
 		Key = "Pack_" .. p.id, Id = p.id, BundleId = p.id, ThumbId = p.id, ThumbBundle = true,
-		Name = p.name .. " Pack", Cluster = p.cluster, ItemType = "Bundle", Kind = "Animation", Price = 0, Map = p,
+		Name = p.name .. " Pack", Cluster = p.cluster, ItemType = "Bundle", Kind = "Animation", Price = 0,
+		SlotsInfo = "idle, walk, run, jump, fall, climb, swim", Map = p,
 	})
 end
 
--- // BỐ CỤC NHÓM & SUB-TAG CHI TIẾT NHƯ CATALOG ROBLOX
 local Categories = {
 	{ Key = "Featured", Label = "✨ Featured", Sub = { { "All", "" }, { "Korblox & Headless", "vip" }, { "Roblox Anim (14)", "anim" }, { "Free 0 R$", "free" } } },
 	{ Key = "Characters", Label = "👑 Body (2)", Sub = { { "All", "" }, { "Korblox (192)", "korblox" }, { "Headless (201)", "headless" }, { "Head Slot", "slot_head" }, { "LeftLeg Slot", "slot_leg" } } },
 	{ Key = "Animations", Label = "🏃 Animations", Sub = { { "All", "" }, { "Action", "action" }, { "Horror", "horror" }, { "Sci-Fi", "scifi" }, { "Cute", "cute" }, { "Retro", "retro" } } },
 	{ Key = "Accessories", Label = "🎩 Accessories", Assets = { "Hat", "HatAccessory", "HairAccessory", "FaceAccessory", "NeckAccessory", "ShoulderAccessory", "FrontAccessory", "BackAccessory", "WaistAccessory" }, Sub = { { "All", "" }, { "Hair", "hair" }, { "Hats", "hat" }, { "Face", "face" }, { "Neck", "neck" }, { "Shoulder", "shoulder" }, { "Front", "front" }, { "Back", "back" }, { "Waist", "waist" } } },
-	{ Key = "Clothing", Label = "👕 Clothing", Assets = { "Shirt", "Pants", "ShirtAccessory", "PantsAccessory", "JacketAccessory", "SweaterAccessory" }, Sub = { { "All", "" }, { "Shirts", "shirt" }, { "Pants", "pants" }, { "Hoodies", "hoodie" }, { "Jackets", "jacket" }, { "Layered", "layered" } } },
-	{ Key = "Shoes", Label = "👟 Shoes", Assets = { "ShoeAccessory" }, Sub = { { "All", "" }, { "Sneakers", "sneaker" }, { "Boots", "boot" }, { "Sandals", "sandal" } } },
-	{ Key = "Heads", Label = "😀 Heads", Assets = { "Head", "Face" }, Sub = { { "All", "" }, { "Classic Heads", "head" }, { "Faces", "face" }, { "Masks", "mask" } } },
+	{ Key = "Clothing", Label = "👕 Clothing", Assets = { "Shirt", "Pants", "ShirtAccessory", "PantsAccessory", "JacketAccessory", "SweaterAccessory", "TShirtAccessory", "DressSkirtAccessory", "ShortsAccessory" }, Sub = { { "All", "" }, { "Shirts", "shirt" }, { "Pants", "pants" }, { "T-Shirts", "tee" }, { "Hoodies", "hoodie" }, { "Jackets", "jacket" }, { "Sweaters", "sweater" }, { "Dresses", "dress" }, { "Shorts", "shorts" }, { "Layered", "layered" } } },
+	{ Key = "Shoes", Label = "👟 Shoes", Assets = { "ShoeAccessory" }, Sub = { { "All", "" }, { "Sneakers", "sneaker" }, { "Boots", "boot" }, { "Sandals", "sandal" }, { "Loafers", "loafer" } } },
+	{ Key = "Heads", Label = "😀 Heads", Assets = { "Head", "Face", "DynamicHead" }, Sub = { { "All", "" }, { "Classic Heads", "head" }, { "Dynamic Heads", "dynamic" }, { "Faces", "face" }, { "Masks", "mask" } } },
 	{ Key = "Equipped", Label = "🧥 Equipped", Sub = { { "All", "" }, { "Accessories", "acc" }, { "Clothing", "cloth" } } },
 	{ Key = "Favorites", Label = "★ Favorites", Sub = { { "All", "" }, { "Body", "BodyParts" }, { "Animations", "Animation" }, { "Assets", "Asset" }, { "Clear All", "clear_fav" } } },
 	{ Key = "Sync", Label = "👥 Server Sync", Sub = { { "All", "" } } },
@@ -210,92 +229,116 @@ local IntroStroke = Instance.new("UIStroke", IntroCard); IntroStroke.Thickness =
 local IntroGrad = Instance.new("UIGradient", IntroStroke); IntroGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, CurTheme.Accent), ColorSequenceKeypoint.new(0.5, CurTheme.Accent2), ColorSequenceKeypoint.new(1, CurTheme.Accent) })
 local IntroAvt = Instance.new("ImageLabel"); IntroAvt.Size = UDim2.fromOffset(64,64); IntroAvt.Position = UDim2.new(0.5,-32,0,16); IntroAvt.Image = AvatarUrl(LocalPlayer.UserId,150); IntroAvt.BackgroundColor3 = Color3.fromRGB(28,34,48); IntroAvt.ZIndex = 954; IntroAvt.Parent = IntroCard; AddCorner(IntroAvt, 999)
 local IntroTitle = Instance.new("TextLabel"); IntroTitle.Size = UDim2.new(1,-24,0,34); IntroTitle.Position = UDim2.new(0,12,0,86); IntroTitle.BackgroundTransparency = 1; IntroTitle.Text = "lnq | catalog"; IntroTitle.TextColor3 = Color3.new(1,1,1); IntroTitle.Font = Enum.Font.GothamBlack; IntroTitle.TextSize = 26; IntroTitle.ZIndex = 954; IntroTitle.Parent = IntroCard
-local IntroSub = Instance.new("TextLabel"); IntroSub.Size = UDim2.new(1,-24,0,22); IntroSub.Position = UDim2.new(0,12,0,120); IntroSub.BackgroundTransparency = 1; IntroSub.Text = "14 Roblox Anim Packs • Korblox & Headless Force Mod"; IntroSub.TextColor3 = CurTheme.Sub; IntroSub.Font = Enum.Font.GothamBold; IntroSub.TextSize = 11; IntroSub.ZIndex = 954; IntroSub.Parent = IntroCard
+local IntroSub = Instance.new("TextLabel"); IntroSub.Size = UDim2.new(1,-24,0,22); IntroSub.Position = UDim2.new(0,12,0,120); IntroSub.BackgroundTransparency = 1; IntroSub.Text = "Full Catalog • 14 Roblox Anims • Korblox & Headless"; IntroSub.TextColor3 = CurTheme.Sub; IntroSub.Font = Enum.Font.GothamBold; IntroSub.TextSize = 11; IntroSub.ZIndex = 954; IntroSub.Parent = IntroCard
 local LoadBg = Instance.new("Frame"); LoadBg.Size = UDim2.new(1,-48,0,8); LoadBg.Position = UDim2.new(0,24,0,152); LoadBg.BackgroundColor3 = Color3.fromRGB(32,37,48); LoadBg.BorderSizePixel = 0; LoadBg.ZIndex = 954; LoadBg.Parent = IntroCard; AddCorner(LoadBg, 999)
 local LoadBar = Instance.new("Frame"); LoadBar.Size = UDim2.new(0,0,1,0); LoadBar.BackgroundColor3 = CurTheme.Accent; LoadBar.BorderSizePixel = 0; LoadBar.ZIndex = 955; LoadBar.Parent = LoadBg; AddCorner(LoadBar, 999)
 local SkipBtn = select(1, MakeButton(IntroCard, { Size = UDim2.fromOffset(112,28), Position = UDim2.new(0.5,-56,0,170), BackgroundColor3 = Color3.fromRGB(55,65,88), Text = "Skip (3s)", ZIndex = 956, Corner = 8 }))
 
--- Avatar Mini
-local AvtBtn = Instance.new("ImageButton"); AvtBtn.Size = UDim2.fromOffset(56,56); AvtBtn.Position = UDim2.new(0.5,395,0.5,-80); AvtBtn.Image = AvatarUrl(LocalPlayer.UserId,150); AvtBtn.ScaleType = Enum.ScaleType.Crop; AvtBtn.ZIndex = 700; AvtBtn.Parent = Gui; AddCorner(AvtBtn, 999)
-local AvtStroke = Instance.new("UIStroke", AvtBtn); AvtStroke.Color = CurTheme.Accent; AvtStroke.Thickness = 2.6
-local AvtBadge = Instance.new("TextLabel"); AvtBadge.Size = UDim2.fromOffset(22,22); AvtBadge.Position = UDim2.new(1,-16,1,-16); AvtBadge.BackgroundColor3 = CurTheme.Top; AvtBadge.Text = CurTheme.Icon; AvtBadge.TextSize = 12; AvtBadge.Font = Enum.Font.GothamBold; AvtBadge.TextColor3 = Color3.new(1,1,1); AvtBadge.ZIndex = 705; AvtBadge.Parent = AvtBtn; AddCorner(AvtBadge, 999)
+-- Avatar Mini (44PX GÓC TRÊN BÊN TRÁI)
+local AvtBtn = Instance.new("ImageButton")
+AvtBtn.Size = UDim2.fromOffset(44,44)
+AvtBtn.AnchorPoint = Vector2.new(0,0)
+AvtBtn.Position = UDim2.fromOffset(14,14)
+AvtBtn.Image = AvatarUrl(LocalPlayer.UserId,150)
+AvtBtn.ScaleType = Enum.ScaleType.Crop
+AvtBtn.ZIndex = 700
+AvtBtn.Parent = Gui
+AddCorner(AvtBtn, 999)
+local AvtStroke = Instance.new("UIStroke", AvtBtn); AvtStroke.Color = CurTheme.Accent; AvtStroke.Thickness = 2.4
+local AvtGrad = Instance.new("UIGradient", AvtStroke); AvtGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, CurTheme.Accent), ColorSequenceKeypoint.new(0.5, CurTheme.Accent2), ColorSequenceKeypoint.new(1, CurTheme.Accent) })
+local AvtBadge = Instance.new("TextLabel"); AvtBadge.Size = UDim2.fromOffset(18,18); AvtBadge.Position = UDim2.new(1,-16,1,-16); AvtBadge.BackgroundColor3 = CurTheme.Top; AvtBadge.Text = CurTheme.Icon; AvtBadge.TextSize = 10; AvtBadge.Font = Enum.Font.GothamBold; AvtBadge.TextColor3 = Color3.new(1,1,1); AvtBadge.ZIndex = 705; AvtBadge.Parent = AvtBtn; AddCorner(AvtBadge, 999)
 
--- Shop chính
-local Shop = Instance.new("Frame"); Shop.Size = UDim2.fromOffset(780,460); Shop.Position = UDim2.new(0.5,0,0.5,0); Shop.AnchorPoint = Vector2.new(0.5,0.5); Shop.BackgroundColor3 = CurTheme.Bg; Shop.BorderSizePixel = 0; Shop.Active = true; Shop.Visible = false; Shop.ClipsDescendants = true; Shop.ZIndex = 500; Shop.Parent = Gui; AddCorner(Shop, 16)
-local ShopStroke = Instance.new("UIStroke", Shop); ShopStroke.Color = CurTheme.Stroke; ShopStroke.Thickness = 1.8
+-- Shop chính (GLASS/NEON LAYOUT)
+local Shop = Instance.new("Frame"); Shop.Size = UDim2.fromOffset(780,460); Shop.Position = UDim2.new(0.5,0,0.5,0); Shop.AnchorPoint = Vector2.new(0.5,0.5); Shop.BackgroundColor3 = CurTheme.Bg; Shop.BorderSizePixel = 0; Shop.Active = true; Shop.Visible = false; Shop.ClipsDescendants = true; Shop.ZIndex = 500; Shop.Parent = Gui; AddCorner(Shop, 18)
+local ShopStroke = Instance.new("UIStroke", Shop); ShopStroke.Color = CurTheme.Stroke; ShopStroke.Thickness = 2.0
+local ShopStrokeGrad = Instance.new("UIGradient", ShopStroke); ShopStrokeGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, CurTheme.Accent), ColorSequenceKeypoint.new(0.5, CurTheme.Accent2), ColorSequenceKeypoint.new(1, CurTheme.Accent) })
 local ShopGrad = Instance.new("UIGradient", Shop); ShopGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, CurTheme.Bg), ColorSequenceKeypoint.new(0.5, CurTheme.Top), ColorSequenceKeypoint.new(1, CurTheme.Bg) })
 local ShopScale = Instance.new("UIScale", Shop); ShopScale.Scale = 1
 
--- Header
-local Top = Instance.new("Frame"); Top.Size = UDim2.new(1,0,0,48); Top.BackgroundColor3 = CurTheme.Top; Top.ClipsDescendants = true; Top.ZIndex = 510; Top.Parent = Shop; AddCorner(Top, 16)
-local TopAvt = Instance.new("ImageLabel"); TopAvt.Size = UDim2.fromOffset(34,34); TopAvt.Position = UDim2.fromOffset(10,7); TopAvt.Image = AvatarUrl(LocalPlayer.UserId,150); TopAvt.ZIndex = 512; TopAvt.Parent = Top; AddCorner(TopAvt, 999)
-local StatusLbl = Instance.new("TextLabel"); StatusLbl.Size = UDim2.new(1,-420,1,0); StatusLbl.Position = UDim2.fromOffset(52,0); StatusLbl.BackgroundTransparency = 1; StatusLbl.Text = "lnq | catalog"; StatusLbl.TextColor3 = CurTheme.Text; StatusLbl.Font = Enum.Font.GothamBold; StatusLbl.TextSize = 11; StatusLbl.TextXAlignment = Enum.TextXAlignment.Left; StatusLbl.TextTruncate = Enum.TextTruncate.AtEnd; StatusLbl.ZIndex = 512; StatusLbl.Parent = Top
-local StopBtn = select(1, MakeButton(Top, { Size = UDim2.fromOffset(66,28), Position = UDim2.new(1,-408,0.5,-14), BackgroundColor3 = Color3.fromRGB(70,78,96), Text = "Stop Anim", ZIndex = 515 }))
-local StripBtn = select(1, MakeButton(Top, { Size = UDim2.fromOffset(58,28), Position = UDim2.new(1,-338,0.5,-14), BackgroundColor3 = Color3.fromRGB(185,58,58), Text = "Strip", ZIndex = 515 }))
-local CfgBtn = select(1, MakeButton(Top, { Size = UDim2.fromOffset(34,28), Position = UDim2.new(1,-276,0.5,-14), BackgroundColor3 = Color3.fromRGB(76,88,116), Text = "⚙", ZIndex = 515 }))
-local ThemeBtn = select(1, MakeButton(Top, { Size = UDim2.fromOffset(74,28), Position = UDim2.new(1,-238,0.5,-14), BackgroundColor3 = CurTheme.Chip, Text = CurTheme.Label, ZIndex = 515 }))
-local SyncBtn = select(1, MakeButton(Top, { Size = UDim2.fromOffset(52,28), Position = UDim2.new(1,-160,0.5,-14), BackgroundColor3 = Color3.fromRGB(36,130,82), Text = "Sync", ZIndex = 515 }))
-local CloseShopBtn = select(1, MakeButton(Top, { Size = UDim2.fromOffset(60,28), Position = UDim2.new(1,-104,0.5,-14), BackgroundColor3 = CurTheme.Accent, Text = "AVT", ZIndex = 515 }))
+-- Header + Neon Accent Line
+local Top = Instance.new("Frame"); Top.Size = UDim2.new(1,0,0,48); Top.BackgroundColor3 = CurTheme.Top; Top.BorderSizePixel = 0; Top.ClipsDescendants = true; Top.ZIndex = 510; Top.Parent = Shop
+local TopLine = Instance.new("Frame"); TopLine.Size = UDim2.new(1,0,0,2); TopLine.Position = UDim2.new(0,0,1,-2); TopLine.BackgroundColor3 = CurTheme.Accent; TopLine.BorderSizePixel = 0; TopLine.ZIndex = 516; TopLine.Parent = Top
+local TopAvt = Instance.new("ImageLabel"); TopAvt.Size = UDim2.fromOffset(34,34); TopAvt.Position = UDim2.fromOffset(10,7); TopAvt.Image = AvatarUrl(LocalPlayer.UserId,150); TopAvt.BackgroundColor3 = CurTheme.Chip; TopAvt.ZIndex = 512; TopAvt.Parent = Top; AddCorner(TopAvt, 999)
+local StatusLbl = Instance.new("TextLabel"); StatusLbl.Size = UDim2.new(1,-464,1,0); StatusLbl.Position = UDim2.fromOffset(52,0); StatusLbl.BackgroundTransparency = 1; StatusLbl.Text = "lnq | catalog"; StatusLbl.TextColor3 = CurTheme.Text; StatusLbl.Font = Enum.Font.GothamBold; StatusLbl.TextSize = 11; StatusLbl.TextXAlignment = Enum.TextXAlignment.Left; StatusLbl.TextTruncate = Enum.TextTruncate.AtEnd; StatusLbl.ZIndex = 512; StatusLbl.Parent = Top
+local StopBtn = select(1, MakeButton(Top, { Size = UDim2.fromOffset(66,28), Position = UDim2.new(1,-448,0.5,-14), BackgroundColor3 = Color3.fromRGB(70,78,96), Text = T("stop"), ZIndex = 515 }))
+local StripBtn = select(1, MakeButton(Top, { Size = UDim2.fromOffset(58,28), Position = UDim2.new(1,-378,0.5,-14), BackgroundColor3 = Color3.fromRGB(185,58,58), Text = T("strip"), ZIndex = 515 }))
+local LangBtn = select(1, MakeButton(Top, { Size = UDim2.fromOffset(38,28), Position = UDim2.new(1,-316,0.5,-14), BackgroundColor3 = Color3.fromRGB(58,72,102), Text = Lang, ZIndex = 515 }))
+local CfgBtn = select(1, MakeButton(Top, { Size = UDim2.fromOffset(34,28), Position = UDim2.new(1,-274,0.5,-14), BackgroundColor3 = Color3.fromRGB(76,88,116), Text = "⚙", ZIndex = 515 }))
+local ThemeBtn = select(1, MakeButton(Top, { Size = UDim2.fromOffset(74,28), Position = UDim2.new(1,-236,0.5,-14), BackgroundColor3 = CurTheme.Chip, Text = CurTheme.Label, ZIndex = 515 }))
+local SyncBtn = select(1, MakeButton(Top, { Size = UDim2.fromOffset(52,28), Position = UDim2.new(1,-158,0.5,-14), BackgroundColor3 = Color3.fromRGB(36,130,82), Text = T("sync_on"), ZIndex = 515 }))
+local CloseShopBtn = select(1, MakeButton(Top, { Size = UDim2.fromOffset(60,28), Position = UDim2.new(1,-102,0.5,-14), BackgroundColor3 = CurTheme.Accent, Text = "AVT", ZIndex = 515 }))
 
 -- FilterBar
 local FilterBar = Instance.new("Frame"); FilterBar.Size = UDim2.new(1,-16,0,34); FilterBar.Position = UDim2.fromOffset(8,54); FilterBar.BackgroundTransparency = 1; FilterBar.ClipsDescendants = true; FilterBar.ZIndex = 510; FilterBar.Parent = Shop
 local function makeInput(ph, x, w)
 	local tb = Instance.new("TextBox"); tb.Size = UDim2.fromOffset(w,30); tb.Position = UDim2.fromOffset(x,2); tb.BackgroundColor3 = CurTheme.Chip; tb.PlaceholderText = ph; tb.Text = ""; tb.TextColor3 = CurTheme.Text; tb.PlaceholderColor3 = CurTheme.Sub; tb.Font = Enum.Font.Gotham; tb.TextSize = 10; tb.ClearTextOnFocus = false; tb.ClipsDescendants = true; tb.ZIndex = 512; tb.Parent = FilterBar; AddCorner(tb, 8); return tb
 end
-local SearchBox = makeInput("Search name or ID...", 0, 236)
-local MinPriceBox = makeInput("Min", 242, 54)
-local MaxPriceBox = makeInput("Max", 300, 54)
-local FilterBtn = select(1, MakeButton(FilterBar, { Size = UDim2.fromOffset(48,30), Position = UDim2.fromOffset(360,2), BackgroundColor3 = CurTheme.Accent, Text = "Filter" }))
+local SearchBox = makeInput(T("search"), 0, 236)
+local MinPriceBox = makeInput(T("min"), 242, 54)
+local MaxPriceBox = makeInput(T("max"), 300, 54)
+local FilterBtn = select(1, MakeButton(FilterBar, { Size = UDim2.fromOffset(48,30), Position = UDim2.fromOffset(360,2), BackgroundColor3 = CurTheme.Accent, Text = T("filter") }))
 local FreeBtn = select(1, MakeButton(FilterBar, { Size = UDim2.fromOffset(46,30), Position = UDim2.fromOffset(412,2), BackgroundColor3 = Color3.fromRGB(36,130,82), Text = "0 R$" }))
-local ClearPriceBtn = select(1, MakeButton(FilterBar, { Size = UDim2.fromOffset(48,30), Position = UDim2.fromOffset(462,2), BackgroundColor3 = Color3.fromRGB(85,55,60), Text = "Clear" }))
-local ApplyBtn = select(1, MakeButton(FilterBar, { Size = UDim2.fromOffset(248,30), Position = UDim2.fromOffset(516,2), BackgroundColor3 = Color3.fromRGB(42,118,148), Text = "Force ID" }))
+local ClearPriceBtn = select(1, MakeButton(FilterBar, { Size = UDim2.fromOffset(48,30), Position = UDim2.fromOffset(462,2), BackgroundColor3 = Color3.fromRGB(85,55,60), Text = T("clear") }))
+local ApplyBtn = select(1, MakeButton(FilterBar, { Size = UDim2.new(1,-522,0,30), Position = UDim2.fromOffset(516,2), BackgroundColor3 = Color3.fromRGB(42,118,148), Text = T("force") }))
 
 -- SubBar, SideCats, Grid, Inspector
-local SubBar = Instance.new("ScrollingFrame"); SubBar.Size = UDim2.new(1,-330,0,30); SubBar.Position = UDim2.fromOffset(152,92); SubBar.BackgroundTransparency = 1; SubBar.ScrollBarThickness = 3; SubBar.ZIndex = 510; SubBar.Parent = Shop
+local SubBar = Instance.new("ScrollingFrame"); SubBar.Size = UDim2.new(1,-334,0,30); SubBar.Position = UDim2.fromOffset(152,92); SubBar.BackgroundTransparency = 1; SubBar.ScrollBarThickness = 3; SubBar.ZIndex = 510; SubBar.Parent = Shop
 local SubLayout = Instance.new("UIListLayout", SubBar); SubLayout.FillDirection = Enum.FillDirection.Horizontal; SubLayout.Padding = UDim.new(0,6); SubLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-local RefreshSub = SetupScroll(SubBar, SubLayout, "X", 90)
+local RefreshSub = SetupScroll(SubBar, SubLayout, "X", 48)
 
 local SideCats = Instance.new("ScrollingFrame"); SideCats.Size = UDim2.new(0,138,1,-102); SideCats.Position = UDim2.fromOffset(8,93); SideCats.BackgroundColor3 = CurTheme.Top; SideCats.ScrollBarThickness = 4; SideCats.ZIndex = 510; SideCats.Parent = Shop; AddCorner(SideCats, 12)
+local SideStroke = Instance.new("UIStroke", SideCats); SideStroke.Color = CurTheme.Stroke; SideStroke.Thickness = 0.8; SideStroke.Transparency = 0.65
 local SidePad = Instance.new("UIPadding", SideCats); SidePad.PaddingTop = UDim.new(0,6); SidePad.PaddingBottom = UDim.new(0,22); SidePad.PaddingLeft = UDim.new(0,6); SidePad.PaddingRight = UDim.new(0,6)
 local SideLayout = Instance.new("UIListLayout", SideCats); SideLayout.Padding = UDim.new(0,5)
-local RefreshSide = SetupScroll(SideCats, SideLayout, "Y", 140)
+local RefreshSide = SetupScroll(SideCats, SideLayout, "Y", 60)
 
-local Grid = Instance.new("ScrollingFrame"); Grid.Size = UDim2.new(1,-330,1,-130); Grid.Position = UDim2.fromOffset(152,124); Grid.BackgroundTransparency = 1; Grid.ScrollBarThickness = 6; Grid.ZIndex = 510; Grid.Parent = Shop
-local GridLayout = Instance.new("UIGridLayout", Grid); GridLayout.CellSize = UDim2.fromOffset(122,174); GridLayout.CellPadding = UDim2.fromOffset(8,8)
-local RefreshGrid = SetupScroll(Grid, GridLayout, "Y", 160)
+local Grid = Instance.new("ScrollingFrame"); Grid.Size = UDim2.new(1,-334,1,-132); Grid.Position = UDim2.fromOffset(152,126); Grid.BackgroundTransparency = 1; Grid.ScrollBarThickness = 6; Grid.ZIndex = 510; Grid.Parent = Shop
+local GridPad = Instance.new("UIPadding", Grid); GridPad.PaddingTop = UDim.new(0,2); GridPad.PaddingBottom = UDim.new(0,24); GridPad.PaddingLeft = UDim.new(0,2); GridPad.PaddingRight = UDim.new(0,6)
+local GridLayout = Instance.new("UIGridLayout", Grid); GridLayout.CellSize = UDim2.fromOffset(122,182); GridLayout.CellPadding = UDim2.fromOffset(8,8)
+local RefreshGrid = SetupScroll(Grid, GridLayout, "Y", 90)
 
-local Inspector = Instance.new("Frame"); Inspector.Size = UDim2.new(0,164,1,-102); Inspector.Position = UDim2.new(1,-172,0,93); Inspector.BackgroundColor3 = CurTheme.Top; Inspector.ClipsDescendants = true; Inspector.ZIndex = 512; Inspector.Parent = Shop; AddCorner(Inspector, 12)
+local Inspector = Instance.new("Frame"); Inspector.Size = UDim2.new(0,166,1,-102); Inspector.Position = UDim2.new(1,-174,0,93); Inspector.BackgroundColor3 = CurTheme.Top; Inspector.ClipsDescendants = true; Inspector.ZIndex = 512; Inspector.Parent = Shop; AddCorner(Inspector, 12)
 local InspStroke = Instance.new("UIStroke", Inspector); InspStroke.Color = CurTheme.Stroke; InspStroke.Thickness = 1.2
-local InspImg = Instance.new("ImageLabel"); InspImg.Size = UDim2.new(1,-16,0,148); InspImg.Position = UDim2.fromOffset(8,8); InspImg.BackgroundColor3 = CurTheme.Chip; InspImg.ScaleType = Enum.ScaleType.Fit; InspImg.Image = AvatarUrl(LocalPlayer.UserId, 150); InspImg.ZIndex = 513; InspImg.Parent = Inspector; AddCorner(InspImg, 10)
-local InspName = Instance.new("TextLabel"); InspName.Size = UDim2.new(1,-16,0,46); InspName.Position = UDim2.fromOffset(8,162); InspName.BackgroundTransparency = 1; InspName.Text = "lnq Inspector"; InspName.TextColor3 = CurTheme.Text; InspName.Font = Enum.Font.GothamBold; InspName.TextSize = 11; InspName.TextWrapped = true; InspName.ZIndex = 513; InspName.Parent = Inspector
-local InspMeta = Instance.new("TextLabel"); InspMeta.Size = UDim2.new(1,-16,0,54); InspMeta.Position = UDim2.fromOffset(8,212); InspMeta.BackgroundTransparency = 1; InspMeta.Text = "14 Roblox Anims • 2 Bodies"; InspMeta.TextColor3 = CurTheme.Sub; InspMeta.Font = Enum.Font.Gotham; InspMeta.TextSize = 10; InspMeta.TextWrapped = true; InspMeta.ZIndex = 513; InspMeta.Parent = Inspector
-local InspEquipBtn = select(1, MakeButton(Inspector, { Size = UDim2.new(1,-16,0,34), Position = UDim2.new(0,8,1,-86), BackgroundColor3 = CurTheme.Accent, Text = "Equip / Apply", ZIndex = 514, Corner = 8 }))
-local InspPartsBtn = select(1, MakeButton(Inspector, { Size = UDim2.new(1,-16,0,34), Position = UDim2.new(0,8,1,-44), BackgroundColor3 = CurTheme.Chip, Text = "Body Parts", ZIndex = 514, Corner = 8 }))
+local InspImg = Instance.new("ImageLabel"); InspImg.Size = UDim2.new(1,-16,0,122); InspImg.Position = UDim2.fromOffset(8,8); InspImg.BackgroundColor3 = CurTheme.Chip; InspImg.ScaleType = Enum.ScaleType.Fit; InspImg.Image = AvatarUrl(LocalPlayer.UserId, 150); InspImg.ZIndex = 513; InspImg.Parent = Inspector; AddCorner(InspImg, 10)
+local InspScroll = Instance.new("ScrollingFrame"); InspScroll.Size = UDim2.new(1,-16,1,-226); InspScroll.Position = UDim2.fromOffset(8,136); InspScroll.BackgroundTransparency = 1; InspScroll.ScrollBarThickness = 3; InspScroll.ZIndex = 513; InspScroll.Parent = Inspector
+local InspLayout = Instance.new("UIListLayout", InspScroll); InspLayout.Padding = UDim.new(0,4)
+local InspName = Instance.new("TextLabel"); InspName.Size = UDim2.new(1,-4,0,34); InspName.BackgroundTransparency = 1; InspName.Text = "lnq Inspector"; InspName.TextColor3 = CurTheme.Text; InspName.Font = Enum.Font.GothamBold; InspName.TextSize = 11; InspName.TextWrapped = true; InspName.TextXAlignment = Enum.TextXAlignment.Left; InspName.ZIndex = 514; InspName.Parent = InspScroll
+local InspMeta = Instance.new("TextLabel"); InspMeta.Size = UDim2.new(1,-4,0,96); InspMeta.BackgroundTransparency = 1; InspMeta.Text = T("insp_idle"); InspMeta.TextColor3 = CurTheme.Sub; InspMeta.Font = Enum.Font.Gotham; InspMeta.TextSize = 9; InspMeta.TextWrapped = true; InspMeta.TextXAlignment = Enum.TextXAlignment.Left; InspMeta.TextYAlignment = Enum.TextYAlignment.Top; InspMeta.ZIndex = 514; InspMeta.Parent = InspScroll
+local RefreshInsp = SetupScroll(InspScroll, InspLayout, "Y", 20)
+local InspEquipBtn = select(1, MakeButton(Inspector, { Size = UDim2.new(1,-16,0,34), Position = UDim2.new(0,8,1,-86), BackgroundColor3 = CurTheme.Accent, Text = T("equip_apply"), ZIndex = 514, Corner = 8 }))
+local InspPartsBtn = select(1, MakeButton(Inspector, { Size = UDim2.new(1,-16,0,34), Position = UDim2.new(0,8,1,-44), BackgroundColor3 = CurTheme.Chip, Text = T("body_parts"), ZIndex = 514, Corner = 8 }))
 
--- Modals
-local CfgModal = Instance.new("Frame"); CfgModal.Size = UDim2.fromOffset(310,210); CfgModal.Position = UDim2.new(0.5,0,0.5,0); CfgModal.AnchorPoint = Vector2.new(0.5,0.5); CfgModal.BackgroundColor3 = CurTheme.Top; CfgModal.Visible = false; CfgModal.ZIndex = 820; CfgModal.Parent = Gui; AddCorner(CfgModal, 12)
+-- Config Modal
+local CfgModal = Instance.new("Frame"); CfgModal.Size = UDim2.fromOffset(330,278); CfgModal.Position = UDim2.new(0.5,0,0.5,0); CfgModal.AnchorPoint = Vector2.new(0.5,0.5); CfgModal.BackgroundColor3 = CurTheme.Top; CfgModal.Visible = false; CfgModal.ZIndex = 820; CfgModal.Parent = Gui; AddCorner(CfgModal, 12)
 local CfgStroke = Instance.new("UIStroke", CfgModal); CfgStroke.Color = CurTheme.Accent
-local CfgTitle = Instance.new("TextLabel"); CfgTitle.Size = UDim2.new(1,-16,0,28); CfgTitle.Position = UDim2.fromOffset(8,6); CfgTitle.BackgroundTransparency = 1; CfgTitle.Text = "⚙ Size Config (1 - 2000px)"; CfgTitle.TextColor3 = CurTheme.Text; CfgTitle.Font = Enum.Font.GothamBold; CfgTitle.TextSize = 12; CfgTitle.ZIndex = 821; CfgTitle.Parent = CfgModal
-local WBox = Instance.new("TextBox"); WBox.Size = UDim2.fromOffset(136,32); WBox.Position = UDim2.fromOffset(14,44); WBox.BackgroundColor3 = CurTheme.Chip; WBox.Text = "780"; WBox.TextColor3 = CurTheme.Text; WBox.Font = Enum.Font.GothamBold; WBox.TextSize = 12; WBox.ZIndex = 821; WBox.Parent = CfgModal; AddCorner(WBox, 7)
-local HBox = Instance.new("TextBox"); HBox.Size = UDim2.fromOffset(136,32); HBox.Position = UDim2.fromOffset(160,44); HBox.BackgroundColor3 = CurTheme.Chip; HBox.Text = "460"; HBox.TextColor3 = CurTheme.Text; HBox.Font = Enum.Font.GothamBold; HBox.TextSize = 12; HBox.ZIndex = 821; HBox.Parent = CfgModal; AddCorner(HBox, 7)
-local SaveCfgBtn = select(1, MakeButton(CfgModal, { Size = UDim2.fromOffset(136,34), Position = UDim2.fromOffset(14,92), BackgroundColor3 = CurTheme.Accent, Text = "Apply", ZIndex = 821, Corner = 8 }))
-local AutoCfgBtn = select(1, MakeButton(CfgModal, { Size = UDim2.fromOffset(136,34), Position = UDim2.fromOffset(160,92), BackgroundColor3 = Color3.fromRGB(36,130,82), Text = "Auto Mobile", ZIndex = 821, Corner = 8 }))
-local CloseCfgBtn = select(1, MakeButton(CfgModal, { Size = UDim2.new(1,-28,0,32), Position = UDim2.fromOffset(14,142), BackgroundColor3 = Color3.fromRGB(70,78,96), Text = "Close", ZIndex = 821, Corner = 8 }))
+local CfgTitle = Instance.new("TextLabel"); CfgTitle.Size = UDim2.new(1,-16,0,28); CfgTitle.Position = UDim2.fromOffset(8,6); CfgTitle.BackgroundTransparency = 1; CfgTitle.Text = T("cfg_title"); CfgTitle.TextColor3 = CurTheme.Text; CfgTitle.Font = Enum.Font.GothamBold; CfgTitle.TextSize = 12; CfgTitle.ZIndex = 821; CfgTitle.Parent = CfgModal
+local WBox = Instance.new("TextBox"); WBox.Size = UDim2.fromOffset(146,32); WBox.Position = UDim2.fromOffset(14,42); WBox.BackgroundColor3 = CurTheme.Chip; WBox.Text = "780"; WBox.TextColor3 = CurTheme.Text; WBox.Font = Enum.Font.GothamBold; WBox.TextSize = 12; WBox.ZIndex = 821; WBox.Parent = CfgModal; AddCorner(WBox, 7)
+local HBox = Instance.new("TextBox"); HBox.Size = UDim2.fromOffset(146,32); HBox.Position = UDim2.fromOffset(170,42); HBox.BackgroundColor3 = CurTheme.Chip; HBox.Text = "460"; HBox.TextColor3 = CurTheme.Text; HBox.Font = Enum.Font.GothamBold; HBox.TextSize = 12; HBox.ZIndex = 821; HBox.Parent = CfgModal; AddCorner(HBox, 7)
+local SaveCfgBtn = select(1, MakeButton(CfgModal, { Size = UDim2.fromOffset(146,32), Position = UDim2.fromOffset(14,82), BackgroundColor3 = CurTheme.Accent, Text = T("apply"), ZIndex = 821, Corner = 8 }))
+local AutoCfgBtn = select(1, MakeButton(CfgModal, { Size = UDim2.fromOffset(146,32), Position = UDim2.fromOffset(170,82), BackgroundColor3 = Color3.fromRGB(36,130,82), Text = T("auto_mob"), ZIndex = 821, Corner = 8 }))
+local FpsBtn = select(1, MakeButton(CfgModal, { Size = UDim2.fromOffset(146,32), Position = UDim2.fromOffset(14,122), BackgroundColor3 = Color3.fromRGB(55,65,88), Text = T("fps_off"), ZIndex = 821, Corner = 8 }))
+local AfkBtn = select(1, MakeButton(CfgModal, { Size = UDim2.fromOffset(146,32), Position = UDim2.fromOffset(170,122), BackgroundColor3 = Color3.fromRGB(36,130,82), Text = T("afk_on"), ZIndex = 821, Corner = 8 }))
+local TetBtn = select(1, MakeButton(CfgModal, { Size = UDim2.fromOffset(96,30), Position = UDim2.fromOffset(14,164), BackgroundColor3 = Color3.fromRGB(145,28,34), Text = "🧧 Tết", ZIndex = 821, Corner = 7 }))
+local HallBtn = select(1, MakeButton(CfgModal, { Size = UDim2.fromOffset(96,30), Position = UDim2.fromOffset(117,164), BackgroundColor3 = Color3.fromRGB(98,42,148), Text = "🎃 Hall", ZIndex = 821, Corner = 7 }))
+local NoelBtn = select(1, MakeButton(CfgModal, { Size = UDim2.fromOffset(96,30), Position = UDim2.fromOffset(220,164), BackgroundColor3 = Color3.fromRGB(28,96,68), Text = "🎄 Noel", ZIndex = 821, Corner = 7 }))
+local CloseCfgBtn = select(1, MakeButton(CfgModal, { Size = UDim2.new(1,-28,0,34), Position = UDim2.fromOffset(14,228), BackgroundColor3 = Color3.fromRGB(70,78,96), Text = T("close"), ZIndex = 821, Corner = 8 }))
 
+-- Body Modal
 local BodyModal = Instance.new("Frame"); BodyModal.Size = UDim2.fromOffset(380,340); BodyModal.Position = UDim2.new(0.5,0,0.5,0); BodyModal.AnchorPoint = Vector2.new(0.5,0.5); BodyModal.BackgroundColor3 = CurTheme.Top; BodyModal.Visible = false; BodyModal.ZIndex = 860; BodyModal.Parent = Gui; AddCorner(BodyModal, 12)
 local BodyStroke = Instance.new("UIStroke", BodyModal); BodyStroke.Color = CurTheme.Accent
 local BodyImg = Instance.new("ImageLabel"); BodyImg.Size = UDim2.fromOffset(78,78); BodyImg.Position = UDim2.fromOffset(12,12); BodyImg.BackgroundColor3 = CurTheme.Chip; BodyImg.ScaleType = Enum.ScaleType.Fit; BodyImg.ZIndex = 861; BodyImg.Parent = BodyModal; AddCorner(BodyImg, 10)
 local BodyTitle = Instance.new("TextLabel"); BodyTitle.Size = UDim2.new(1,-110,0,42); BodyTitle.Position = UDim2.fromOffset(100,12); BodyTitle.BackgroundTransparency = 1; BodyTitle.Text = "Body Parts"; BodyTitle.TextColor3 = CurTheme.Text; BodyTitle.Font = Enum.Font.GothamBold; BodyTitle.TextSize = 12; BodyTitle.TextXAlignment = Enum.TextXAlignment.Left; BodyTitle.ZIndex = 861; BodyTitle.Parent = BodyModal
-local BodyAllBtn = select(1, MakeButton(BodyModal, { Size = UDim2.fromOffset(124,30), Position = UDim2.fromOffset(100,60), BackgroundColor3 = CurTheme.Accent, Text = "Equip Bundle", ZIndex = 861 }))
-local BodyCloseBtn = select(1, MakeButton(BodyModal, { Size = UDim2.fromOffset(76,30), Position = UDim2.fromOffset(232,60), BackgroundColor3 = Color3.fromRGB(185,58,58), Text = "Close", ZIndex = 861 }))
+local BodyAllBtn = select(1, MakeButton(BodyModal, { Size = UDim2.fromOffset(124,30), Position = UDim2.fromOffset(100,60), BackgroundColor3 = CurTheme.Accent, Text = T("equip_bundle"), ZIndex = 861 }))
+local BodyCloseBtn = select(1, MakeButton(BodyModal, { Size = UDim2.fromOffset(76,30), Position = UDim2.fromOffset(232,60), BackgroundColor3 = Color3.fromRGB(185,58,58), Text = T("close"), ZIndex = 861 }))
 local BodyList = Instance.new("ScrollingFrame"); BodyList.Size = UDim2.new(1,-24,1,-112); BodyList.Position = UDim2.fromOffset(12,100); BodyList.BackgroundColor3 = CurTheme.Bg; BodyList.ScrollBarThickness = 5; BodyList.ZIndex = 861; BodyList.Parent = BodyModal; AddCorner(BodyList, 8)
+local BodyPad = Instance.new("UIPadding", BodyList); BodyPad.PaddingTop = UDim.new(0,6); BodyPad.PaddingBottom = UDim.new(0,12); BodyPad.PaddingLeft = UDim.new(0,6); BodyPad.PaddingRight = UDim.new(0,6)
 local BodyLayout = Instance.new("UIListLayout", BodyList); BodyLayout.Padding = UDim.new(0,6)
-local RefreshBodyList = SetupScroll(BodyList, BodyLayout, "Y", 90)
+local RefreshBodyList = SetupScroll(BodyList, BodyLayout, "Y", 40)
 
 local CurrentTab, CurrentSubKw = "Featured", ""
 local MinPrice, MaxPrice = nil, nil
 local Session, Loading, LoadedCount = 0, false, 0
-local ScrollCooldown, SyncEnabled = 0.35, true
+local ScrollCooldown, SyncEnabled, AntiAfkEnabled, FpsBoostEnabled = 0.35, true, true, false
 local LastScroll = 0
 local LastAnimPack, LastBodyPack, SelectedItem = nil, nil, nil
 local Seen, AssetIds, AnimBackup, EmoteTracks = {}, {}, {}, {}
@@ -319,21 +362,39 @@ local function RefreshHighlight()
 	end
 end
 
+local function ApplyLangLabels()
+	LangBtn.Text = Lang
+	StopBtn.Text = T("stop"); StripBtn.Text = T("strip")
+	SyncBtn.Text = SyncEnabled and T("sync_on") or T("sync_off")
+	SearchBox.PlaceholderText = T("search"); MinPriceBox.PlaceholderText = T("min"); MaxPriceBox.PlaceholderText = T("max")
+	FilterBtn.Text = T("filter"); ClearPriceBtn.Text = T("clear"); ApplyBtn.Text = T("force")
+	InspEquipBtn.Text = T("equip_apply"); InspPartsBtn.Text = T("body_parts")
+	if not SelectedItem then InspMeta.Text = T("insp_idle") end
+	CfgTitle.Text = T("cfg_title"); SaveCfgBtn.Text = T("apply"); AutoCfgBtn.Text = T("auto_mob"); CloseCfgBtn.Text = T("close")
+	FpsBtn.Text = FpsBoostEnabled and T("fps_on") or T("fps_off")
+	AfkBtn.Text = AntiAfkEnabled and T("afk_on") or T("afk_off")
+	BodyAllBtn.Text = T("equip_bundle"); BodyCloseBtn.Text = T("close")
+end
+
 local function ApplyTheme(t)
 	CurTheme = t
-	Shop.BackgroundColor3 = t.Bg; ShopStroke.Color = t.Stroke
+	local seq = ColorSequence.new({ ColorSequenceKeypoint.new(0, t.Accent), ColorSequenceKeypoint.new(0.5, t.Accent2), ColorSequenceKeypoint.new(1, t.Accent) })
+	Shop.BackgroundColor3 = t.Bg; ShopStroke.Color = t.Stroke; ShopStrokeGrad.Color = seq
 	ShopGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, t.Bg), ColorSequenceKeypoint.new(0.5, t.Top), ColorSequenceKeypoint.new(1, t.Bg) })
-	Top.BackgroundColor3 = t.Top; SideCats.BackgroundColor3 = t.Top; Inspector.BackgroundColor3 = t.Top; InspStroke.Color = t.Stroke
-	InspImg.BackgroundColor3 = t.Chip; InspName.TextColor3 = t.Text; InspMeta.TextColor3 = t.Sub; InspEquipBtn.BackgroundColor3 = t.Accent; InspPartsBtn.BackgroundColor3 = t.Chip; InspPartsBtn.TextColor3 = t.Text
+	Top.BackgroundColor3 = t.Top; TopLine.BackgroundColor3 = t.Accent
+	SideCats.BackgroundColor3 = t.Top; SideStroke.Color = t.Stroke
+	Inspector.BackgroundColor3 = t.Top; InspStroke.Color = t.Stroke
+	TopAvt.BackgroundColor3 = t.Chip; InspImg.BackgroundColor3 = t.Chip; InspName.TextColor3 = t.Text; InspMeta.TextColor3 = t.Sub; InspEquipBtn.BackgroundColor3 = t.Accent; InspPartsBtn.BackgroundColor3 = t.Chip; InspPartsBtn.TextColor3 = t.Text
 	Grid.ScrollBarImageColor3 = t.Accent; SideCats.ScrollBarImageColor3 = t.Accent; SubBar.ScrollBarImageColor3 = t.Accent
 	StatusLbl.TextColor3 = t.Text
-	AvtStroke.Color = t.Accent; AvtBadge.Text = t.Icon; AvtBadge.BackgroundColor3 = t.Top; AvtBadge.TextColor3 = t.Text
+	AvtStroke.Color = t.Accent; AvtGrad.Color = seq; AvtBadge.Text = t.Icon; AvtBadge.BackgroundColor3 = t.Top; AvtBadge.TextColor3 = t.Text
 	ThemeBtn.Text = t.Label; ThemeBtn.BackgroundColor3 = t.Chip; ThemeBtn.TextColor3 = t.Text
 	FilterBtn.BackgroundColor3 = t.Accent; CloseShopBtn.BackgroundColor3 = t.Accent
 	for _, tb in ipairs({ SearchBox, MinPriceBox, MaxPriceBox }) do tb.BackgroundColor3 = t.Chip; tb.TextColor3 = t.Text; tb.PlaceholderColor3 = t.Sub end
 	IntroStroke.Color = t.Accent; LoadBar.BackgroundColor3 = t.Accent; IntroSub.TextColor3 = t.Sub
 	CfgModal.BackgroundColor3 = t.Top; CfgStroke.Color = t.Accent; CfgTitle.TextColor3 = t.Text; WBox.BackgroundColor3 = t.Chip; WBox.TextColor3 = t.Text; HBox.BackgroundColor3 = t.Chip; HBox.TextColor3 = t.Text; SaveCfgBtn.BackgroundColor3 = t.Accent
 	BodyModal.BackgroundColor3 = t.Top; BodyStroke.Color = t.Accent; BodyImg.BackgroundColor3 = t.Chip; BodyTitle.TextColor3 = t.Text; BodyAllBtn.BackgroundColor3 = t.Accent; BodyList.BackgroundColor3 = t.Bg; BodyList.ScrollBarImageColor3 = t.Accent
+	ApplyLangLabels()
 	RefreshHighlight()
 	StatusLbl.Text = string.format("lnq | catalog • %s", t.Label)
 end
@@ -342,7 +403,11 @@ local fxPhase = 0
 RunService.RenderStepped:Connect(function(dt)
 	fxPhase += dt * (CurTheme.Fx == "bolt" and 3.4 or 1.4)
 	if IntroScreen.Visible then IntroGrad.Rotation = (fxPhase * 45) % 360 end
-	if Shop.Visible then ShopGrad.Rotation = (fxPhase * 28) % 360 end
+	AvtGrad.Rotation = (fxPhase * 55) % 360
+	if Shop.Visible then
+		ShopGrad.Rotation = (fxPhase * 28) % 360
+		ShopStrokeGrad.Rotation = (fxPhase * 62) % 360
+	end
 end)
 
 local function ApplyAutoMobileScale(customW, customH)
@@ -352,7 +417,7 @@ local function ApplyAutoMobileScale(customW, customH)
 	Shop.Size = UDim2.fromOffset(w, h)
 	local fit = math.min((vp.X * 0.95) / math.max(1, w), (vp.Y * 0.90) / math.max(1, h), 1.0)
 	ShopScale.Scale = math.clamp(fit, 0.25, 1.25)
-	task.defer(function() RefreshGrid(); RefreshSide(); RefreshSub() end)
+	task.defer(function() RefreshGrid(); RefreshSide(); RefreshSub(); RefreshInsp() end)
 end
 
 local function SetShopVisible(open)
@@ -360,8 +425,8 @@ local function SetShopVisible(open)
 		ApplyAutoMobileScale(WBox.Text, HBox.Text)
 		Shop.Visible = true
 		local targetScale = ShopScale.Scale
-		ShopScale.Scale = math.max(0.1, targetScale * 0.88)
-		pcall(function() TweenService:Create(ShopScale, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = targetScale }):Play() end)
+		ShopScale.Scale = math.max(0.1, targetScale * 0.86)
+		pcall(function() TweenService:Create(ShopScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = targetScale }):Play() end)
 	else
 		Shop.Visible = false; CfgModal.Visible = false; BodyModal.Visible = false
 	end
@@ -386,9 +451,15 @@ local function bindDragSmooth(frame, handle, getScale)
 		local dx = (cur.X - startPos.X) / scale; local dy = (cur.Y - startPos.Y) / scale
 		local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280,720)
 		local fw = frame.Size.X.Offset * scale; local fh = frame.Size.Y.Offset * scale
-		local minX = -vp.X * 0.5 + fw * 0.5; local maxX = vp.X * 0.5 - fw * 0.5
-		local minY = -vp.Y * 0.5 + fh * 0.5; local maxY = vp.Y * 0.5 - fh * 0.5
-		frame.Position = UDim2.new(0.5, math.clamp(originOffset.X + dx, minX, math.max(minX, maxX)), 0.5, math.clamp(originOffset.Y + dy, minY, math.max(minY, maxY)))
+		if frame.AnchorPoint.X == 0 then
+			local maxX = math.max(0, vp.X - fw)
+			local maxY = math.max(0, vp.Y - fh)
+			frame.Position = UDim2.fromOffset(math.clamp(originOffset.X + dx, 0, maxX), math.clamp(originOffset.Y + dy, 0, maxY))
+		else
+			local minX = -vp.X * 0.5 + fw * 0.5; local maxX = vp.X * 0.5 - fw * 0.5
+			local minY = -vp.Y * 0.5 + fh * 0.5; local maxY = vp.Y * 0.5 - fh * 0.5
+			frame.Position = UDim2.new(0.5, math.clamp(originOffset.X + dx, minX, math.max(minX, maxX)), 0.5, math.clamp(originOffset.Y + dy, minY, math.max(minY, maxY)))
+		end
 	end)
 	UserInputService.InputEnded:Connect(function(inp)
 		if inp == activeInput then
@@ -413,12 +484,29 @@ local function GetCharHum()
 	if not c or not h or h.Health <= 0 then return nil, nil end
 	return c, h
 end
-local function BindThumb(img, id, isBundle)
+
+local ThumbToken = setmetatable({}, { __mode = "k" })
+local function BindThumb(img, id, isBundle, isAvatar)
+	local token = (ThumbToken[img] or 0) + 1
+	ThumbToken[img] = token
 	local n = tonumber(id) or 0
 	if n <= 0 then img.Image = AvatarUrl(LocalPlayer.UserId, 150); return end
+	if isAvatar then img.Image = AvatarUrl(n, 150); return end
 	local primary = isBundle and "BundleThumbnail" or "Asset"
+	local fallback = isBundle and "Asset" or "BundleThumbnail"
 	img.Image = string.format("rbxthumb://type=%s&id=%d&w=420&h=420", primary, n)
+	task.delay(1.8, function()
+		if ThumbToken[img] ~= token or not img.Parent then return end
+		if img.ImageRectSize == Vector2.zero then
+			img.Image = string.format("rbxthumb://type=%s&id=%d&w=420&h=420", fallback, n)
+			task.delay(1.8, function()
+				if ThumbToken[img] ~= token or not img.Parent then return end
+				if img.ImageRectSize == Vector2.zero then img.Image = AvatarUrl(LocalPlayer.UserId, 150) end
+			end)
+		end
+	end)
 end
+
 local function LoadObjects(id)
 	id = tonumber(id); if not id or id <= 0 then return nil end
 	if AssetCache[id] then return AssetCache[id] end
@@ -574,17 +662,17 @@ local function OpenBodyModal(pack)
 	if BodyConn then BodyConn:Disconnect(); BodyConn = nil end
 	for _, ch in ipairs(BodyList:GetChildren()) do if ch:IsA("Frame") then ch:Destroy() end end
 	BodyTitle.Text = string.format("%s • #%d", pack.Name, tonumber(pack.BundleId or pack.Id) or 0)
-	BindThumb(BodyImg, pack.ThumbId or pack.Id, true)
+	BindThumb(BodyImg, pack.ThumbId or pack.Id, true, false)
 	BodyModal.Visible = true
 	local parts = ResolveBodyParts(pack)
-	BodyConn = BodyAllBtn.MouseButton1Click:Connect(function() StatusLbl.Text = (ApplyBodyPack(pack, nil) and "Force Equipped: " or "Blocked: ") .. pack.Name end)
+	BodyConn = BodyAllBtn.MouseButton1Click:Connect(function() StatusLbl.Text = (ApplyBodyPack(pack, nil) and T("equipped") or T("err")) .. pack.Name end)
 	for _, slot in ipairs(BodySlots) do
 		local pid = tonumber(parts[slot]) or 0
 		local row = Instance.new("Frame"); row.Size = UDim2.new(1,-8,0,34); row.BackgroundColor3 = CurTheme.Card; row.ZIndex = 862; row.Parent = BodyList; AddCorner(row, 7)
 		local l = Instance.new("TextLabel"); l.Size = UDim2.new(1,-168,1,0); l.Position = UDim2.fromOffset(8,0); l.BackgroundTransparency = 1; l.Text = string.format("%s • #%d", slot, pid); l.TextColor3 = CurTheme.Text; l.Font = Enum.Font.GothamBold; l.TextSize = 10; l.TextXAlignment = Enum.TextXAlignment.Left; l.ZIndex = 863; l.Parent = row
 		local b = select(1, MakeButton(row, { Size = UDim2.fromOffset(74,24), Position = UDim2.new(1,-158,0.5,-12), BackgroundColor3 = CurTheme.Accent, Text = "Equip", ZIndex = 863, Corner = 6 }))
 		local clr = select(1, MakeButton(row, { Size = UDim2.fromOffset(72,24), Position = UDim2.new(1,-80,0.5,-12), BackgroundColor3 = Color3.fromRGB(130,52,60), Text = "Remove", ZIndex = 863, Corner = 6 }))
-		b.MouseButton1Click:Connect(function() StatusLbl.Text = (ApplyBodyPack(pack, slot) and "Applied " or "Failed ") .. slot end)
+		b.MouseButton1Click:Connect(function() StatusLbl.Text = (ApplyBodyPack(pack, slot) and T("equipped") or T("err")) .. slot end)
 		clr.MouseButton1Click:Connect(function()
 			if LastBodyPack and LastBodyPack.Slot == slot then LastBodyPack = nil end
 			local char, hum = GetCharHum()
@@ -601,7 +689,7 @@ local function OpenBodyModal(pack)
 				local okD, desc = pcall(function() return hum:GetAppliedDescription() end)
 				if okD and desc then pcall(function() desc[slot] = 0; hum:ApplyDescription(desc) end) end
 			end
-			StatusLbl.Text = "Removed " .. slot
+			StatusLbl.Text = T("removed_slot") .. slot
 		end)
 	end
 	RefreshBodyList()
@@ -667,19 +755,32 @@ local function SetInspectorItem(item)
 	if not item then
 		InspImg.Image = AvatarUrl(LocalPlayer.UserId, 150)
 		InspName.Text = "lnq Inspector"
-		InspMeta.Text = "14 Roblox Anims • 2 Bodies"
+		InspMeta.Text = T("insp_idle")
+		RefreshInsp()
 		return
 	end
 	local isBundle = (item.ThumbBundle == true) or (item.ItemType == "Bundle")
-	BindThumb(InspImg, item.ThumbId or item.Id, isBundle)
+	BindThumb(InspImg, item.ThumbId or item.Id, isBundle, item.ThumbAvatar == true)
 	InspName.Text = tostring(item.Name or ("ID " .. tostring(item.Id)))
-	InspMeta.Text = string.format("%s • #%s\n%s", tostring(item.Kind or "Item"), tostring(item.Id or 0), tostring(item.Cluster or "catalog"))
+	local priceStr = (item.Price == nil) and "?" or ((tonumber(item.Price) == 0) and "FREE" or ("R$ " .. tostring(item.Price)))
+	local favKey = NormalizeFavKey(item)
+	local favState = FavItems[favKey] and "★ Saved" or "☆"
+	local extra = item.SlotsInfo and ("\nSlots: " .. tostring(item.SlotsInfo)) or ""
+	InspMeta.Text = string.format("ID: #%s\nKind: %s (%s)\nPrice: %s • %s\nCat: %s%s",
+		tostring(item.Id or 0), tostring(item.Kind or "Item"), tostring(item.ItemType or "Asset"),
+		priceStr, favState, tostring(item.Cluster or CurrentTab), extra)
+	RefreshInsp()
 end
 
 local function EquipItem(item)
 	if not item then return false end
 	local id = tonumber(item.Id) or 0
 	if item.Kind == "WornRemove" and item.Ref then pcall(function() AssetIds[item.Ref] = nil; item.Ref:Destroy() end); BroadcastPeer(); return true end
+	if item.Kind == "SyncOutfit" and type(item.OutfitIds) == "table" then
+		local okAny = false
+		for _, aid in ipairs(item.OutfitIds) do if ApplyAssetId(aid, true) then okAny = true end end
+		BroadcastPeer(); return okAny
+	end
 	if item.Kind == "BodyParts" then local ok = ApplyBodyPack(item, nil); OpenBodyModal(item); return ok
 	elseif item.Kind == "Animation" then return ApplyAnimPack(item)
 	else return ApplyAssetId(id) end
@@ -687,16 +788,17 @@ end
 
 InspEquipBtn.MouseButton1Click:Connect(function()
 	if not SelectedItem then return end
-	StatusLbl.Text = (EquipItem(SelectedItem) and "Equipped: " or "Error: ") .. tostring(SelectedItem.Name)
+	StatusLbl.Text = (EquipItem(SelectedItem) and T("equipped") or T("err")) .. tostring(SelectedItem.Name)
 end)
 InspPartsBtn.MouseButton1Click:Connect(function()
 	if SelectedItem and SelectedItem.Kind == "BodyParts" then OpenBodyModal(SelectedItem)
-	else StatusLbl.Text = "Select Korblox or Headless for Parts" end
+	else StatusLbl.Text = T("select_body") end
 end)
 
 local function PassPrice(p)
 	if MinPrice == nil and MaxPrice == nil then return true end
-	local n = tonumber(p); if n == nil then return false end
+	local n = tonumber(p)
+	if n == nil then return (MinPrice == 0 and MaxPrice == 0) end
 	return (not MinPrice or n >= MinPrice) and (not MaxPrice or n <= MaxPrice)
 end
 local function ClearGrid()
@@ -714,13 +816,18 @@ local function AddCard(item)
 
 	local isBundle = (item.ThumbBundle == true) or (item.ItemType == "Bundle")
 	local card = Instance.new("Frame"); card.BackgroundColor3 = CurTheme.Card; card.BorderSizePixel = 0; card.ClipsDescendants = true; card.ZIndex = 512; card.Parent = Grid; AddCorner(card, 10)
-	local cardStroke = Instance.new("UIStroke", card); cardStroke.Color = CurTheme.Stroke; cardStroke.Thickness = 0.7; cardStroke.Transparency = 0.65
-	local img = Instance.new("ImageButton"); img.Size = UDim2.new(1,-10,0,84); img.Position = UDim2.fromOffset(5,5); img.BackgroundColor3 = CurTheme.Chip; img.ScaleType = Enum.ScaleType.Fit; img.ClipsDescendants = true; img.ZIndex = 513; img.Parent = card; AddCorner(img, 8); BindThumb(img, item.ThumbId or id, isBundle)
-	img.MouseButton1Click:Connect(function() SetInspectorItem(item) end)
+	local cardStroke = Instance.new("UIStroke", card); cardStroke.Color = CurTheme.Stroke; cardStroke.Thickness = 0.9; cardStroke.Transparency = 0.55
+	local img = Instance.new("ImageButton"); img.Size = UDim2.new(1,-10,0,84); img.Position = UDim2.fromOffset(5,5); img.BackgroundColor3 = CurTheme.Chip; img.ScaleType = Enum.ScaleType.Fit; img.ClipsDescendants = true; img.ZIndex = 513; img.Parent = card; AddCorner(img, 8)
+	BindThumb(img, item.ThumbId or id, isBundle, item.ThumbAvatar == true)
+	img.MouseButton1Click:Connect(function()
+		SetInspectorItem(item)
+		pcall(function() TweenService:Create(cardStroke, TweenInfo.new(0.18), { Color = CurTheme.Accent2, Transparency = 0.05, Thickness = 1.6 }):Play() end)
+	end)
 
-	local kindTag = (item.Kind == "BodyParts") and "BODY" or ((item.Kind == "Animation") and "ANIM" or "ITEM")
-	local pLbl = Instance.new("TextLabel"); pLbl.Size = UDim2.new(1,-10,0,15); pLbl.Position = UDim2.fromOffset(5,91); pLbl.BackgroundTransparency = 1; pLbl.Text = string.format("%s • #%d", kindTag, id); pLbl.TextColor3 = CurTheme.Sub; pLbl.Font = Enum.Font.GothamBold; pLbl.TextSize = 9; pLbl.TextXAlignment = Enum.TextXAlignment.Left; pLbl.ZIndex = 513; pLbl.Parent = card
-	local nLbl = Instance.new("TextLabel"); nLbl.Size = UDim2.new(1,-8,0,32); nLbl.Position = UDim2.fromOffset(4,107); nLbl.BackgroundTransparency = 1; nLbl.Text = tostring(item.Name or ("ID " .. id)); nLbl.TextColor3 = CurTheme.Text; nLbl.Font = Enum.Font.GothamSemibold; nLbl.TextSize = 9; nLbl.TextWrapped = true; nLbl.ZIndex = 513; nLbl.Parent = card
+	local kindTag = (item.Kind == "BodyParts") and "BODY" or ((item.Kind == "Animation") and "ANIM" or ((item.Kind == "SyncOutfit") and "SYNC" or "ITEM"))
+	local priceTag = (item.Price == nil) and "" or ((tonumber(item.Price) == 0) and " • FREE" or (" • R$" .. tostring(item.Price)))
+	local pLbl = Instance.new("TextLabel"); pLbl.Size = UDim2.new(1,-10,0,15); pLbl.Position = UDim2.fromOffset(5,91); pLbl.BackgroundTransparency = 1; pLbl.Text = string.format("%s • #%d%s", kindTag, id, priceTag); pLbl.TextColor3 = CurTheme.Sub; pLbl.Font = Enum.Font.GothamBold; pLbl.TextSize = 8; pLbl.TextTruncate = Enum.TextTruncate.AtEnd; pLbl.TextXAlignment = Enum.TextXAlignment.Left; pLbl.ZIndex = 513; pLbl.Parent = card
+	local nLbl = Instance.new("TextLabel"); nLbl.Size = UDim2.new(1,-8,0,38); nLbl.Position = UDim2.fromOffset(4,107); nLbl.BackgroundTransparency = 1; nLbl.Text = tostring(item.Name or ("ID " .. id)); nLbl.TextColor3 = CurTheme.Text; nLbl.Font = Enum.Font.GothamSemibold; nLbl.TextSize = 9; nLbl.TextWrapped = true; nLbl.ZIndex = 513; nLbl.Parent = card
 	local wear = select(1, MakeButton(card, {
 		Size = UDim2.new(0.72,-7,0,24), Position = UDim2.new(0,5,1,-29), BackgroundColor3 = CurTheme.Accent,
 		Text = (item.Kind == "WornRemove") and "Remove" or ((item.Kind == "BodyParts") and "Equip" or ((item.Kind == "Animation") and "Apply" or "Wear")),
@@ -735,12 +842,13 @@ local function AddCard(item)
 	fav.MouseButton1Click:Connect(function()
 		if id <= 0 then return end
 		if FavItems[favKey] then FavItems[favKey] = nil; fav.Text = "☆"; fav.BackgroundColor3 = CurTheme.Chip
-		else FavItems[favKey] = { Key = favKey, Id = id, BundleId = item.BundleId, ThumbId = item.ThumbId or id, ThumbBundle = isBundle, Name = item.Name, ItemType = item.ItemType, Kind = item.Kind, Price = item.Price, Map = item.Map, FallbackParts = item.FallbackParts }; fav.Text = "★"; fav.BackgroundColor3 = Color3.fromRGB(215,165,35) end
+		else FavItems[favKey] = { Key = favKey, Id = id, BundleId = item.BundleId, ThumbId = item.ThumbId or id, ThumbBundle = isBundle, Name = item.Name, ItemType = item.ItemType, Kind = item.Kind, Price = item.Price, Map = item.Map, FallbackParts = item.FallbackParts, SlotsInfo = item.SlotsInfo }; fav.Text = "★"; fav.BackgroundColor3 = Color3.fromRGB(215,165,35) end
 		SaveFavFile(FavItems)
+		if SelectedItem == item then SetInspectorItem(item) end
 	end)
 	wear.MouseButton1Click:Connect(function()
 		SetInspectorItem(item)
-		StatusLbl.Text = (EquipItem(item) and "Equipped: " or "Error: ") .. tostring(item.Name)
+		StatusLbl.Text = (EquipItem(item) and T("equipped") or T("err")) .. tostring(item.Name)
 	end)
 	RefreshGrid()
 end
@@ -786,38 +894,41 @@ local function ConsumeCatalogBatch(mySession, maxPages)
 	local cat = CatByKey[ActiveCatKey] or CatByKey.Featured
 	local pagesProcessed, hasMore = 0, true
 
-	while pagesProcessed < (maxPages or 1) and mySession == Session do
-		if not ActivePages then
-			local nextTerm = table.remove(SearchQueue, 1)
-			if not nextTerm then hasMore = false; break end
-			if not OpenNextSearchPages(ActiveCatKey, nextTerm) then continue end
-		end
-		local okP, page = pcall(function() return ActivePages:GetCurrentPage() end)
-		local added = 0
-		if okP and type(page) == "table" then
-			for _, e in ipairs(page) do
-				if mySession ~= Session then break end
-				local itType = tostring(e.ItemType or "Asset")
-				local kind = (itType == "Bundle") and "Bundle" or "Asset"
-				local nameStr = tostring(e.Name or "")
-				if CurrentSubKw == "" or nameStr:lower():find(CurrentSubKw:lower(), 1, true) then
-					local before = LoadedCount
-					AddCard({ Id = e.Id, ThumbId = e.Id, ThumbBundle = (itType == "Bundle"), Name = nameStr, ItemType = itType, Kind = kind, Price = tonumber(e.Price or e.LowestPrice) })
-					if LoadedCount > before then added += 1 end
+	local okRun = pcall(function()
+		while pagesProcessed < (maxPages or 1) and mySession == Session do
+			if not ActivePages then
+				local nextTerm = table.remove(SearchQueue, 1)
+				if not nextTerm then hasMore = false; break end
+				if not OpenNextSearchPages(ActiveCatKey, nextTerm) then continue end
+			end
+			local okP, page = pcall(function() return ActivePages:GetCurrentPage() end)
+			local added = 0
+			if okP and type(page) == "table" then
+				for _, e in ipairs(page) do
+					if mySession ~= Session then break end
+					local itType = tostring(e.ItemType or "Asset")
+					local kind = (itType == "Bundle") and "Bundle" or "Asset"
+					local nameStr = tostring(e.Name or "")
+					if CurrentSubKw == "" or nameStr:lower():find(CurrentSubKw:lower(), 1, true) then
+						local before = LoadedCount
+						AddCard({ Id = e.Id, ThumbId = e.Id, ThumbBundle = (itType == "Bundle"), Name = nameStr, ItemType = itType, Kind = kind, Price = tonumber(e.Price or e.LowestPrice), Cluster = cat.Key })
+						if LoadedCount > before then added += 1 end
+					end
 				end
 			end
+			local finished = false; pcall(function() finished = ActivePages.IsFinished == true end)
+			if finished then ActivePages = nil
+			else
+				local okAdv = pcall(function() ActivePages:AdvanceToNextPageAsync() end)
+				if not okAdv or added == 0 then ActiveEmptyRetries += 1; if ActiveEmptyRetries >= 3 then ActivePages = nil end
+				else ActiveEmptyRetries = 0 end
+			end
+			pagesProcessed += 1
+			if pagesProcessed < (maxPages or 1) then task.wait(0.35) end
 		end
-		local finished = false; pcall(function() finished = ActivePages.IsFinished == true end)
-		if finished then ActivePages = nil
-		else
-			local okAdv = pcall(function() ActivePages:AdvanceToNextPageAsync() end)
-			if not okAdv or added == 0 then ActiveEmptyRetries += 1; if ActiveEmptyRetries >= 3 then ActivePages = nil end
-			else ActiveEmptyRetries = 0 end
-		end
-		pagesProcessed += 1
-		if pagesProcessed < (maxPages or 1) then task.wait(0.35) end
-	end
+	end)
 
+	if not okRun then ActivePages = nil end
 	if not ActivePages and #SearchQueue == 0 then hasMore = false end
 	StatusLbl.Text = string.format("%s • %d%s", cat.Label, LoadedCount, hasMore and " (scroll)" or "")
 	Loading = false
@@ -842,7 +953,7 @@ LoadTab = function(catKey, kw)
 					local isAcc = ch:IsA("Accessory")
 					local isCloth = ch:IsA("Shirt") or ch:IsA("Pants") or ch:IsA("ShirtGraphic")
 					if CurrentSubKw == "" or (CurrentSubKw == "acc" and isAcc) or (CurrentSubKw == "cloth" and isCloth) then
-						AddCard({ Id = ch:GetAttribute("CatalogAssetId") or AssetIds[ch] or 0, Name = ch.Name, Kind = "WornRemove", Ref = ch })
+						AddCard({ Id = ch:GetAttribute("CatalogAssetId") or AssetIds[ch] or 0, Name = ch.Name, Kind = "WornRemove", Ref = ch, Cluster = ch.ClassName })
 					end
 				end
 			end
@@ -861,7 +972,11 @@ LoadTab = function(catKey, kw)
 		for _, plr in ipairs(Players:GetPlayers()) do
 			if plr ~= LocalPlayer then
 				local out = tostring(plr:GetAttribute("lnqOutfitIds") or "")
-				if out ~= "" then AddCard({ Id = plr.UserId, Name = plr.DisplayName .. " (Sync)", Kind = "Asset" }) end
+				if out ~= "" then
+					local parsed = {}
+					for num in out:gmatch("%d+") do table.insert(parsed, tonumber(num)) end
+					AddCard({ Id = plr.UserId, ThumbId = plr.UserId, ThumbAvatar = true, Name = plr.DisplayName .. " (Sync)", Kind = "SyncOutfit", OutfitIds = parsed, SlotsInfo = table.concat(parsed, ",") })
+				end
 			end
 		end
 		StatusLbl.Text = "Server Sync • " .. LoadedCount; return
@@ -889,7 +1004,16 @@ LoadTab = function(catKey, kw)
 		StatusLbl.Text = "Featured • " .. LoadedCount; return
 	end
 
-	table.insert(SearchQueue, (kw ~= "") and kw or CurrentSubKw)
+	if kw ~= "" then
+		table.insert(SearchQueue, kw)
+	elseif CurrentSubKw ~= "" then
+		table.insert(SearchQueue, CurrentSubKw)
+	else
+		table.insert(SearchQueue, "")
+		for _, pair in ipairs(cat.Sub or {}) do
+			if pair[2] ~= "" and pair[2] ~= "clear_fav" then table.insert(SearchQueue, pair[2]) end
+		end
+	end
 	task.delay(0.2, function() if mySession == Session then ConsumeCatalogBatch(mySession, 2) end end)
 end
 
@@ -915,13 +1039,59 @@ local function applyPrice() MinPrice = tonumber(MinPriceBox.Text); MaxPrice = to
 FilterBtn.MouseButton1Click:Connect(applyPrice)
 FreeBtn.MouseButton1Click:Connect(function() MinPriceBox.Text = "0"; MaxPriceBox.Text = "0"; applyPrice() end)
 ClearPriceBtn.MouseButton1Click:Connect(function() MinPriceBox.Text = ""; MaxPriceBox.Text = ""; MinPrice, MaxPrice = nil, nil; LoadTab(CurrentTab, SearchBox.Text) end)
+LangBtn.MouseButton1Click:Connect(function() Lang = (Lang == "VI") and "EN" or "VI"; ApplyLangLabels() end)
 CfgBtn.MouseButton1Click:Connect(function() CfgModal.Visible = not CfgModal.Visible end)
 SaveCfgBtn.MouseButton1Click:Connect(function() ApplyAutoMobileScale(WBox.Text, HBox.Text); StatusLbl.Text = string.format("Size: %sx%s", WBox.Text, HBox.Text) end)
 AutoCfgBtn.MouseButton1Click:Connect(function() WBox.Text = "780"; HBox.Text = "460"; ApplyAutoMobileScale(780, 460); StatusLbl.Text = "Auto Mobile ON" end)
 CloseCfgBtn.MouseButton1Click:Connect(function() CfgModal.Visible = false end)
 CloseShopBtn.MouseButton1Click:Connect(function() SetShopVisible(false) end)
-SyncBtn.MouseButton1Click:Connect(function() SyncEnabled = not SyncEnabled; SyncBtn.Text = SyncEnabled and "Sync" or "Off"; if SyncEnabled then BroadcastPeer() end end)
+SyncBtn.MouseButton1Click:Connect(function() SyncEnabled = not SyncEnabled; SyncBtn.Text = SyncEnabled and T("sync_on") or T("sync_off"); if SyncEnabled then BroadcastPeer() end end)
+
+local function SetMonthThemeByKey(key)
+	for i, t in ipairs(MonthThemes) do
+		if t.Key == key then ThemeIdx = i; ApplyTheme(t); LoadTab(CurrentTab, SearchBox.Text); return end
+	end
+end
+TetBtn.MouseButton1Click:Connect(function() SetMonthThemeByKey("M02") end)
+HallBtn.MouseButton1Click:Connect(function() SetMonthThemeByKey("M10") end)
+NoelBtn.MouseButton1Click:Connect(function() SetMonthThemeByKey("M12") end)
 ThemeBtn.MouseButton1Click:Connect(function() ThemeIdx = (ThemeIdx % #MonthThemes) + 1; ApplyTheme(MonthThemes[ThemeIdx]); LoadTab(CurrentTab, SearchBox.Text) end)
+
+-- FPS Boost & Anti-AFK
+local SavedMaterials = {}
+FpsBtn.MouseButton1Click:Connect(function()
+	FpsBoostEnabled = not FpsBoostEnabled
+	pcall(function()
+		Lighting.GlobalShadows = not FpsBoostEnabled
+		if FpsBoostEnabled then
+			for _, d in ipairs(workspace:GetDescendants()) do
+				if d:IsA("BasePart") and not SavedMaterials[d] then
+					SavedMaterials[d] = d.Material
+					d.Material = Enum.Material.SmoothPlastic
+				elseif d:IsA("ParticleEmitter") or d:IsA("Trail") then
+					d.Enabled = false
+				end
+			end
+		else
+			for part, mat in pairs(SavedMaterials) do
+				if part and part.Parent then part.Material = mat end
+			end
+			table.clear(SavedMaterials)
+		end
+	end)
+	FpsBtn.BackgroundColor3 = FpsBoostEnabled and Color3.fromRGB(36,130,82) or Color3.fromRGB(55,65,88)
+	ApplyLangLabels()
+end)
+
+AfkBtn.MouseButton1Click:Connect(function()
+	AntiAfkEnabled = not AntiAfkEnabled
+	AfkBtn.BackgroundColor3 = AntiAfkEnabled and Color3.fromRGB(36,130,82) or Color3.fromRGB(55,65,88)
+	ApplyLangLabels()
+end)
+LocalPlayer.Idled:Connect(function()
+	if not AntiAfkEnabled then return end
+	pcall(function() VirtualUser:CaptureController(); VirtualUser:ClickButton2(Vector2.new()) end)
+end)
 
 local function stopAllAnim()
 	LastAnimPack = nil
@@ -931,7 +1101,7 @@ local function stopAllAnim()
 		for k, v in pairs(AnimBackup) do local f = a:FindFirstChild(k); if f then for n, id in pairs(v) do local an = f:FindFirstChild(n); if an and an:IsA("Animation") then an.AnimationId = id end end end end
 		pcall(function() a.Disabled = true; task.wait(0.05); a.Disabled = false end)
 	end
-	StatusLbl.Text = "Anim stopped."
+	StatusLbl.Text = T("anim_stopped")
 end
 StopBtn.MouseButton1Click:Connect(stopAllAnim)
 
@@ -943,7 +1113,7 @@ local function stripAll()
 			if part:IsA("BasePart") then part.Transparency = 0; pcall(function() part.LocalTransparencyModifier = 0 end) end
 		end
 	end
-	BroadcastPeer(); StatusLbl.Text = "Stripped."
+	BroadcastPeer(); StatusLbl.Text = T("stripped")
 end
 StripBtn.MouseButton1Click:Connect(stripAll)
 
@@ -951,10 +1121,9 @@ ApplyBtn.MouseButton1Click:Connect(function()
 	local ids = {}; for s in tostring(SearchBox.Text or ""):gmatch("%d+") do table.insert(ids, tonumber(s)) end
 	if #ids == 0 then LoadTab(CurrentTab, SearchBox.Text); return end
 	for _, id in ipairs(ids) do ApplyAssetId(id) end
-	StatusLbl.Text = "Forced ID: " .. table.concat(ids, ",")
+	StatusLbl.Text = T("forced") .. table.concat(ids, ",")
 end)
 SearchBox.FocusLost:Connect(function(enter) if enter then LoadTab(CurrentTab, SearchBox.Text) end end)
-LocalPlayer.Idled:Connect(function() pcall(function() VirtualUser:CaptureController(); VirtualUser:ClickButton2(Vector2.new()) end) end)
 
 LocalPlayer.CharacterAdded:Connect(function(char)
 	local animate = char:WaitForChild("Animate", 8)
@@ -965,7 +1134,7 @@ end)
 local introDone = false
 local function FinishIntro()
 	if introDone then return end
-	introDone = true; IntroScreen.Visible = false; ApplyTheme(CurTheme); SetShopVisible(true)
+	introDone = true; IntroScreen.Visible = false; ApplyTheme(CurTheme); SetShopVisible(false)
 	pcall(function() LoadTab("Featured", "") end)
 end
 SkipBtn.MouseButton1Click:Connect(FinishIntro)
