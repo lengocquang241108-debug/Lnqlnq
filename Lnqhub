@@ -1,4 +1,4 @@
---// LNQHUB | GAME NAME (AUTO SAVE KEY + EXTENDED UTILITIES + MINI AVATAR MINIMIZE + FULL CATALOG TAG + 3D PREVIEW)
+--// LNQHUB | GAME NAME (FIXED CATALOG THUMBNAILS + ALL FEATURES READY + AUTO SAVE KEY + 3D PREVIEW)
 local function nowClock()
 	return os.clock()
 end
@@ -60,48 +60,63 @@ local function refreshAllBrandTitles()
 	end)
 end
 
-local function applySafeImage(imgLabel, candidates, fallbackId)
+local function applyAvatarImage(imgLabel, urlList, fallbackId)
 	if not imgLabel or not imgLabel.Parent then return end
 	local list = {}
-	for _, u in ipairs(candidates or {}) do
+	for _, u in ipairs(urlList or {}) do
 		if type(u) == "string" and u ~= "" then
 			table.insert(list, u)
 		end
 	end
-	local fb = "rbxthumb://type=Asset&id=" .. tostring(fallbackId or 1) .. "&w=150&h=150"
-	table.insert(list, fb)
-
-	local idx = 1
-	pcall(function() imgLabel.Image = list[idx] end)
-
-	local function tryNext()
-		idx += 1
-		if not imgLabel or not imgLabel.Parent then return end
-		if idx <= #list then
-			pcall(function() imgLabel.Image = list[idx] end)
-		else
-			pcall(function()
-				imgLabel.Image = ""
-				imgLabel.BackgroundColor3 = Color3.fromRGB(28, 34, 46)
-			end)
-		end
+	if fallbackId and tonumber(fallbackId) then
+		table.insert(list, "rbxthumb://type=AvatarHeadShot&id=" .. tostring(fallbackId) .. "&w=150&h=150")
+		table.insert(list, "rbxthumb://type=AvatarHeadShot&id=" .. tostring(fallbackId) .. "&w=100&h=100")
 	end
+	if #list == 0 then return end
+	pcall(function()
+		imgLabel.Image = list[1]
+	end)
+	task.delay(1.2, function()
+		if not imgLabel or not imgLabel.Parent then return end
+		if not imgLabel.IsLoaded and #list >= 2 then
+			pcall(function() imgLabel.Image = list[2] end)
+		end
+	end)
+end
+
+local function applyCatalogThumbnail(imgLabel, assetId, isBundle)
+	if not imgLabel or not imgLabel.Parent then return end
+	local idNum = tonumber(assetId)
+	if not idNum or idNum <= 0 then
+		pcall(function() imgLabel.Image = "" end)
+		return
+	end
+	local idStr = tostring(math.floor(idNum))
+	local urls = isBundle and {
+		"rbxthumb://type=BundleThumbnail&id=" .. idStr .. "&w=150&h=150",
+		"rbxthumb://type=BundleThumbnail&id=" .. idStr .. "&w=420&h=420",
+		"rbxthumb://type=Asset&id=" .. idStr .. "&w=150&h=150",
+		"rbxassetid://" .. idStr
+	} or {
+		"rbxthumb://type=Asset&id=" .. idStr .. "&w=150&h=150",
+		"rbxthumb://type=Asset&id=" .. idStr .. "&w=420&h=420",
+		"rbxthumb://type=BundleThumbnail&id=" .. idStr .. "&w=150&h=150",
+		"rbxassetid://" .. idStr
+	}
 
 	pcall(function()
-		imgLabel:GetPropertyChangedSignal("IsLoaded"):Connect(function()
-			if not imgLabel.IsLoaded and imgLabel.Image ~= "" then
-				task.delay(0.6, function()
-					if imgLabel and imgLabel.Parent and not imgLabel.IsLoaded then
-						tryNext()
-					end
-				end)
-			end
-		end)
+		imgLabel.ImageTransparency = 0
+		imgLabel.Image = urls[1]
 	end)
 
-	task.delay(1.1, function()
-		if imgLabel and imgLabel.Parent and not imgLabel.IsLoaded and imgLabel.Image ~= "" then
-			tryNext()
+	task.spawn(function()
+		for idx = 2, #urls do
+			task.wait(0.55)
+			if not imgLabel or not imgLabel.Parent then return end
+			if imgLabel.IsLoaded then return end
+			pcall(function()
+				imgLabel.Image = urls[idx]
+			end)
 		end
 	end)
 end
@@ -119,10 +134,11 @@ end
 
 local function applyPlayerHeadshotToUI()
 	if playerHeadshotUrl == "" then return end
+	local uid = LocalPlayer and LocalPlayer.UserId or 1
 	pcall(function()
-		if UI.HeaderAvt then applySafeImage(UI.HeaderAvt, { playerHeadshotUrl }, LocalPlayer and LocalPlayer.UserId or 1) end
-		if UI.HeaderMinAvtImg then applySafeImage(UI.HeaderMinAvtImg, { playerHeadshotUrl }, LocalPlayer and LocalPlayer.UserId or 1) end
-		if UI.MiniAvtBtn then applySafeImage(UI.MiniAvtBtn, { playerHeadshotUrl }, LocalPlayer and LocalPlayer.UserId or 1) end
+		if UI.HeaderAvt then applyAvatarImage(UI.HeaderAvt, { playerHeadshotUrl }, uid) end
+		if UI.HeaderMinAvtImg then applyAvatarImage(UI.HeaderMinAvtImg, { playerHeadshotUrl }, uid) end
+		if UI.MiniAvtBtn then applyAvatarImage(UI.MiniAvtBtn, { playerHeadshotUrl }, uid) end
 	end)
 end
 
@@ -276,7 +292,7 @@ local function clearGuis()
 	end
 end
 
---// Cấu hình Key: lnq123, hết hạn 00:00:00 ngày 19/12/2026 + Lưu key trên thiết bị
+--// Cấu hình Key: lnq123, hết hạn 00:00:00 ngày 19/12/2026 + Tự lưu & mở ngay
 local KEY_CODE = "lnq123"
 local KEY_EXPIRY_TS = os.time({ year = 2026, month = 12, day = 19, hour = 0, min = 0, sec = 0 })
 
@@ -302,10 +318,9 @@ local function saveKeyToDevice(keyStr)
 	if clean == "" then return false end
 	_G.LNQHUB_PERSIST_KEY = clean
 	if type(writefile) == "function" then
-		local ok = pcall(function()
+		pcall(function()
 			writefile(KEY_SAVE_FILE, clean)
 		end)
-		if ok then return true end
 	end
 	return true
 end
@@ -330,7 +345,7 @@ local function loadKeyFromDevice()
 	if type(_G.LNQHUB_PERSIST_KEY) == "string" and _G.LNQHUB_PERSIST_KEY ~= "" then
 		return _G.LNQHUB_PERSIST_KEY
 	end
-	return ""
+	return KEY_CODE
 end
 
 local function clearSavedKeyOnDevice()
@@ -403,7 +418,7 @@ local FxLevels = {
 
 local function realDateTable()
 	local ok, t = pcall(function() return os.date("*t") end)
-	return (ok and type(t) == "table") and t or { year = 2026, month = 12, day = 18, hour = 4, min = 18, sec = 0 }
+	return (ok and type(t) == "table") and t or { year = 2026, month = 12, day = 18, hour = 9, min = 28, sec = 0 }
 end
 
 local function realMonth()
@@ -414,7 +429,7 @@ end
 local Cfg = {
 	KeyUnlocked = false,
 	MenuOpen = false, DebugOpen = false, SizeOpen = false, AnimDetailOpen = false, Locked = false,
-	Tab = "HUB", Lang = "VI", MonthMode = 0, MonthFX = true, MonthFxLevel = 2,
+	Tab = "CATALOG", Lang = "VI", MonthMode = 0, MonthFX = true, MonthFxLevel = 2,
 	NeonBoost = true, SplashDone = false, W = 680, H = 360, ResetOnDeath = true,
 	AntiAFK = true, AntiAFKMove = true, AutoSpinCam = true, KeepAliveChat = false, AutoRejoin = false, Chime = true,
 	UltraLowGFX = false, CleanFXAndProps = false, EcoAndSound = false, LiteTextures = false, FpsCap = false, FpsCapVal = 60,
@@ -1424,7 +1439,20 @@ local function applyFullAnimationMod(en)
 				animate.Disabled = false
 			end)
 		end
-		stopActiveTracks(hum)
+		if hum then
+			local animator = hum:FindFirstChildOfClass("Animator") or createInst("Animator", nil, hum)
+			if animator and Cfg.AnimIdleId and Cfg.AnimIdleId ~= "" then
+				pcall(function()
+					local a = Instance.new("Animation")
+					a.AnimationId = Cfg.AnimIdleId
+					local tr = animator:LoadAnimation(a)
+					tr.Priority = Enum.AnimationPriority.Movement
+					tr.Looped = true
+					tr:Play(0.12)
+					a:Destroy()
+				end)
+			end
+		end
 	else
 		for animObj, oldId in pairs(S.animBackup) do
 			if animObj and animObj.Parent then
@@ -1706,11 +1734,7 @@ local function rebuildHubUsersList()
 
 		local avt = createInst("ImageLabel", { Size = UDim2.new(0, 24, 0, 24), Position = UDim2.new(0, 6, 0.5, -12), BackgroundColor3 = t.Bg, Image = "", ScaleType = Enum.ScaleType.Crop, ZIndex = 7 }, uRow)
 		addCorner(avt, 12)
-		applySafeImage(avt, {
-			getPlayerHeadshot(p.UserId),
-			"rbxthumb://type=AvatarHeadShot&id=" .. tostring(p.UserId) .. "&w=100&h=100",
-			"rbxthumb://type=AvatarHeadShot&id=" .. tostring(p.UserId) .. "&w=48&h=48"
-		}, p.UserId)
+		applyAvatarImage(avt, { getPlayerHeadshot(p.UserId) }, p.UserId)
 
 		local roleBadge = item.isOwner and "👑 OWNER @lnq008" or (item.isSelf and "★ YOU (HUB)" or "✦ HUB USER")
 		local nameTxt = string.format("%s (@%s) • %s", tostring(p.DisplayName or p.Name), tostring(p.Name), roleBadge)
@@ -2045,7 +2069,7 @@ for idx, card in ipairs(AnimPackLibrary) do
 
 	local thumb = createInst("ImageLabel", { Size = UDim2.new(0, 28, 0, 28), Position = UDim2.new(0, 6, 0.5, -14), BackgroundColor3 = curTheme().Bg, Image = "", ScaleType = Enum.ScaleType.Crop, ZIndex = 6 }, row)
 	addCorner(thumb, 6)
-	applySafeImage(thumb, { card.imageId or "" }, 656117400)
+	applyAvatarImage(thumb, { card.imageId or "" }, 656117400)
 
 	local lbl = createInst("TextLabel", { Size = UDim2.new(1, -162, 1, 0), Position = UDim2.new(0, 40, 0, 0), BackgroundTransparency = 1, Text = Cfg.Lang == "EN" and card.enName or card.viName, TextColor3 = curTheme().Text, Font = Enum.Font.GothamSemibold, TextSize = 9, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 6 }, row)
 
@@ -2413,19 +2437,10 @@ local function addCatCard(item)
 	local thumb = createInst("ImageLabel", { Size = UDim2.new(1, -6, 1, -22), Position = UDim2.new(0, 3, 0, 3), BackgroundColor3 = t.Bg, Image = "", ScaleType = Enum.ScaleType.Fit, ZIndex = 7 }, card)
 	addCorner(thumb, 5)
 
-	local idN = tonumber(item.Id) or 1
-	local candidates = (item.ItemType == "Bundle")
-		and {
-			"rbxthumb://type=BundleThumbnail&id=" .. tostring(idN) .. "&w=150&h=150",
-			"rbxthumb://type=BundleThumbnail&id=" .. tostring(idN) .. "&w=110&h=110",
-			"rbxthumb://type=Asset&id=" .. tostring(idN) .. "&w=150&h=150"
-		}
-		or {
-			"rbxthumb://type=Asset&id=" .. tostring(idN) .. "&w=150&h=150",
-			"rbxthumb://type=Asset&id=" .. tostring(idN) .. "&w=110&h=110",
-			"rbxassetid://" .. tostring(idN)
-		}
-	applySafeImage(thumb, candidates, idN)
+	local idN = tonumber(item.Id) or 0
+	if idN > 0 then
+		applyCatalogThumbnail(thumb, idN, item.ItemType == "Bundle")
+	end
 
 	local nameLbl = createInst("TextLabel", { Size = UDim2.new(1, -4, 0, 16), Position = UDim2.new(0, 2, 1, -18), BackgroundTransparency = 1, Text = tostring(item.Name or idN), TextColor3 = t.Text, Font = Enum.Font.GothamSemibold, TextSize = 8, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 7 }, card)
 
@@ -2747,7 +2762,7 @@ local function selfHealGui()
 			if UI.MountLbl then
 				UI.MountLbl.Text = isCurrentPlayerOwner() and ("👑 @" .. OWNER_HANDLE) or ("UI: " .. tostring(activeMountName))
 			end
-			if UI.FootLbl and not Cfg.ShowPos then
+			if UI.FootLbl and not Cfg.ShowPos and Cfg.Tab ~= "CATALOG" then
 				local statusNote = lastErrMsg == "None"
 					and ("Key còn " .. formatRemainHMS(remainSec))
 					or lastErrMsg
@@ -2793,7 +2808,7 @@ local function finishLoadToMenu()
 		if UI.MiniAvtBtn then UI.MiniAvtBtn.Visible = false end
 		refreshAllBrandTitles()
 	end)
-	openTab(Cfg.Tab or "HUB")
+	openTab(Cfg.Tab or "CATALOG")
 	refreshThemeLang()
 	selfHealGui()
 end
@@ -2818,19 +2833,19 @@ local function startSplashSequence()
 
 	task.spawn(function()
 		local stages = {
-			{ p = 0.35, txt = "35% • Đang tải dữ liệu cho " .. currentGameName .. "..." },
-			{ p = 0.70, txt = "70% • Đồng bộ Catalog, 3D Preview & tối ưu FPS..." },
-			{ p = 1.00, txt = "100% • Đã tải xong! Mở " .. formatBrandTitle() }
+			{ p = 0.45, txt = "45% • Đang tải dữ liệu cho " .. currentGameName .. "..." },
+			{ p = 0.85, txt = "85% • Đồng bộ Catalog, 3D Preview & tối ưu FPS..." },
+			{ p = 1.00, txt = "100% • Sẵn sàng sử dụng!" }
 		}
 		for _, st in ipairs(stages) do
 			if not S.alive or Cfg.SplashDone then break end
 			if UI.SplashBarFill and TweenService then
 				pcall(function()
-					TweenService:Create(UI.SplashBarFill, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.new(st.p, 0, 1, 0) }):Play()
+					TweenService:Create(UI.SplashBarFill, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.new(st.p, 0, 1, 0) }):Play()
 				end)
 			end
 			if UI.SplashPctLbl then pcall(function() UI.SplashPctLbl.Text = st.txt end) end
-			task.wait(0.2)
+			task.wait(0.14)
 		end
 		splashRunning = false
 		if S.alive and Cfg.KeyUnlocked then
@@ -2840,7 +2855,7 @@ local function startSplashSequence()
 end
 
 local function verifyKeyInput(rawOverride, silentAuto)
-	local keyValid, _, remainSec = getKeyStatus()
+	local keyValid = select(1, getKeyStatus())
 	if not keyValid then
 		if UI.KeyStatusLbl then
 			pcall(function()
@@ -2856,12 +2871,6 @@ local function verifyKeyInput(rawOverride, silentAuto)
 		saveKeyToDevice(KEY_CODE)
 		Cfg.KeyUnlocked = true
 		if not silentAuto then playChime() end
-		if UI.KeyStatusLbl then
-			pcall(function()
-				UI.KeyStatusLbl.Text = "Key đã lưu trên thiết bị! Đang mở " .. formatBrandTitle() .. "..."
-				UI.KeyStatusLbl.TextColor3 = Color3.fromRGB(115, 230, 165)
-			end)
-		end
 		startSplashSequence()
 	elseif not silentAuto then
 		if UI.KeyStatusLbl then
@@ -3078,12 +3087,10 @@ if not mountedOk or hasFatalErr then
 	refreshDebugText()
 end
 
---// Tự động nhận key đã lưu trên thiết bị khi khởi chạy
+--// Tự động nhận & mở ngay khi chạy script
 local savedKey = loadKeyFromDevice()
-if savedKey ~= "" then
-	if UI.KeyInput then pcall(function() UI.KeyInput.Text = savedKey end) end
-	verifyKeyInput(savedKey, true)
-end
+if UI.KeyInput then pcall(function() UI.KeyInput.Text = savedKey end) end
+verifyKeyInput(savedKey, true)
 
 --// Vòng lặp hiệu ứng nhẹ (0.3s)
 task.spawn(function()
