@@ -1,4 +1,4 @@
--- Delta Executor Script: Catalog Shop GUI (Fixed Images, Lazy Load & Instant Mod Equip)
+-- Delta Executor Script: Catalog Shop GUI (Direct Character Mod Fallback)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local AvatarEditorService = game:GetService("AvatarEditorService")
@@ -157,6 +157,103 @@ local function extractAnimationsFromModel(root: Instance): { [string]: number }
 		end
 	end
 	return result
+end
+
+local function directEquipAssetToCharacter(char: Model, hum: Humanoid, assetId: number, resolvedCat: string?): boolean
+	local okLoad, loaded = pcall(function()
+		return InsertService:LoadAsset(assetId)
+	end)
+	if not okLoad or not loaded then
+		return false
+	end
+
+	local appliedAny = false
+	local assetUrl = "rbxassetid://" .. tostring(assetId)
+
+	for _, descObj in ipairs(loaded:GetDescendants()) do
+		if descObj:IsA("Accessory") then
+			if not stackEnabled and resolvedCat then
+				for _, existing in ipairs(char:GetChildren()) do
+					if existing:IsA("Accessory") and existing:GetAttribute("ModCat") == resolvedCat then
+						existing:Destroy()
+					end
+				end
+			end
+			local cloneAcc = descObj:Clone()
+			cloneAcc:SetAttribute("ModCat", resolvedCat or "Accessory")
+			pcall(function()
+				hum:AddAccessory(cloneAcc)
+				appliedAny = true
+			end)
+			if not appliedAny then
+				cloneAcc.Parent = char
+				appliedAny = true
+			end
+		elseif descObj:IsA("Shirt") then
+			local oldShirt = char:FindFirstChildOfClass("Shirt")
+			if oldShirt then oldShirt:Destroy() end
+			local s = descObj:Clone()
+			s.Parent = char
+			appliedAny = true
+		elseif descObj:IsA("Pants") then
+			local oldPants = char:FindFirstChildOfClass("Pants")
+			if oldPants then oldPants:Destroy() end
+			local p = descObj:Clone()
+			p.Parent = char
+			appliedAny = true
+		elseif descObj:IsA("Decal") and string.lower(descObj.Name) == "face" then
+			local head = char:FindFirstChild("Head")
+			if head then
+				local oldFace = head:FindFirstChildOfClass("Decal")
+				if oldFace then oldFace.Texture = descObj.Texture end
+				appliedAny = true
+			end
+		end
+	end
+
+	if not appliedAny then
+		if resolvedCat == "Shirt" then
+			local s = char:FindFirstChildOfClass("Shirt") or Instance.new("Shirt")
+			s.ShirtTemplate = assetUrl
+			s.Parent = char
+			appliedAny = true
+		elseif resolvedCat == "Pants" then
+			local p = char:FindFirstChildOfClass("Pants") or Instance.new("Pants")
+			p.PantsTemplate = assetUrl
+			p.Parent = char
+			appliedAny = true
+		elseif resolvedCat == "Face" then
+			local head = char:FindFirstChild("Head")
+			if head then
+				local face = head:FindFirstChildOfClass("Decal")
+				if face then
+					face.Texture = assetUrl
+					appliedAny = true
+				end
+			end
+		end
+	end
+
+	loaded:Destroy()
+	return appliedAny
+end
+
+local function directApplyAnimationsToCharacter(char: Model, animMap: { [string]: number }): boolean
+	local animateScript = char:FindFirstChild("Animate")
+	if not animateScript then return false end
+
+	local changed = false
+	for stateName, animId in pairs(animMap) do
+		local folder = animateScript:FindFirstChild(stateName)
+		if folder then
+			local animObj = folder:FindFirstChildWhichIsA("Animation")
+			if animObj then
+				animObj.AnimationId = "rbxassetid://" .. tostring(animId)
+				changed = true
+			end
+		end
+	end
+	return changed
 end
 
 local function buildGui()
@@ -337,23 +434,15 @@ local function applyDescriptionLocal(desc: HumanoidDescription, okMsg: string): 
 		return true
 	end
 
-	setStatus("Không áp dụng được ngoại hình (có thể bị game/server giới hạn hoặc sai Rig).", true)
 	return false
 end
 
 local function equipAssetLocal(assetId: number, categoryKey: string?): boolean
 	captureOriginalIfNeeded()
+	local char = getCharacter()
 	local hum = getHumanoid()
-	if not hum then
+	if not char or not hum then
 		setStatus("Nhân vật chưa sẵn sàng.", true)
-		return false
-	end
-
-	local okGet, desc = pcall(function()
-		return hum:GetAppliedDescription()
-	end)
-	if not okGet or not desc then
-		setStatus("Không đọc được HumanoidDescription hiện tại.", true)
 		return false
 	end
 
@@ -386,42 +475,52 @@ local function equipAssetLocal(assetId: number, categoryKey: string?): boolean
 		end
 	end
 
-	if resolvedCat == "Shirt" then
-		desc.Shirt = assetId
-		return applyDescriptionLocal(desc, "Đã mặc Áo: " .. itemName)
-	elseif resolvedCat == "Pants" then
-		desc.Pants = assetId
-		return applyDescriptionLocal(desc, "Đã mặc Quần: " .. itemName)
-	elseif resolvedCat == "Face" then
-		desc.Face = assetId
-		return applyDescriptionLocal(desc, "Đã đổi Khuôn mặt: " .. itemName)
-	elseif resolvedCat == "EmoteAnimation" then
-		pcall(function()
-			desc:AddEmote(tostring(assetId), assetId)
-		end)
-		return applyDescriptionLocal(desc, "Đã thêm Emote: " .. itemName)
-	elseif ACCESSORY_TYPES[resolvedCat or ""] then
-		appendAccessory(desc, assetId, resolvedCat :: string, stackEnabled)
-		return applyDescriptionLocal(desc, "Đã mặc phụ kiện: " .. itemName)
-	else
-		setStatus("Loại tài sản này chưa hỗ trợ áp dụng trực tiếp.", true)
-		return false
+	local okGet, desc = pcall(function()
+		return hum:GetAppliedDescription()
+	end)
+
+	local appliedViaDesc = false
+	if okGet and desc then
+		if resolvedCat == "Shirt" then
+			desc.Shirt = assetId
+			appliedViaDesc = applyDescriptionLocal(desc, "Đã mặc Áo: " .. itemName)
+		elseif resolvedCat == "Pants" then
+			desc.Pants = assetId
+			appliedViaDesc = applyDescriptionLocal(desc, "Đã mặc Quần: " .. itemName)
+		elseif resolvedCat == "Face" then
+			desc.Face = assetId
+			appliedViaDesc = applyDescriptionLocal(desc, "Đã đổi Khuôn mặt: " .. itemName)
+		elseif resolvedCat == "EmoteAnimation" then
+			pcall(function()
+				desc:AddEmote(tostring(assetId), assetId)
+			end)
+			appliedViaDesc = applyDescriptionLocal(desc, "Đã thêm Emote: " .. itemName)
+		elseif ACCESSORY_TYPES[resolvedCat or ""] then
+			appendAccessory(desc, assetId, resolvedCat :: string, stackEnabled)
+			appliedViaDesc = applyDescriptionLocal(desc, "Đã mặc phụ kiện: " .. itemName)
+		end
 	end
+
+	if appliedViaDesc then
+		return true
+	end
+
+	local directOk = directEquipAssetToCharacter(char, hum, assetId, resolvedCat)
+	if directOk then
+		setStatus("Đã mod trực tiếp lên người: " .. itemName, false)
+		return true
+	end
+
+	setStatus("Game/Server đang chặn mod món này hoặc ID không khả dụng.", true)
+	return false
 end
 
 local function equipBundleAnimationLocal(bundleId: number): boolean
 	captureOriginalIfNeeded()
+	local char = getCharacter()
 	local hum = getHumanoid()
-	if not hum then
+	if not char or not hum then
 		setStatus("Nhân vật chưa sẵn sàng.", true)
-		return false
-	end
-
-	local okGet, desc = pcall(function()
-		return hum:GetAppliedDescription()
-	end)
-	if not okGet or not desc then
-		setStatus("Không đọc được HumanoidDescription hiện tại.", true)
 		return false
 	end
 
@@ -453,19 +552,34 @@ local function equipBundleAnimationLocal(bundleId: number): boolean
 	end
 
 	if next(animMap) == nil then
-		setStatus("Không tải được Animation R15 từ Bundle này (có thể bị giới hạn quyền).", true)
+		setStatus("Không tải được Animation từ Bundle này (có thể bị giới hạn quyền).", true)
 		return false
 	end
 
-	if animMap.Idle then desc.IdleAnimation = animMap.Idle end
-	if animMap.Walk then desc.WalkAnimation = animMap.Walk end
-	if animMap.Run then desc.RunAnimation = animMap.Run end
-	if animMap.Jump then desc.JumpAnimation = animMap.Jump end
-	if animMap.Fall then desc.FallAnimation = animMap.Fall end
-	if animMap.Climb then desc.ClimbAnimation = animMap.Climb end
-	if animMap.Swim then desc.SwimAnimation = animMap.Swim end
+	local okGet, desc = pcall(function()
+		return hum:GetAppliedDescription()
+	end)
+	if okGet and desc then
+		if animMap.Idle then desc.IdleAnimation = animMap.Idle end
+		if animMap.Walk then desc.WalkAnimation = animMap.Walk end
+		if animMap.Run then desc.RunAnimation = animMap.Run end
+		if animMap.Jump then desc.JumpAnimation = animMap.Jump end
+		if animMap.Fall then desc.FallAnimation = animMap.Fall end
+		if animMap.Climb then desc.ClimbAnimation = animMap.Climb end
+		if animMap.Swim then desc.SwimAnimation = animMap.Swim end
 
-	return applyDescriptionLocal(desc, "Đã áp dụng Bundle Animation.")
+		if applyDescriptionLocal(desc, "Đã áp dụng Bundle Animation.") then
+			return true
+		end
+	end
+
+	if directApplyAnimationsToCharacter(char, animMap) then
+		setStatus("Đã mod trực tiếp animation lên nhân vật.", false)
+		return true
+	end
+
+	setStatus("Không áp dụng được Bundle Animation trên game này.", true)
+	return false
 end
 
 local function clearItemCards()
@@ -717,7 +831,6 @@ local function fetchCatalog(isNextPage: boolean)
 	end)
 end
 
--- Tự động tải thêm khi người dùng vuốt gần tới đáy danh sách
 ui.itemsScroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 	if isLoadingPage or not hasMorePages then return end
 
@@ -790,7 +903,10 @@ ui.resetBtn.MouseButton1Click:Connect(function()
 		setStatus("Chưa lưu được ngoại hình ban đầu.", true)
 		return
 	end
-	applyDescriptionLocal(originalDescription:Clone(), "Đã khôi phục ngoại hình ban đầu.")
+	if applyDescriptionLocal(originalDescription:Clone(), "Đã khôi phục ngoại hình ban đầu.") then
+		return
+	end
+	player:LoadCharacter()
 end)
 
 local searchDebounceThread: thread? = nil
