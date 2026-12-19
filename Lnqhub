@@ -1,203 +1,422 @@
--- // lnq catalog (COMPACT • CATALOG FALLBACK • SAFE WEAR/EMOTE)
+-- // lnq catalog (BẢN ĐẦY ĐỦ KHÉP KÍN • ĐÃ SỬA MẶC ĐỒ • CÓ CHỈNH X/Y/Z & SCALE • GIỮ NGUYÊN BỐ CỤC)
 local Players = game:GetService("Players")
 local AvatarEditorService = game:GetService("AvatarEditorService")
+local TextChatService = game:GetService("TextChatService")
+local HttpService = game:GetService("HttpService")
 local InsertService = game:GetService("InsertService")
 local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 
 local LocalPlayer = Players.LocalPlayer
 if not LocalPlayer then return end
-local PlayerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 10)
-if not PlayerGui then return end
 
-for _, g in ipairs(PlayerGui:GetChildren()) do
-	if g:IsA("ScreenGui") and g.Name == "lnq_catalog_compact" then
-		pcall(function() g:Destroy() end)
+local function LayNoiChua()
+	local okC, core = pcall(function() return game:GetService("CoreGui") end)
+	if okC and core then
+		local okTest = pcall(function()
+			local f = Instance.new("Folder")
+			f.Name = "lnq_probe"
+			f.Parent = core
+			f:Destroy()
+		end)
+		if okTest then return core, "CoreGui" end
+	end
+
+	local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if not pg then
+		local ok, waited = pcall(function() return LocalPlayer:WaitForChild("PlayerGui", 8) end)
+		pg = ok and waited or nil
+	end
+	return pg, "PlayerGui"
+end
+
+local NoiChua, TenNoiChua = LayNoiChua()
+if not NoiChua then return end
+
+for _, container in ipairs({ NoiChua, LocalPlayer:FindFirstChildOfClass("PlayerGui") }) do
+	if container then
+		for _, g in ipairs(container:GetChildren()) do
+			if g:IsA("ScreenGui") and (g:GetAttribute("lnq_gui") == true or g.Name:match("^lnq_catalog")) then
+				pcall(function() g:Destroy() end)
+			end
+		end
 	end
 end
 
-local function ThumbAsset(id, isBundle)
-	local n = tonumber(id) or 0
-	if n <= 0 then return "" end
-	return string.format("rbxthumb://type=%s&id=%d&w=250&h=250", isBundle and "BundleThumbnail" or "Asset", n)
+-- // TRẠNG THÁI & CACHE
+local DaHuy = false
+local KetNoi = {}
+local EmoteTracks = {}
+local AnimLoopConn = nil
+local AnimFolderOverride = nil
+local KhoaRespawnAnim = true
+local CheDoXoaKhiMacBody = true
+local DongBoPeer = true
+local TuSuaLoi = true
+
+local BoNhoDo = {}
+local BoNhoAnh = {}
+local DanhSachPkDaGan = {}
+local CauHinhPhuKien = {} -- [id] = { X = 0, Y = 0, Z = 0, Scale = 1 }
+local PhuKienDangChonId = nil
+local TrangPhucDaGan = {}
+local BundleGanNhat = nil
+local TrangThaiDongBo = {}
+local LoiGanNhat = "Không có"
+local DangApDung = false
+
+local LNQ_TAG = "LNQ_SYNC_V1:"
+local MAX_PACK = 30
+local REVEAL_STEP = 6
+
+local function LuuKetNoi(c)
+	if c then table.insert(KetNoi, c) end
+	return c
 end
 
-local function Corner(parent, r)
+local function BoGoc(parent, r)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, r)
 	c.Parent = parent
 end
 
-local function Btn(parent, text, bg, size, pos, z)
+local function Vien(parent, color, thickness)
+	local s = Instance.new("UIStroke")
+	s.Color = color or Color3.fromRGB(52, 64, 92)
+	s.Thickness = thickness or 1
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = parent
+	return s
+end
+
+local function Nut(parent, text, bg, size, pos, z)
 	local b = Instance.new("TextButton")
 	b.Size = size or UDim2.new(1, 0, 0, 22)
 	b.Position = pos or UDim2.new()
 	b.BackgroundColor3 = bg
+	b.BorderSizePixel = 0
 	b.Text = text
 	b.TextColor3 = Color3.new(1, 1, 1)
 	b.Font = Enum.Font.GothamBold
 	b.TextSize = 9
-	b.ZIndex = z or 20
+	b.AutoButtonColor = true
+	b.TextTruncate = Enum.TextTruncate.AtEnd
+	b.ZIndex = z or 25
 	b.Parent = parent
-	Corner(b, 5)
+	BoGoc(b, 5)
 	return b
 end
 
-local function AutoCanvas(sf, layout, horizontal)
-	local function refresh()
-		local s = layout.AbsoluteContentSize
-		if horizontal then
-			sf.CanvasSize = UDim2.fromOffset(s.X + 16, 0)
+local function ONhapSo(parent, placeholder, defaultText, size, pos)
+	local tb = Instance.new("TextBox")
+	tb.Size = size
+	tb.Position = pos
+	tb.BackgroundColor3 = Color3.fromRGB(28, 34, 49)
+	tb.BorderSizePixel = 0
+	tb.PlaceholderText = placeholder
+	tb.Text = defaultText or ""
+	tb.TextColor3 = Color3.new(1, 1, 1)
+	tb.PlaceholderColor3 = Color3.fromRGB(150, 164, 192)
+	tb.Font = Enum.Font.GothamBold
+	tb.TextSize = 9
+	tb.ClearTextOnFocus = false
+	tb.ZIndex = 27
+	tb.Parent = parent
+	BoGoc(tb, 5)
+	Vien(tb, Color3.fromRGB(46, 56, 80), 1)
+	return tb
+end
+
+local function TuDongCuon(sf, layout, ngang)
+	local function capNhat()
+		if DaHuy or not sf or not sf.Parent or not layout then return end
+		local ok, s = pcall(function() return layout.AbsoluteContentSize end)
+		if not ok or not s then return end
+		if ngang then
+			sf.CanvasSize = UDim2.fromOffset(s.X + 24, 0)
 		else
-			sf.CanvasSize = UDim2.fromOffset(0, s.Y + 20)
+			sf.CanvasSize = UDim2.fromOffset(0, s.Y + 28)
 		end
 	end
-	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refresh)
-	task.defer(refresh)
-	return refresh
+	LuuKetNoi(layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(capNhat))
+	task.defer(capNhat)
+	return capNhat
 end
 
-local Cats = {
-	{ Key = "Featured", Label = "Featured", Sub = { { "All", "" }, { "Emotes", "emote" } } },
-	{ Key = "Hats", Label = "Hats", Assets = { "Hat", "HatAccessory" }, Sub = { { "All", "" }, { "Crown", "crown" }, { "Cap", "cap" } } },
-	{ Key = "Hair", Label = "Hair", Assets = { "HairAccessory" }, Sub = { { "All", "" }, { "Long", "long" }, { "Anime", "anime" } } },
-	{ Key = "Face", Label = "Face", Assets = { "FaceAccessory" }, Sub = { { "All", "" }, { "Mask", "mask" } } },
-	{ Key = "Neck", Label = "Neck", Assets = { "NeckAccessory" }, Sub = { { "All", "" } } },
-	{ Key = "Shoulder", Label = "Shoulder", Assets = { "ShoulderAccessory" }, Sub = { { "All", "" } } },
-	{ Key = "Front", Label = "Front", Assets = { "FrontAccessory" }, Sub = { { "All", "" } } },
-	{ Key = "Back", Label = "Back", Assets = { "BackAccessory" }, Sub = { { "All", "" }, { "Wings", "wings" }, { "Sword", "sword" } } },
-	{ Key = "Waist", Label = "Waist", Assets = { "WaistAccessory" }, Sub = { { "All", "" } } },
-	{ Key = "Shirts", Label = "Shirts", Assets = { "Shirt", "ShirtAccessory" }, Sub = { { "All", "" } } },
-	{ Key = "Pants", Label = "Pants", Assets = { "Pants", "PantsAccessory" }, Sub = { { "All", "" } } },
-	{ Key = "Shoes", Label = "Shoes", Assets = { "ShoeAccessory" }, Sub = { { "All", "" } } },
-	{ Key = "Heads", Label = "Heads", Assets = { "Head", "DynamicHead" }, Sub = { { "All", "" } } },
-	{ Key = "Faces", Label = "Faces", Assets = { "Face" }, Sub = { { "All", "" } } },
-	{ Key = "Emotes", Label = "Emotes", Assets = { "EmoteAnimation" }, Sub = { { "All", "" }, { "Dance", "dance" }, { "Social", "social" } } },
-	{ Key = "Bundles", Label = "Bundles", Sub = { { "All", "" } } },
-	{ Key = "Equipped", Label = "Equipped", Sub = { { "All", "" } } },
+-- // DỮ LIỆU MẪU ANIM & EMOTE
+local GoAnimMau = {
+	{ Id = 616006778, Name = "Ninja Animation Pack", ItemType = "Bundle", IsAnimPack = true, Clips = { idle = "rbxassetid://656117400", walk = "rbxassetid://656121766", run = "rbxassetid://656118852", jump = "rbxassetid://656117878", fall = "rbxassetid://656115606", climb = "rbxassetid://656114359", swim = "rbxassetid://656119721" } },
+	{ Id = 616136790, Name = "Vampire Animation Pack", ItemType = "Bundle", IsAnimPack = true, Clips = { idle = "rbxassetid://1083445855", walk = "rbxassetid://1083473930", run = "rbxassetid://1083462077", jump = "rbxassetid://1083455352", fall = "rbxassetid://1083443587", climb = "rbxassetid://1083439238", swim = "rbxassetid://1083464683" } },
+	{ Id = 616158929, Name = "Zombie Animation Pack", ItemType = "Bundle", IsAnimPack = true, Clips = { idle = "rbxassetid://616158929", walk = "rbxassetid://616168032", run = "rbxassetid://616163682", jump = "rbxassetid://616161997", fall = "rbxassetid://616157476", climb = "rbxassetid://616156119", swim = "rbxassetid://616165109" } },
+	{ Id = 616087089, Name = "Cartoony Animation Pack", ItemType = "Bundle", IsAnimPack = true, Clips = { idle = "rbxassetid://742637544", walk = "rbxassetid://742640026", run = "rbxassetid://742638842", jump = "rbxassetid://742637942", fall = "rbxassetid://742637151", climb = "rbxassetid://742636889", swim = "rbxassetid://742639220" } },
+	{ Id = 616111221, Name = "Levitation Animation Pack", ItemType = "Bundle", IsAnimPack = true, Clips = { idle = "rbxassetid://616005863", walk = "rbxassetid://616013216", run = "rbxassetid://616010382", jump = "rbxassetid://616008936", fall = "rbxassetid://616005863", climb = "rbxassetid://616003713", swim = "rbxassetid://616011509" } },
+	{ Id = 616163682, Name = "Robot Animation Pack", ItemType = "Bundle", IsAnimPack = true, Clips = { idle = "rbxassetid://616088211", walk = "rbxassetid://616095330", run = "rbxassetid://616091570", jump = "rbxassetid://616090535", fall = "rbxassetid://616086039", climb = "rbxassetid://616084866", swim = "rbxassetid://616092992" } },
 }
-local CatByKey = {}
-for _, c in ipairs(Cats) do CatByKey[c.Key] = c end
 
+local EmoteMau = {
+	{ Id = 507770239, Name = "Vẫy Tay Chào", ItemType = "Asset", AnimId = "rbxassetid://507770239" },
+	{ Id = 507771019, Name = "Nhảy Điệu 1", ItemType = "Asset", AnimId = "rbxassetid://507771019" },
+	{ Id = 507776043, Name = "Nhảy Điệu 2", ItemType = "Asset", AnimId = "rbxassetid://507776043" },
+	{ Id = 507770677, Name = "Cổ Vũ Vui Nhộn", ItemType = "Asset", AnimId = "rbxassetid://507770677" },
+	{ Id = 507772104, Name = "Cười Rạng Rỡ", ItemType = "Asset", AnimId = "rbxassetid://507772104" },
+	{ Id = 507784897, Name = "Chào Lịch Sự", ItemType = "Asset", AnimId = "rbxassetid://507784897" },
+}
+
+-- // CÂY DANH MỤC ĐẦY ĐỦ
+local CayDanhMuc = {
+	{
+		Key = "NoiBat", Label = "Nổi bật",
+		Subs = {
+			{ Label = "Tất cả", Kw = "", Mode = "Mixed", CatNum = 1 },
+			{ Label = "Phụ kiện", Kw = "accessory", IsAccessory = true, Assets = { "Hat", "HatAccessory", "HairAccessory", "FaceAccessory", "BackAccessory" }, CatNum = 11 },
+			{ Label = "Quần áo", Kw = "shirt", Assets = { "Shirt", "Pants", "JacketAccessory", "SweaterAccessory" }, CatNum = 3 },
+			{ Label = "Bộ đồ", Kw = "bundle", Mode = "Bundle", CatNum = 37 },
+			{ Label = "Emote", Kw = "emote", Mode = "Emote", CatNum = 14 },
+		}
+	},
+	{
+		Key = "QuanAo", Label = "Quần áo",
+		Subs = {
+			{ Label = "Tất cả", Kw = "", Assets = { "Shirt", "Pants", "ShirtAccessory", "PantsAccessory", "TShirtAccessory", "JacketAccessory", "SweaterAccessory", "ShortsAccessory", "DressSkirtAccessory", "ShoeAccessory" }, CatNum = 3 },
+			{ Label = "Áo sơ mi", Kw = "shirt", Assets = { "Shirt" }, CatNum = 12 },
+			{ Label = "Áo khoác", Kw = "jacket", Assets = { "JacketAccessory" }, CatNum = 12 },
+			{ Label = "Áo len", Kw = "sweater", Assets = { "SweaterAccessory" }, CatNum = 12 },
+			{ Label = "Áo thun", Kw = "t-shirt", Assets = { "TShirtAccessory" }, CatNum = 13 },
+			{ Label = "Áo phụ kiện", Kw = "shirt", IsAccessory = true, Slot = "BodyFrontAttachment", Assets = { "ShirtAccessory" }, CatNum = 12 },
+			{ Label = "Quần dài", Kw = "pants", Assets = { "Pants" }, CatNum = 14 },
+			{ Label = "Quần phụ kiện", Kw = "pants", IsAccessory = true, Slot = "WaistCenterAttachment", Assets = { "PantsAccessory" }, CatNum = 14 },
+			{ Label = "Quần ngắn", Kw = "shorts", Assets = { "ShortsAccessory" }, CatNum = 14 },
+			{ Label = "Váy / Đầm", Kw = "dress", Assets = { "DressSkirtAccessory" }, CatNum = 3 },
+			{ Label = "Giày / Bốt", Kw = "shoe", IsAccessory = true, Slot = "RightFootAttachment", Assets = { "ShoeAccessory" }, CatNum = 3 },
+		}
+	},
+	{
+		Key = "PhuKien", Label = "Phụ kiện",
+		Subs = {
+			{ Label = "Tất cả", Kw = "", IsAccessory = true, Assets = { "Hat", "HatAccessory", "HairAccessory", "FaceAccessory", "NeckAccessory", "ShoulderAccessory", "FrontAccessory", "BackAccessory", "WaistAccessory" }, CatNum = 11 },
+			{ Label = "Mũ", Kw = "hat", IsAccessory = true, Slot = "HatAttachment", AccType = Enum.AccessoryType.Hat, Assets = { "Hat", "HatAccessory" }, CatNum = 9 },
+			{ Label = "Tóc", Kw = "hair", IsAccessory = true, Slot = "HairAttachment", AccType = Enum.AccessoryType.Hair, Assets = { "HairAccessory" }, CatNum = 19 },
+			{ Label = "Mặt", Kw = "face", IsAccessory = true, Slot = "FaceFrontAttachment", AccType = Enum.AccessoryType.Face, Assets = { "FaceAccessory" }, CatNum = 18 },
+			{ Label = "Cổ", Kw = "neck", IsAccessory = true, Slot = "NeckAttachment", AccType = Enum.AccessoryType.Neck, Assets = { "NeckAccessory" }, CatNum = 20 },
+			{ Label = "Vai", Kw = "shoulder", IsAccessory = true, Slot = "LeftCollarAttachment", AccType = Enum.AccessoryType.Shoulder, Assets = { "ShoulderAccessory" }, CatNum = 21 },
+			{ Label = "Trước", Kw = "front", IsAccessory = true, Slot = "FrontAttachment", AccType = Enum.AccessoryType.Front, Assets = { "FrontAccessory" }, CatNum = 22 },
+			{ Label = "Lưng", Kw = "back", IsAccessory = true, Slot = "BodyBackAttachment", AccType = Enum.AccessoryType.Back, Assets = { "BackAccessory" }, CatNum = 23 },
+			{ Label = "Eo", Kw = "waist", IsAccessory = true, Slot = "WaistCenterAttachment", AccType = Enum.AccessoryType.Waist, Assets = { "WaistAccessory" }, CatNum = 24 },
+		}
+	},
+	{
+		Key = "CoThe", Label = "Cơ thể",
+		Subs = {
+			{ Label = "Bộ đồ", Kw = "character", Mode = "Bundle", CatNum = 37 },
+			{ Label = "Đầu", Kw = "head", Assets = { "Head", "DynamicHead" }, CatNum = 15 },
+			{ Label = "Khuôn mặt", Kw = "face", Assets = { "Face" }, CatNum = 10 },
+			{ Label = "Tóc", Kw = "hair", IsAccessory = true, Slot = "HairAttachment", AccType = Enum.AccessoryType.Hair, Assets = { "HairAccessory" }, CatNum = 19 },
+		}
+	},
+	{
+		Key = "HoatHoa", Label = "Hoạt họa",
+		Subs = {
+			{ Label = "Gói Anim", Kw = "animation", Mode = "AnimPack", CatNum = 38 },
+			{ Label = "Emote", Kw = "emote", Mode = "Emote", CatNum = 14 },
+			{ Label = "Nhảy", Kw = "dance", Mode = "Emote", CatNum = 14 },
+			{ Label = "Giao lưu", Kw = "social", Mode = "Emote", CatNum = 14 },
+		}
+	},
+	{
+		Key = "DangMac", Label = "Đang mặc",
+		Subs = { { Label = "Tất cả", Kw = "", Mode = "Equipped" } },
+	},
+}
+
+-- // GIAO DIỆN KÍN ĐÁO & MƯỢT
 local Gui = Instance.new("ScreenGui")
-Gui.Name = "lnq_catalog_compact"
+Gui.Name = "ui_" .. tostring(math.random(100000, 999999))
+Gui:SetAttribute("lnq_gui", true)
 Gui.ResetOnSpawn = false
 Gui.IgnoreGuiInset = true
-Gui.DisplayOrder = 300
-Gui.Parent = PlayerGui
+Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+Gui.DisplayOrder = 2147483647
+Gui.Enabled = true
+Gui.Parent = NoiChua
 
-local Toggle = Instance.new("TextButton")
-Toggle.Size = UDim2.fromOffset(72, 26)
-Toggle.Position = UDim2.fromOffset(10, 10)
-Toggle.BackgroundColor3 = Color3.fromRGB(28, 34, 48)
-Toggle.Text = "lnq"
-Toggle.TextColor3 = Color3.new(1, 1, 1)
-Toggle.Font = Enum.Font.GothamBold
-Toggle.TextSize = 10
-Toggle.ZIndex = 500
-Toggle.Parent = Gui
-Corner(Toggle, 6)
+local NutMo = Nut(Gui, "lnq", Color3.fromRGB(36, 98, 214), UDim2.fromOffset(64, 30), UDim2.fromOffset(14, 62), 5000)
+Vien(NutMo, Color3.fromRGB(110, 160, 255), 1)
 
-local Main = Instance.new("Frame")
-Main.Size = UDim2.fromOffset(560, 340)
-Main.Position = UDim2.new(0.5, 0, 0.5, 0)
-Main.AnchorPoint = Vector2.new(0.5, 0.5)
-Main.BackgroundColor3 = Color3.fromRGB(16, 19, 27)
-Main.BorderSizePixel = 0
-Main.Visible = true
-Main.ClipsDescendants = true
-Main.ZIndex = 10
-Main.Parent = Gui
-Corner(Main, 10)
+local KhungChinh = Instance.new("Frame")
+KhungChinh.Size = UDim2.fromOffset(780, 384)
+KhungChinh.Position = UDim2.new(0.5, 0, 0.5, 0)
+KhungChinh.AnchorPoint = Vector2.new(0.5, 0.5)
+KhungChinh.BackgroundColor3 = Color3.fromRGB(15, 18, 26)
+KhungChinh.BorderSizePixel = 0
+KhungChinh.Visible = true
+KhungChinh.ClipsDescendants = true
+KhungChinh.ZIndex = 20
+KhungChinh.Parent = Gui
+BoGoc(KhungChinh, 10)
+Vien(KhungChinh, Color3.fromRGB(64, 118, 224), 1.2)
 
-local Scale = Instance.new("UIScale", Main)
-local function FitMenu()
-	local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-	local s = math.min((vp.X * 0.94) / 560, (vp.Y * 0.88) / 340, 1)
-	Scale.Scale = math.clamp(s, 0.45, 1)
+local TyLe = Instance.new("UIScale", KhungChinh)
+local function CanChinh()
+	if DaHuy or not KhungChinh or not KhungChinh.Parent then return end
+	local cam = workspace.CurrentCamera
+	local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+	if vp.X <= 0 or vp.Y <= 0 then vp = Vector2.new(1280, 720) end
+	TyLe.Scale = math.clamp(math.min((vp.X * 0.95) / 780, (vp.Y * 0.84) / 384, 1), 0.45, 1)
+	KhungChinh.AnchorPoint = Vector2.new(0.5, 0.5)
+	KhungChinh.Position = UDim2.new(0.5, 0, 0.5, 0)
 end
-FitMenu()
+CanChinh()
 
-local Top = Instance.new("Frame")
-Top.Size = UDim2.new(1, 0, 0, 32)
-Top.BackgroundColor3 = Color3.fromRGB(24, 29, 41)
-Top.ZIndex = 15
-Top.Parent = Main
+-- 1. Thanh trên
+local ThanhTren = Instance.new("Frame")
+ThanhTren.Size = UDim2.new(1, 0, 0, 32)
+ThanhTren.BackgroundColor3 = Color3.fromRGB(22, 27, 39)
+ThanhTren.BorderSizePixel = 0
+ThanhTren.ZIndex = 25
+ThanhTren.Parent = KhungChinh
 
-local Status = Instance.new("TextLabel")
-Status.Size = UDim2.new(1, -136, 1, 0)
-Status.Position = UDim2.fromOffset(8, 0)
-Status.BackgroundTransparency = 1
-Status.Text = "lnq catalog"
-Status.TextColor3 = Color3.new(1, 1, 1)
-Status.Font = Enum.Font.GothamBold
-Status.TextSize = 10
-Status.TextXAlignment = Enum.TextXAlignment.Left
-Status.TextTruncate = Enum.TextTruncate.AtEnd
-Status.ZIndex = 16
-Status.Parent = Top
+local TrangThai = Instance.new("TextLabel")
+TrangThai.Size = UDim2.new(1, -638, 1, 0)
+TrangThai.Position = UDim2.fromOffset(10, 0)
+TrangThai.BackgroundTransparency = 1
+TrangThai.Text = "lnq • " .. TenNoiChua
+TrangThai.TextColor3 = Color3.fromRGB(226, 236, 255)
+TrangThai.Font = Enum.Font.GothamBold
+TrangThai.TextSize = 10
+TrangThai.TextXAlignment = Enum.TextXAlignment.Left
+TrangThai.TextTruncate = Enum.TextTruncate.AtEnd
+TrangThai.ZIndex = 26
+TrangThai.Parent = ThanhTren
 
-local StripBtn = Btn(Top, "Strip", Color3.fromRGB(170, 52, 52), UDim2.fromOffset(48, 20), UDim2.new(1, -104, 0.5, -10), 18)
-local CloseBtn = Btn(Top, "X", Color3.fromRGB(65, 76, 102), UDim2.fromOffset(42, 20), UDim2.new(1, -50, 0.5, -10), 18)
+local NutTuSua    = Nut(ThanhTren, "Tự sửa: BẬT", Color3.fromRGB(38, 152, 118), UDim2.fromOffset(74, 20), UDim2.new(1, -630, 0.5, -10), 28)
+local NutPeer     = Nut(ThanhTren, "Peer: BẬT", Color3.fromRGB(54, 118, 198), UDim2.fromOffset(66, 20), UDim2.new(1, -552, 0.5, -10), 28)
+local NutXoaBody  = Nut(ThanhTren, "XóaBody: BẬT", Color3.fromRGB(44, 110, 178), UDim2.fromOffset(78, 20), UDim2.new(1, -482, 0.5, -10), 28)
+local NutKhoaAnim = Nut(ThanhTren, "Khóa: BẬT", Color3.fromRGB(44, 138, 92), UDim2.fromOffset(70, 20), UDim2.new(1, -400, 0.5, -10), 28)
+local NutDungAnim = Nut(ThanhTren, "Dừng anim", Color3.fromRGB(92, 68, 168), UDim2.fromOffset(68, 20), UDim2.new(1, -326, 0.5, -10), 28)
+local NutGoDo     = Nut(ThanhTren, "Gỡ đồ", Color3.fromRGB(160, 92, 32), UDim2.fromOffset(54, 20), UDim2.new(1, -254, 0.5, -10), 28)
+local NutFixNgay  = Nut(ThanhTren, "Sửa ngay", Color3.fromRGB(46, 112, 196), UDim2.fromOffset(58, 20), UDim2.new(1, -196, 0.5, -10), 28)
+local NutAn       = Nut(ThanhTren, "Ẩn", Color3.fromRGB(65, 76, 102), UDim2.fromOffset(46, 20), UDim2.new(1, -134, 0.5, -10), 28)
+local NutHuy      = Nut(ThanhTren, "Hủy hẳn", Color3.fromRGB(195, 38, 52), UDim2.fromOffset(78, 20), UDim2.new(1, -84, 0.5, -10), 28)
 
-local SearchBox = Instance.new("TextBox")
-SearchBox.Size = UDim2.new(1, -86, 0, 24)
-SearchBox.Position = UDim2.fromOffset(6, 36)
-SearchBox.BackgroundColor3 = Color3.fromRGB(30, 36, 52)
-SearchBox.PlaceholderText = "Search name or ID..."
-SearchBox.Text = ""
-SearchBox.TextColor3 = Color3.new(1, 1, 1)
-SearchBox.PlaceholderColor3 = Color3.fromRGB(155, 168, 194)
-SearchBox.Font = Enum.Font.Gotham
-SearchBox.TextSize = 10
-SearchBox.ClearTextOnFocus = false
-SearchBox.ZIndex = 16
-SearchBox.Parent = Main
-Corner(SearchBox, 5)
+-- 2. Thanh tìm kiếm & nhập ID
+local OTim = Instance.new("TextBox")
+OTim.Size = UDim2.new(1, -254, 0, 22)
+OTim.Position = UDim2.fromOffset(8, 36)
+OTim.BackgroundColor3 = Color3.fromRGB(28, 34, 49)
+OTim.BorderSizePixel = 0
+OTim.PlaceholderText = "Tìm tên, ID đồ hoặc ID animation..."
+OTim.Text = ""
+OTim.TextColor3 = Color3.new(1, 1, 1)
+OTim.PlaceholderColor3 = Color3.fromRGB(150, 164, 192)
+OTim.Font = Enum.Font.Gotham
+OTim.TextSize = 10
+OTim.ClearTextOnFocus = false
+OTim.ZIndex = 26
+OTim.Parent = KhungChinh
+BoGoc(OTim, 6)
+Vien(OTim, Color3.fromRGB(46, 56, 80), 1)
 
-local SearchBtn = Btn(Main, "Go", Color3.fromRGB(58, 124, 224), UDim2.fromOffset(68, 24), UDim2.new(1, -74, 0, 36), 18)
+local NutTim    = Nut(KhungChinh, "Tìm", Color3.fromRGB(58, 124, 224), UDim2.fromOffset(66, 22), UDim2.new(1, -242, 0, 36), 28)
+local NutMacID  = Nut(KhungChinh, "Mặc ID", Color3.fromRGB(36, 130, 82), UDim2.fromOffset(80, 22), UDim2.new(1, -170, 0, 36), 28)
+local NutAnimID = Nut(KhungChinh, "Chạy Anim", Color3.fromRGB(116, 62, 182), UDim2.fromOffset(84, 22), UDim2.new(1, -84, 0, 36), 28)
 
-local Side = Instance.new("ScrollingFrame")
-Side.Size = UDim2.new(0, 96, 1, -68)
-Side.Position = UDim2.fromOffset(6, 64)
-Side.BackgroundColor3 = Color3.fromRGB(22, 26, 37)
-Side.ScrollBarThickness = 3
-Side.ZIndex = 15
-Side.Parent = Main
-Corner(Side, 6)
-local SideLayout = Instance.new("UIListLayout", Side); SideLayout.Padding = UDim.new(0, 3)
-local RefreshSide = AutoCanvas(Side, SideLayout, false)
+-- 2b. Thanh chỉnh X / Y / Z & Scale (gọn cùng hàng phụ, không phá bố cục)
+local OX     = ONhapSo(KhungChinh, "X", "0", UDim2.fromOffset(54, 20), UDim2.fromOffset(8, 62))
+local OY     = ONhapSo(KhungChinh, "Y", "0", UDim2.fromOffset(54, 20), UDim2.fromOffset(66, 62))
+local OZ     = ONhapSo(KhungChinh, "Z", "0", UDim2.fromOffset(54, 20), UDim2.fromOffset(124, 62))
+local OScale = ONhapSo(KhungChinh, "Scale", "1", UDim2.fromOffset(62, 20), UDim2.fromOffset(182, 62))
+local NutApPK = Nut(KhungChinh, "Chỉnh PK", Color3.fromRGB(46, 132, 178), UDim2.fromOffset(74, 20), UDim2.fromOffset(248, 62), 28)
+local LblPK   = Instance.new("TextLabel")
+LblPK.Size = UDim2.new(1, -334, 0, 20)
+LblPK.Position = UDim2.fromOffset(328, 62)
+LblPK.BackgroundTransparency = 1
+LblPK.Text = "PK: Chưa chọn"
+LblPK.TextColor3 = Color3.fromRGB(165, 195, 245)
+LblPK.Font = Enum.Font.GothamBold
+LblPK.TextSize = 9
+LblPK.TextXAlignment = Enum.TextXAlignment.Left
+LblPK.TextTruncate = Enum.TextTruncate.AtEnd
+LblPK.ZIndex = 27
+LblPK.Parent = KhungChinh
 
-local SubBar = Instance.new("ScrollingFrame")
-SubBar.Size = UDim2.new(1, -112, 0, 22)
-SubBar.Position = UDim2.fromOffset(108, 64)
-SubBar.BackgroundTransparency = 1
-SubBar.ScrollBarThickness = 2
-SubBar.ZIndex = 15
-SubBar.Parent = Main
-local SubLayout = Instance.new("UIListLayout", SubBar); SubLayout.FillDirection = Enum.FillDirection.Horizontal; SubLayout.Padding = UDim.new(0, 4)
-local RefreshSub = AutoCanvas(SubBar, SubLayout, true)
+-- 3. Cột danh mục lớn
+local CotMuc = Instance.new("ScrollingFrame")
+CotMuc.Size = UDim2.new(0, 104, 1, -96)
+CotMuc.Position = UDim2.fromOffset(8, 88)
+CotMuc.BackgroundColor3 = Color3.fromRGB(20, 24, 34)
+CotMuc.BorderSizePixel = 0
+CotMuc.ScrollBarThickness = 3
+CotMuc.ZIndex = 25
+CotMuc.Parent = KhungChinh
+BoGoc(CotMuc, 7)
+Vien(CotMuc, Color3.fromRGB(40, 49, 70), 1)
+local LayoutMuc = Instance.new("UIListLayout", CotMuc)
+LayoutMuc.Padding = UDim.new(0, 4)
+local CapNhatMuc = TuDongCuon(CotMuc, LayoutMuc, false)
 
-local Grid = Instance.new("ScrollingFrame")
-Grid.Size = UDim2.new(1, -112, 1, -94)
-Grid.Position = UDim2.fromOffset(108, 90)
-Grid.BackgroundTransparency = 1
-Grid.ScrollBarThickness = 3
-Grid.ZIndex = 15
-Grid.Parent = Main
-local GridLayout = Instance.new("UIGridLayout", Grid)
-GridLayout.CellSize = UDim2.fromOffset(96, 134)
-GridLayout.CellPadding = UDim2.fromOffset(6, 6)
-local RefreshGrid = AutoCanvas(Grid, GridLayout, false)
+-- 4. Thanh phụ
+local ThanhPhu = Instance.new("ScrollingFrame")
+ThanhPhu.Size = UDim2.new(1, -126, 0, 22)
+ThanhPhu.Position = UDim2.fromOffset(118, 88)
+ThanhPhu.BackgroundTransparency = 1
+ThanhPhu.BorderSizePixel = 0
+ThanhPhu.ScrollBarThickness = 2
+ThanhPhu.ZIndex = 25
+ThanhPhu.Parent = KhungChinh
+local LayoutPhu = Instance.new("UIListLayout", ThanhPhu)
+LayoutPhu.FillDirection = Enum.FillDirection.Horizontal
+LayoutPhu.Padding = UDim.new(0, 5)
+local CapNhatPhu = TuDongCuon(ThanhPhu, LayoutPhu, true)
 
-local AssetCache, EmoteTracks = {}, {}
-local function GetHum()
-	local c = LocalPlayer.Character
+-- 5. Lưới thẻ
+local Luoi = Instance.new("ScrollingFrame")
+Luoi.Size = UDim2.new(1, -126, 1, -122)
+Luoi.Position = UDim2.fromOffset(118, 114)
+Luoi.BackgroundTransparency = 1
+Luoi.BorderSizePixel = 0
+Luoi.ScrollBarThickness = 3
+Luoi.ZIndex = 25
+Luoi.Parent = KhungChinh
+
+local LayoutLuoi = Instance.new("UIGridLayout", Luoi)
+LayoutLuoi.CellSize = UDim2.fromOffset(128, 182)
+LayoutLuoi.CellPadding = UDim2.fromOffset(7, 7)
+local CapNhatLuoi = TuDongCuon(Luoi, LayoutLuoi, false)
+
+-- // DỌN DẸP & NHÂN VẬT
+local function DungTatCaAnim(xoaOverride)
+	if AnimLoopConn then pcall(function() AnimLoopConn:Disconnect() end); AnimLoopConn = nil end
+	if xoaOverride then AnimFolderOverride = nil end
+	for i = #EmoteTracks, 1, -1 do
+		pcall(function() EmoteTracks[i]:Stop(0.05); EmoteTracks[i]:Destroy() end)
+		EmoteTracks[i] = nil
+	end
+end
+
+local function HuyVinhVien()
+	if DaHuy then return end
+	DaHuy = true
+	for _, c in ipairs(KetNoi) do pcall(function() c:Disconnect() end) end
+	table.clear(KetNoi)
+	table.clear(DanhSachPkDaGan)
+	table.clear(CauHinhPhuKien)
+	table.clear(TrangPhucDaGan)
+	table.clear(TrangThaiDongBo)
+	BundleGanNhat = nil
+	DungTatCaAnim(true)
+	pcall(function() Gui:Destroy() end)
+end
+
+local function LayNhanVat(plr)
+	local target = plr or LocalPlayer
+	local c = target and target.Character
 	local h = c and c:FindFirstChildOfClass("Humanoid")
 	if not c or not h or h.Health <= 0 then return nil, nil end
 	return c, h
 end
 
-local function FindAttachment(char, name)
+local function TimDiemGan(char, name)
+	if not name or name == "" then return nil end
 	for _, d in ipairs(char:GetDescendants()) do
 		if d:IsA("Attachment") and d.Name == name and d.Parent and d.Parent:IsA("BasePart") then
 			return d
@@ -205,282 +424,897 @@ local function FindAttachment(char, name)
 	end
 end
 
-local function FetchObjectsSafe(id)
-	id = tonumber(id); if not id or id <= 0 then return nil end
-	if AssetCache[id] then return AssetCache[id] end
-	local uri = "rbxassetid://" .. id
-	local ok, r = pcall(function() return game:GetObjects(uri) end)
-	if ok and type(r) == "table" and #r > 0 then
-		AssetCache[id] = r
-		return r
+local function LayCauHinhPK(id)
+	local n = tonumber(id) or 0
+	if not CauHinhPhuKien[n] then
+		CauHinhPhuKien[n] = { X = 0, Y = 0, Z = 0, Scale = 1 }
 	end
+	return CauHinhPhuKien[n]
+end
+
+local function ApDungBienDoiPhuKien(char, acc, cfg)
+	if not (char and acc and acc:IsA("Accessory") and cfg) then return end
+	local handle = acc:FindFirstChild("Handle")
+	if not (handle and handle:IsA("BasePart")) then return end
+
+	local scale = math.clamp(tonumber(cfg.Scale) or 1, 0.1, 5)
+	local offset = Vector3.new(tonumber(cfg.X) or 0, tonumber(cfg.Y) or 0, tonumber(cfg.Z) or 0)
+
+	local baseSize = handle:GetAttribute("lnq_base_size")
+	if not baseSize then
+		baseSize = handle.Size
+		handle:SetAttribute("lnq_base_size", baseSize)
+	end
+	pcall(function() handle.Size = baseSize * scale end)
+
+	for _, d in ipairs(acc:GetDescendants()) do
+		if d:IsA("SpecialMesh") then
+			local baseScale = d:GetAttribute("lnq_base_scale")
+			if not baseScale then
+				baseScale = d.Scale
+				d:SetAttribute("lnq_base_scale", baseScale)
+			end
+			pcall(function() d.Scale = baseScale * scale end)
+		elseif d:IsA("Attachment") then
+			local baseCF = d:GetAttribute("lnq_base_cf")
+			if not baseCF then
+				baseCF = d.CFrame
+				d:SetAttribute("lnq_base_cf", baseCF)
+			end
+			pcall(function() d.CFrame = baseCF + offset end)
+		end
+	end
+
+	-- Nếu gắn thủ công bằng Weld/WeldConstraint thì dịch trực tiếp trên Weld
+	local weld = handle:FindFirstChildOfClass("Weld")
+	if weld then
+		local baseC1 = weld:GetAttribute("lnq_base_c1")
+		if not baseC1 then
+			baseC1 = weld.C1
+			weld:SetAttribute("lnq_base_c1", baseC1)
+		end
+		pcall(function() weld.C1 = baseC1 * CFrame.new(-offset) end)
+	end
+end
+
+local function DongBoOChinhPK(id)
+	PhuKienDangChonId = tonumber(id)
+	if not PhuKienDangChonId then
+		LblPK.Text = "PK: Chưa chọn"
+		return
+	end
+	local cfg = LayCauHinhPK(PhuKienDangChonId)
+	OX.Text = tostring(cfg.X)
+	OY.Text = tostring(cfg.Y)
+	OZ.Text = tostring(cfg.Z)
+	OScale.Text = tostring(cfg.Scale)
+	LblPK.Text = string.format("PK #%d", PhuKienDangChonId)
+end
+
+local function XoaTrangPhucHienTai(char)
+	if not char then return end
+	for _, ch in ipairs(char:GetChildren()) do
+		if ch:IsA("Shirt") or ch:IsA("Pants") or ch:IsA("ShirtGraphic") or ch:IsA("BodyColors") or ch:IsA("CharacterMesh") then
+			pcall(function() ch:Destroy() end)
+		end
+	end
+end
+
+local function XoaBodyHienTai(char, giuPhuKien)
+	if not char then return end
+	for _, ch in ipairs(char:GetChildren()) do
+		local xoa = ch:IsA("Shirt") or ch:IsA("Pants") or ch:IsA("ShirtGraphic") or ch:IsA("BodyColors") or ch:IsA("CharacterMesh")
+		if not giuPhuKien and ch:IsA("Accessory") then
+			xoa = true
+		end
+		if xoa then pcall(function() ch:Destroy() end) end
+	end
+	if not giuPhuKien and char == LocalPlayer.Character then
+		table.clear(DanhSachPkDaGan)
+		table.clear(TrangPhucDaGan)
+		BundleGanNhat = nil
+		PhuKienDangChonId = nil
+		LblPK.Text = "PK: Chưa chọn"
+	end
+end
+
+local function ThuTaiAssetAnToan(id)
+	local n = tonumber(id); if not n or n <= 0 then return nil end
+	if BoNhoDo[n] then return BoNhoDo[n] end
+	local uri = "rbxassetid://" .. n
+	local ok1, objs = pcall(function() return game:GetObjects(uri) end)
+	if ok1 and type(objs) == "table" and #objs > 0 then BoNhoDo[n] = objs; return objs end
 	local ok2, m = pcall(function() return InsertService:LoadLocalAsset(uri) end)
-	if ok2 and m then
-		AssetCache[id] = { m }
-		return AssetCache[id]
+	if ok2 and m then BoNhoDo[n] = { m }; return BoNhoDo[n] end
+	local ok3, m3 = pcall(function() return InsertService:LoadAsset(n) end)
+	if ok3 and m3 then
+		local out = {}
+		for _, ch in ipairs(m3:GetChildren()) do table.insert(out, ch) end
+		if #out > 0 then BoNhoDo[n] = out; return out end
 	end
 	return nil
 end
 
-local function WearBundleSafe(bundleId)
-	local char, hum = GetHum(); if not char or not hum then return false end
-	local okD, desc = pcall(function() return Players:GetHumanoidDescriptionFromBundle(tonumber(bundleId)) end)
-	if not okD or not desc then return false end
-	local okA = pcall(function() hum:ApplyDescriptionResetAccessories(desc) end)
-	if not okA then
-		okA = pcall(function() hum:ApplyDescription(desc) end)
+local function GanPhuKienChuan(char, hum, acc, item)
+	if not (char and hum and acc and acc:IsA("Accessory")) then return false end
+	local handle = acc:FindFirstChild("Handle")
+	if not (handle and handle:IsA("BasePart")) then
+		handle = acc:FindFirstChildWhichIsA("BasePart", true)
+		if handle then handle.Name = "Handle" end
 	end
-	return okA
-end
+	if not handle then return false end
 
-local function WearAsset(id, expectedType, isBundle)
-	id = tonumber(id); if not id or id <= 0 then return false end
-	local char, hum = GetHum(); if not char or not hum then return false end
-
-	if isBundle then
-		if WearBundleSafe(id) then return true end
+	if item and item.AccType and acc.AccessoryType == Enum.AccessoryType.Unspecified then
+		pcall(function() acc.AccessoryType = item.AccType end)
 	end
+	handle.Anchored = false
+	handle.CanCollide = false
+	handle.Massless = true
 
-	local objs = FetchObjectsSafe(id)
-	if not objs then
-		-- Fallback thử áp như accessory ID qua HumanoidDescription nếu executor chặn GetObjects
-		local okD, cur = pcall(function() return hum:GetAppliedDescription() end)
-		if okD and cur then
-			local okS = pcall(function()
-				cur.HatAccessory = (cur.HatAccessory ~= "" and (cur.HatAccessory .. "," .. id) or tostring(id))
-				hum:ApplyDescription(cur)
-			end)
-			if okS then return true end
-		end
-		return false
+	local oldSame = char:FindFirstChild(acc.Name)
+	if oldSame and oldSame:IsA("Accessory") and oldSame ~= acc then
+		pcall(function() oldSame:Destroy() end)
 	end
 
-	local applied = false
-	local function place(obj)
-		if not obj or not obj.Parent and obj == nil then return end
-		if obj:IsA("Accessory") then
-			if expectedType and obj.AccessoryType == Enum.AccessoryType.Unspecified then
-				pcall(function() obj.AccessoryType = expectedType end)
+	local att = handle:FindFirstChildOfClass("Attachment")
+	local targetAtt = (att and TimDiemGan(char, att.Name)) or TimDiemGan(char, item and item.Slot)
+	local ganXong = false
+	if att and targetAtt and targetAtt.Parent then
+		ganXong = pcall(function() hum:AddAccessory(acc) end) and acc.Parent == char
+	end
+	if not ganXong then
+		ganXong = pcall(function() hum:AddAccessory(acc) end) and acc.Parent == char
+	end
+
+	if not ganXong then
+		local anchorPart = (targetAtt and targetAtt.Parent) or char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
+		if anchorPart and anchorPart:IsA("BasePart") then
+			acc.Parent = char
+			for _, w in ipairs(handle:GetChildren()) do
+				if w:IsA("Weld") or w:IsA("WeldConstraint") then pcall(function() w:Destroy() end) end
 			end
-			local h = obj:FindFirstChild("Handle")
-			if h and h:IsA("BasePart") then
-				h.Anchored = false; h.CanCollide = false; h.Massless = true
-				local att = h:FindFirstChildOfClass("Attachment")
-				local target = att and FindAttachment(char, att.Name)
-				if att and target and target.Parent then
-					h.CFrame = target.WorldCFrame * att.CFrame:Inverse()
-					local w = Instance.new("WeldConstraint")
-					w.Part0 = target.Parent; w.Part1 = h; w.Parent = h
-					obj.Parent = char; applied = true
-				else
-					applied = pcall(function() hum:AddAccessory(obj) end) or applied
-				end
+			if att and targetAtt then
+				handle.CFrame = targetAtt.WorldCFrame * att.CFrame:Inverse()
+			else
+				handle.CFrame = anchorPart.CFrame
 			end
-		elseif obj:IsA("Shirt") or obj:IsA("Pants") or obj:IsA("ShirtGraphic") or obj:IsA("BodyColors") or obj:IsA("CharacterMesh") then
-			for _, old in ipairs(char:GetChildren()) do
-				if old.ClassName == obj.ClassName then pcall(function() old:Destroy() end) end
-			end
-			obj.Parent = char; applied = true
-		else
-			for _, ch in ipairs(obj:GetChildren()) do place(ch) end
+			local weld = Instance.new("Weld")
+			weld.Part0 = anchorPart
+			weld.Part1 = handle
+			weld.C0 = CFrame.new()
+			weld.C1 = CFrame.new()
+			weld.Parent = handle
+			ganXong = true
 		end
 	end
 
-	for _, root in ipairs(objs) do
-		local okC, clone = pcall(function() return root:Clone() end)
-		if okC and clone then place(clone) end
+	if ganXong and item and item.Id then
+		acc:SetAttribute("lnq_asset_id", tonumber(item.Id))
+		ApDungBienDoiPhuKien(char, acc, LayCauHinhPK(item.Id))
+		DongBoOChinhPK(item.Id)
 	end
-	return applied
+	return ganXong
 end
 
-local function PlayEmoteId(id)
-	local char, hum = GetHum(); if not char or not hum then return false end
-	local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", hum)
-	local animId = "rbxassetid://" .. tostring(id)
-	local objs = FetchObjectsSafe(id)
+local function ApDungTrangPhucTrucTiep(char, id)
+	if not char then return false end
+	local objs = ThuTaiAssetAnToan(id)
 	if objs then
 		for _, r in ipairs(objs) do
-			local a = r:IsA("Animation") and r or r:FindFirstChildWhichIsA("Animation", true)
-			if a and a.AnimationId ~= "" then animId = a.AnimationId; break end
+			local targets = {}
+			if r:IsA("Shirt") or r:IsA("Pants") or r:IsA("ShirtGraphic") or r:IsA("BodyColors") or r:IsA("CharacterMesh") then
+				table.insert(targets, r)
+			else
+				for _, d in ipairs(r:GetDescendants()) do
+					if d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") or d:IsA("BodyColors") or d:IsA("CharacterMesh") then
+						table.insert(targets, d)
+					end
+				end
+			end
+			if #targets > 0 then
+				for _, t in ipairs(targets) do
+					local okC, c = pcall(function() return t:Clone() end)
+					if okC and c then
+						for _, old in ipairs(char:GetChildren()) do
+							if old.ClassName == c.ClassName then pcall(function() old:Destroy() end) end
+						end
+						c.Parent = char
+						if c:IsA("Shirt") then TrangPhucDaGan.Shirt = id
+						elseif c:IsA("Pants") then TrangPhucDaGan.Pants = id
+						elseif c:IsA("ShirtGraphic") then TrangPhucDaGan.Graphic = id
+						elseif c:IsA("BodyColors") then TrangPhucDaGan.BodyColors = id end
+					end
+				end
+				return true
+			end
 		end
 	end
+
+	local shirt = char:FindFirstChildOfClass("Shirt") or Instance.new("Shirt")
+	shirt.ShirtTemplate = "rbxassetid://" .. id
+	shirt.Parent = char
+	TrangPhucDaGan.Shirt = id
+	return true
+end
+
+-- // PEER SYNC KÍN
+local function GuiDongBoNoiBo(loai, giaTri)
+	if not DongBoPeer or DaHuy then return end
+	local ok, raw = pcall(function()
+		return HttpService:JSONEncode({ app = "lnq_catalog", uid = LocalPlayer.UserId, kind = loai, val = giaTri })
+	end)
+	if not ok or not raw then return end
+	pcall(function()
+		if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+			local ch = TextChatService:FindFirstChild("TextChannels")
+			local g = ch and ch:FindFirstChild("RBXGeneral")
+			if g and g.SendAsync then g:SendAsync(LNQ_TAG .. raw) end
+		end
+	end)
+end
+
+if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+	LuuKetNoi(TextChatService.MessageReceived:Connect(function(msg)
+		if DaHuy or not DongBoPeer or not msg then return end
+		local txt = tostring(msg.Text or "")
+		if txt:sub(1, #LNQ_TAG) ~= LNQ_TAG then return end
+		local src = msg.TextSource
+		local plr = src and Players:GetPlayerByUserId(src.UserId)
+		if not plr or plr == LocalPlayer then return end
+		local ok, data = pcall(function() return HttpService:JSONDecode(txt:sub(#LNQ_TAG + 1)) end)
+		if ok and type(data) == "table" and data.app == "lnq_catalog" then
+			local char, hum = LayNhanVat(plr)
+			if not (char and hum) then return end
+			if data.kind == "bundle" then
+				local bid = tonumber(data.val) or 0
+				if bid > 0 then
+					TrangThaiDongBo[plr.UserId] = { BundleId = bid }
+					local okD, desc = pcall(function() return Players:GetHumanoidDescriptionFromBundle(bid) end)
+					if okD and desc then pcall(function() hum:ApplyDescriptionResetAccessories(desc) end) end
+				end
+			elseif data.kind == "clear" then
+				XoaBodyHienTai(char, false)
+				TrangThaiDongBo[plr.UserId] = nil
+			end
+		end
+	end))
+end
+
+-- // ANIMATION ÉP BUỘC MƯỢT
+local function GanAnimPackClient(item)
+	local char, hum = LayNhanVat(); if not char or not hum then return false end
+	local clips = item and item.Clips
+	if not clips then return false end
+	DungTatCaAnim(false)
+	AnimFolderOverride = clips
+
+	local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", hum)
+	local loaded, currentTrack, currentKey = {}, nil, nil
+	local function layTrack(key, uri)
+		if not uri then return nil end
+		if loaded[key] then return loaded[key] end
+		local a = Instance.new("Animation"); a.AnimationId = uri
+		local ok, tr = pcall(function() return animator:LoadAnimation(a) end)
+		if ok and tr then
+			tr.Looped = true
+			tr.Priority = (key == "idle") and Enum.AnimationPriority.Idle or Enum.AnimationPriority.Movement
+			loaded[key] = tr
+			table.insert(EmoteTracks, tr)
+			return tr
+		end
+	end
+
+	local lastCheck = 0
+	AnimLoopConn = RunService.RenderStepped:Connect(function()
+		if DaHuy or not hum.Parent or hum.Health <= 0 or not AnimFolderOverride then return end
+		local now = os.clock()
+		if now - lastCheck < 0.08 then return end
+		lastCheck = now
+
+		local root = char:FindFirstChild("HumanoidRootPart")
+		local spd = root and Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude or 0
+		local st = hum:GetState()
+		local key = "idle"
+		if st == Enum.HumanoidStateType.Climbing then key = "climb"
+		elseif st == Enum.HumanoidStateType.Swimming then key = "swim"
+		elseif st == Enum.HumanoidStateType.Freefall and spd < 2 then key = "fall"
+		elseif st == Enum.HumanoidStateType.Jumping then key = "jump"
+		elseif spd > 16 then key = "run"
+		elseif spd > 0.6 or hum.MoveDirection.Magnitude > 0.05 then key = "walk" end
+
+		local tr = layTrack(key, AnimFolderOverride[key] or AnimFolderOverride.idle)
+		if tr then
+			if key ~= currentKey then
+				currentKey = key
+				if currentTrack and currentTrack ~= tr then pcall(function() currentTrack:Stop(0.08) end) end
+				currentTrack = tr
+				pcall(function() tr:Play(0.08, 1, 1) end)
+			elseif not tr.IsPlaying then
+				pcall(function() tr:Play(0.05, 1, 1) end)
+			end
+		end
+	end)
+	return true
+end
+
+local function ChayAnimation(item)
+	if DaHuy then return false end
+	if item and item.IsAnimPack then return GanAnimPackClient(item) end
+	local _, hum = LayNhanVat(); if not hum then return false end
+	local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", hum)
+	local id = tonumber(type(item) == "table" and item.Id or item)
+	local animId = (type(item) == "table" and item.AnimId) or (id and ("rbxassetid://" .. id) or "")
+	if animId == "" then return false end
 	local a = Instance.new("Animation"); a.AnimationId = animId
 	local ok, tr = pcall(function() return animator:LoadAnimation(a) end)
 	if ok and tr then
 		tr.Priority = Enum.AnimationPriority.Action
-		tr:Play(0.15)
+		tr:Play(0.1)
 		table.insert(EmoteTracks, tr)
 		return true
 	end
 	return false
 end
 
-local CurrentCat, CurrentSub = "Featured", ""
-local ActivePages, SearchQueue, Seen = nil, {}, {}
-local Session, Loading, Count = 0, false, 0
+-- // ĐA TẦNG MẶC ĐỒ & PHỤ KIỆN
+local function ApDungBody(item, khongLuu)
+	if DangApDung then return false end
+	DangApDung = true
+	local okRun, ketQua = pcall(function()
+		local char, hum = LayNhanVat()
+		if not char or not hum then TrangThai.Text = "Chưa có nhân vật"; return false end
+		local id = tonumber(type(item) == "table" and item.Id or item)
+		if not id or id <= 0 then TrangThai.Text = "ID không hợp lệ"; return false end
 
-local function ClearGrid()
-	for _, ch in ipairs(Grid:GetChildren()) do if ch:IsA("Frame") then ch:Destroy() end end
-	table.clear(Seen); Count = 0; Grid.CanvasPosition = Vector2.zero; RefreshGrid()
-end
+		local laBoDo = (type(item) == "table" and item.ItemType == "Bundle")
+		local laPhuKien = (type(item) == "table" and item.IsAccessory == true) and not laBoDo
 
-local function AddCard(item)
-	local key = tostring(item.ItemType or "Asset") .. "_" .. tostring(item.Id or item.Ref)
-	if Seen[key] then return end
-	Seen[key] = true; Count += 1
-
-	local card = Instance.new("Frame"); card.BackgroundColor3 = Color3.fromRGB(26, 31, 44); card.ClipsDescendants = true; card.ZIndex = 16; card.Parent = Grid; Corner(card, 6)
-	local img = Instance.new("ImageLabel"); img.Size = UDim2.new(1, -8, 0, 66); img.Position = UDim2.fromOffset(4, 4); img.BackgroundColor3 = Color3.fromRGB(36, 43, 60); img.ScaleType = Enum.ScaleType.Fit; img.Image = ThumbAsset(item.Id, item.ItemType == "Bundle"); img.ZIndex = 17; img.Parent = card; Corner(img, 5)
-	local lbl = Instance.new("TextLabel"); lbl.Size = UDim2.new(1, -6, 0, 34); lbl.Position = UDim2.fromOffset(3, 72); lbl.BackgroundTransparency = 1; lbl.Text = tostring(item.Name or item.Id); lbl.TextColor3 = Color3.new(1, 1, 1); lbl.Font = Enum.Font.GothamSemibold; lbl.TextSize = 8; lbl.TextWrapped = true; lbl.ZIndex = 17; lbl.Parent = card
-	local act = Btn(card, (CurrentCat == "Emotes") and "Play" or (item.Ref and "Remove" or "Wear"), Color3.fromRGB(58, 124, 224), UDim2.new(1, -8, 0, 20), UDim2.fromOffset(4, 110), 18)
-	act.MouseButton1Click:Connect(function()
-		if item.Ref then
-			pcall(function() item.Ref:Destroy() end)
-			Status.Text = "Removed " .. tostring(item.Name)
-		elseif CurrentCat == "Emotes" then
-			Status.Text = (PlayEmoteId(item.Id) and "Playing " or "Blocked ") .. tostring(item.Name)
-		else
-			local cat = CatByKey[CurrentCat]
-			local ok = WearAsset(item.Id, cat and cat.AccType or nil, item.ItemType == "Bundle")
-			Status.Text = (ok and "Wore " or "Blocked ") .. tostring(item.Name)
-		end
-	end)
-	RefreshGrid()
-end
-
-local function OpenPages(catKey, kw, ignoreTypes)
-	local cat = CatByKey[catKey]
-	local okP, params = pcall(function() return CatalogSearchParams.new() end)
-	if not okP or not params then return nil end
-	params.SearchKeyword = kw or ""
-	pcall(function() params.Limit = 60 end)
-	if not ignoreTypes and cat and cat.Assets then
-		local list = {}
-		for _, n in ipairs(cat.Assets) do
-			local okE, e = pcall(function() return Enum.AvatarAssetType[n] end)
-			if okE and e then table.insert(list, e) end
-		end
-		if #list > 0 then pcall(function() params.AssetTypes = list end) end
-	end
-	if catKey == "Bundles" then
-		pcall(function() params.BundleTypes = { Enum.BundleType.BodyParts, Enum.BundleType.Animations, Enum.BundleType.Shoes } end)
-	end
-	local okR, res = pcall(function() return AvatarEditorService:SearchCatalog(params) end)
-	return (okR and res) and res or nil
-end
-
-local function LoadBatch(mySession, pagesToRead)
-	if Loading or mySession ~= Session then return end
-	Loading = true
-	local addedTotal = 0
-	pcall(function()
-		for _ = 1, (pagesToRead or 1) do
-			if mySession ~= Session then break end
-			if not ActivePages then
-				local entry = table.remove(SearchQueue, 1)
-				if entry == nil then break end
-				ActivePages = OpenPages(CurrentCat, entry.kw, entry.ignoreTypes)
-				if not ActivePages then continue end
-			end
-			local okPage, page = pcall(function() return ActivePages:GetCurrentPage() end)
-			if okPage and type(page) == "table" and #page > 0 then
-				for _, it in ipairs(page) do
-					if mySession ~= Session then break end
-					local before = Count
-					AddCard({ Id = it.Id, Name = it.Name, ItemType = tostring(it.ItemType or "Asset") })
-					if Count > before then addedTotal += 1 end
+		if laBoDo then
+			if CheDoXoaKhiMacBody then XoaBodyHienTai(char, false) end
+			local okD, desc = pcall(function() return Players:GetHumanoidDescriptionFromBundle(id) end)
+			if okD and desc then
+				local okA = pcall(function() hum:ApplyDescriptionResetAccessories(desc) end)
+					or pcall(function() hum:ApplyDescription(desc) end)
+				if okA then
+					if not khongLuu then BundleGanNhat = id end
+					GuiDongBoNoiBo("bundle", id)
+					return true
 				end
 			end
-			local finished = false
-			pcall(function() finished = ActivePages.IsFinished == true end)
-			if finished then ActivePages = nil else pcall(function() ActivePages:AdvanceToNextPageAsync() end) end
-			task.wait(0.3)
 		end
+
+		if CheDoXoaKhiMacBody and not laPhuKien then
+			XoaTrangPhucHienTai(char)
+		end
+
+		local objs = ThuTaiAssetAnToan(id)
+		local daGan = false
+		if objs then
+			for _, r in ipairs(objs) do
+				local okC, c = pcall(function() return r:Clone() end)
+				if okC and c then
+					if c:IsA("Accessory") then
+						if GanPhuKienChuan(char, hum, c, item) then daGan = true end
+					elseif c:IsA("Shirt") or c:IsA("Pants") or c:IsA("ShirtGraphic") or c:IsA("BodyColors") or c:IsA("CharacterMesh") then
+						for _, old in ipairs(char:GetChildren()) do
+							if old.ClassName == c.ClassName then pcall(function() old:Destroy() end) end
+						end
+						c.Parent = char
+						if not khongLuu then
+							if c:IsA("Shirt") then TrangPhucDaGan.Shirt = id
+							elseif c:IsA("Pants") then TrangPhucDaGan.Pants = id
+							elseif c:IsA("ShirtGraphic") then TrangPhucDaGan.Graphic = id
+							elseif c:IsA("BodyColors") then TrangPhucDaGan.BodyColors = id end
+						end
+						daGan = true
+					else
+						for _, d in ipairs(c:GetDescendants()) do
+							if d:IsA("Accessory") then
+								local okD, dc = pcall(function() return d:Clone() end)
+								if okD and dc and GanPhuKienChuan(char, hum, dc, item) then daGan = true end
+							end
+						end
+					end
+				end
+			end
+		end
+
+		if daGan then
+			if laPhuKien and not khongLuu then
+				local tonTai = false
+				for _, pk in ipairs(DanhSachPkDaGan) do
+					if pk.Id == id then tonTai = true; break end
+				end
+				if not tonTai then
+					table.insert(DanhSachPkDaGan, { Id = id, Slot = item.Slot, AccType = item.AccType })
+				end
+			end
+			return true
+		end
+
+		if not laPhuKien and ApDungTrangPhucTrucTiep(char, id) then
+			return true
+		end
+
+		if laPhuKien then
+			local acc = Instance.new("Accessory")
+			acc.Name = "lnq_acc_" .. tostring(id)
+			acc.AccessoryType = (item and item.AccType) or Enum.AccessoryType.Hat
+			local handle = Instance.new("Part")
+			handle.Name = "Handle"
+			handle.Size = Vector3.new(1, 1, 1)
+			handle.Transparency = 1
+			handle.CanCollide = false
+			handle.Massless = true
+			handle.Parent = acc
+			local att = Instance.new("Attachment")
+			att.Name = (item and item.Slot) or "HatAttachment"
+			att.Parent = handle
+			if GanPhuKienChuan(char, hum, acc, item) then
+				if not khongLuu then
+					table.insert(DanhSachPkDaGan, { Id = id, Slot = item.Slot, AccType = item.AccType })
+				end
+				return true
+			end
+		end
+
+		TrangThai.Text = "Chặn #" .. id .. " (game/executor khóa quyền)"
+		return false
 	end)
-	if addedTotal == 0 and Count == 0 then
-		Status.Text = CurrentCat .. " (Catalog API blocked/empty)"
-	else
-		Status.Text = string.format("%s (%d)", CurrentCat, Count)
+	DangApDung = false
+	if not okRun then
+		LoiGanNhat = tostring(ketQua)
+		TrangThai.Text = "Lỗi mặc đồ: " .. LoiGanNhat
+		return false
 	end
-	Loading = false
+	return ketQua
 end
 
-local function LoadCategory(key, kw)
-	Session += 1; local mySession = Session
-	CurrentCat = key; ActivePages = nil; table.clear(SearchQueue); ClearGrid()
-
-	local cat = CatByKey[key] or CatByKey.Featured
-	for _, ch in ipairs(SubBar:GetChildren()) do if ch:IsA("TextButton") then ch:Destroy() end end
-	for _, pair in ipairs(cat.Sub or { { "All", "" } }) do
-		local b = Btn(SubBar, pair[1], (pair[2] == CurrentSub) and Color3.fromRGB(58, 124, 224) or Color3.fromRGB(36, 43, 60), UDim2.fromOffset(70, 18), nil, 17)
-		b.MouseButton1Click:Connect(function() CurrentSub = pair[2]; LoadCategory(key, SearchBox.Text) end)
+-- // ẢNH CATALOG: CACHE + ĐỔI LOẠI 1 LẦN
+local function GanAnhOnDinh(img, id, laBoDo, badge)
+	local n = tonumber(id) or 0
+	if n <= 0 or not img or not img.Parent then return end
+	local key = tostring(n) .. "_" .. (laBoDo and "B" or "A")
+	if BoNhoAnh[key] then
+		img.Image = BoNhoAnh[key]
+		if badge then badge.Text = laBoDo and "BỘ" or "ĐỒ" end
+		return
 	end
-	RefreshSub()
+	local url1 = string.format("rbxthumb://type=%s&id=%d&w=150&h=150", laBoDo and "BundleThumbnail" or "Asset", n)
+	local url2 = string.format("rbxthumb://type=%s&id=%d&w=150&h=150", laBoDo and "Asset" or "BundleThumbnail", n)
+	img.Image = url1
+	if badge then badge.Text = laBoDo and "BỘ" or "ĐỒ" end
 
-	if key == "Equipped" then
+	task.delay(1.8, function()
+		if DaHuy or not img or not img.Parent then return end
+		if not img.IsLoaded and img.Image == url1 then
+			img.Image = url2
+			BoNhoAnh[key] = url2
+		elseif img.IsLoaded then
+			BoNhoAnh[key] = url1
+		end
+	end)
+end
+
+-- // LỌC TAG + ĐA TRANG + HTTP FALLBACK
+local function KhopTagClient(sub, itemName, assetTypeStr, isBundle)
+	if not sub or not sub.Assets or sub.Label == "Tất cả" then return true end
+	local allowed = {}
+	for _, n in ipairs(sub.Assets) do allowed[string.lower(n)] = true end
+	if assetTypeStr and allowed[string.lower(assetTypeStr)] then return true end
+	if isBundle and sub.Mode == "Bundle" then return true end
+	local low = string.lower(itemName or "")
+	if sub.Kw and sub.Kw ~= "" then
+		for token in string.gmatch(string.lower(sub.Kw), "%S+") do
+			if low:find(token, 1, true) then return true end
+		end
+	end
+	return false
+end
+
+local MucChon, PhuChon = CayDanhMuc[1], CayDanhMuc[1].Subs[1]
+local PackQueue, DaHien = {}, {}
+local PagesCurrent, HttpCursor, HttpDone = nil, "", false
+local RenderedCount, Busy, Phien = 0, false, 0
+
+local function LayHttpCatalog(sub, kw, cursor)
+	local req = (syn and syn.request) or http_request or request
+	if not req then return nil, "" end
+	local url = string.format(
+		"https://catalog.roblox.com/v1/search/items/details?Limit=%d&Category=%d&Keyword=%s%s",
+		MAX_PACK, sub.CatNum or 1,
+		HttpService:UrlEncode((kw ~= "" and kw) or (sub.Kw or "")),
+		(cursor and cursor ~= "") and ("&Cursor=" .. HttpService:UrlEncode(cursor)) or ""
+	)
+	local ok, res = pcall(function() return req({ Url = url, Method = "GET" }) end)
+	if not ok or not res or not res.Body then return nil, "" end
+	local okJ, data = pcall(function() return HttpService:JSONDecode(res.Body) end)
+	if not okJ or type(data) ~= "table" or type(data.data) ~= "table" then return nil, "" end
+	local list = {}
+	for _, it in ipairs(data.data) do
+		local isBundle = tostring(it.itemType or ""):lower():find("bundle") ~= nil
+		local atStr = tostring(it.assetType or "")
+		local name = it.name or ("#" .. tostring(it.id))
+		if KhopTagClient(sub, name, atStr, isBundle) then
+			table.insert(list, {
+				Id = it.id, Name = name, Tag = sub.Label,
+				ItemType = isBundle and "Bundle" or "Asset",
+				IsAccessory = sub.IsAccessory, Slot = sub.Slot, AccType = sub.AccType,
+			})
+		end
+	end
+	return list, tostring(data.nextPageCursor or "")
+end
+
+local function XoaLuoi()
+	for _, ch in ipairs(Luoi:GetChildren()) do if ch:IsA("Frame") then ch:Destroy() end end
+	table.clear(PackQueue); table.clear(DaHien)
+	PagesCurrent, HttpCursor, HttpDone = nil, "", false
+	RenderedCount = 0
+	Luoi.CanvasPosition = Vector2.zero
+	CapNhatLuoi()
+end
+
+local function TaoThe(item)
+	local card = Instance.new("Frame")
+	card.BackgroundColor3 = Color3.fromRGB(24, 29, 42); card.BorderSizePixel = 0
+	card.ClipsDescendants = true; card.ZIndex = 26; card.Parent = Luoi
+	BoGoc(card, 8); Vien(card, Color3.fromRGB(46, 56, 82), 1)
+
+	local imgBox = Instance.new("Frame")
+	imgBox.Size = UDim2.new(1, -8, 0, 84); imgBox.Position = UDim2.fromOffset(4, 4)
+	imgBox.BackgroundColor3 = Color3.fromRGB(34, 41, 58); imgBox.BorderSizePixel = 0
+	imgBox.ZIndex = 27; imgBox.Parent = card; BoGoc(imgBox, 6)
+
+	local img = Instance.new("ImageLabel")
+	img.Size = UDim2.new(1, -4, 1, -4); img.Position = UDim2.fromOffset(2, 2)
+	img.BackgroundTransparency = 1; img.ScaleType = Enum.ScaleType.Fit; img.ZIndex = 28; img.Parent = imgBox
+
+	local badge = Instance.new("TextLabel")
+	badge.Size = UDim2.new(0, 44, 0, 13); badge.Position = UDim2.fromOffset(4, 4)
+	badge.BackgroundColor3 = Color3.fromRGB(15, 18, 26); badge.BackgroundTransparency = 0.2
+	badge.Text = "#" .. tostring(item.Id or 0); badge.TextColor3 = Color3.fromRGB(170, 212, 255)
+	badge.Font = Enum.Font.GothamBold; badge.TextSize = 7; badge.ZIndex = 29; badge.Parent = imgBox; BoGoc(badge, 4)
+	GanAnhOnDinh(img, item.Id, item.ItemType == "Bundle", badge)
+
+	local tag = Instance.new("TextLabel")
+	tag.Size = UDim2.new(1, -8, 0, 13); tag.Position = UDim2.fromOffset(4, 90)
+	tag.BackgroundTransparency = 1; tag.Text = tostring(item.Tag or PhuChon.Label)
+	tag.TextColor3 = Color3.fromRGB(128, 178, 255); tag.Font = Enum.Font.GothamBold; tag.TextSize = 8
+	tag.TextXAlignment = Enum.TextXAlignment.Left; tag.TextTruncate = Enum.TextTruncate.AtEnd; tag.ZIndex = 27; tag.Parent = card
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -8, 0, 44); lbl.Position = UDim2.fromOffset(4, 104)
+	lbl.BackgroundTransparency = 1; lbl.Text = tostring(item.Name or item.Id)
+	lbl.TextColor3 = Color3.new(1, 1, 1); lbl.Font = Enum.Font.GothamSemibold; lbl.TextSize = 8
+	lbl.TextWrapped = true; lbl.TextYAlignment = Enum.TextYAlignment.Top; lbl.ZIndex = 27; lbl.Parent = card
+
+	local laAnim = (item.AnimId ~= nil) or (item.IsAnimPack == true) or (PhuChon.Mode == "Emote") or (PhuChon.Mode == "AnimPack")
+	local chuNut = item.Ref and "Tháo" or (item.IsAnimPack and "Ép anim" or (laAnim and "Chạy" or (item.IsAccessory and "Gắn PK" or "Ép mặc")))
+	local nut = Nut(card, chuNut, Color3.fromRGB(58, 124, 224), UDim2.new(1, -8, 0, 22), UDim2.new(0, 4, 1, -26), 28)
+
+	LuuKetNoi(nut.MouseButton1Click:Connect(function()
+		if item.Ref then
+			pcall(function() item.Ref:Destroy() end)
+			TrangThai.Text = "Đã tháo " .. tostring(item.Name)
+		elseif laAnim then
+			TrangThai.Text = (ChayAnimation(item) and "Đã ép anim " or "Lỗi anim ") .. tostring(item.Name)
+		else
+			if ApDungBody(item, false) then TrangThai.Text = "Đã gắn " .. tostring(item.Name) end
+		end
+	end))
+end
+
+local function NapThemPack(sub, kw, phien)
+	if DaHuy or phien ~= Phien then return end
+	local pack = {}
+	local function pushItem(it)
+		if #pack >= MAX_PACK then return false end
+		local key = tostring(it.ItemType or "Asset") .. "_" .. tostring(it.Id or it.Ref)
+		if DaHien[key] then return true end
+		DaHien[key] = true
+		table.insert(pack, it)
+		return true
+	end
+
+	if sub.Mode == "Equipped" then
 		local c = LocalPlayer.Character
 		if c then
 			for _, ch in ipairs(c:GetChildren()) do
 				if ch:IsA("Accessory") or ch:IsA("Shirt") or ch:IsA("Pants") or ch:IsA("ShirtGraphic") then
-					AddCard({ Id = 0, Name = ch.Name, Ref = ch })
+					if not pushItem({ Id = ch:GetAttribute("lnq_asset_id") or 0, Name = ch.Name, Tag = ch.ClassName, Ref = ch }) then break end
 				end
 			end
 		end
-		Status.Text = "Equipped (" .. Count .. ")"
-		return
+	elseif sub.Mode == "AnimPack" and RenderedCount == 0 then
+		for _, it in ipairs(GoAnimMau) do
+			if not pushItem({ Id = it.Id, Name = it.Name, Tag = sub.Label, ItemType = "Bundle", IsAnimPack = true, Clips = it.Clips }) then break end
+		end
+	elseif sub.Mode == "Emote" and RenderedCount == 0 then
+		for _, it in ipairs(EmoteMau) do
+			if not pushItem({ Id = it.Id, Name = it.Name, Tag = sub.Label, ItemType = "Asset", AnimId = it.AnimId }) then break end
+		end
+	else
+		if not PagesCurrent then
+			local okP, params = pcall(function() return CatalogSearchParams.new() end)
+			if okP and params then
+				params.SearchKeyword = (kw ~= "" and kw) or (sub.Kw or "")
+				pcall(function() params.Limit = MAX_PACK end)
+				if sub.Mode == "Bundle" then
+					pcall(function() params.BundleTypes = { Enum.BundleType.BodyParts, Enum.BundleType.Shoes } end)
+				elseif sub.Assets then
+					local list = {}
+					for _, n in ipairs(sub.Assets) do
+						local okE, e = pcall(function() return Enum.AvatarAssetType[n] end)
+						if okE and e then table.insert(list, e) end
+					end
+					if #list > 0 then pcall(function() params.AssetTypes = list end) end
+				end
+				local okR, pages = pcall(function() return AvatarEditorService:SearchCatalog(params) end)
+				if okR and pages then PagesCurrent = pages end
+			end
+		end
+
+		if PagesCurrent then
+			local okPage, page = pcall(function() return PagesCurrent:GetCurrentPage() end)
+			if okPage and type(page) == "table" then
+				for _, it in ipairs(page) do
+					local isBundle = (sub.Mode == "Bundle" or tostring(it.ItemType) == "Bundle")
+					local atStr = tostring(it.AssetType or "")
+					if KhopTagClient(sub, it.Name, atStr, isBundle) then
+						if not pushItem({
+							Id = it.Id, Name = it.Name, Tag = sub.Label,
+							ItemType = isBundle and "Bundle" or "Asset",
+							IsAccessory = sub.IsAccessory, Slot = sub.Slot, AccType = sub.AccType,
+						}) then break end
+					end
+				end
+			end
+			local xong = true
+			pcall(function() xong = PagesCurrent.IsFinished == true end)
+			if not xong then pcall(function() PagesCurrent:AdvanceToNextPageAsync() end) else PagesCurrent = nil end
+		end
+
+		if #pack == 0 and not HttpDone then
+			local list, nextCursor = LayHttpCatalog(sub, kw, HttpCursor)
+			if list and #list > 0 then
+				for _, it in ipairs(list) do
+					if not pushItem(it) then break end
+				end
+				HttpCursor = nextCursor
+				if HttpCursor == "" then HttpDone = true end
+			else
+				HttpDone = true
+			end
+		end
 	end
 
-	local term = (kw and kw ~= "") and kw or CurrentSub
-	table.insert(SearchQueue, { kw = term, ignoreTypes = false })
-	table.insert(SearchQueue, { kw = term ~= "" and term or "popular", ignoreTypes = true })
-	task.spawn(function() LoadBatch(mySession, 2) end)
+	for _, it in ipairs(pack) do table.insert(PackQueue, it) end
 end
 
-for _, c in ipairs(Cats) do
-	local b = Btn(Side, c.Label, Color3.fromRGB(34, 40, 56), UDim2.new(1, -4, 0, 22), nil, 17)
-	b.MouseButton1Click:Connect(function()
-		CurrentSub = ""
-		for _, ch in ipairs(Side:GetChildren()) do if ch:IsA("TextButton") then ch.BackgroundColor3 = Color3.fromRGB(34, 40, 56) end end
+local function HienDan(phien, soLuong)
+	if DaHuy or Busy or phien ~= Phien then return end
+	Busy = true
+	if #PackQueue == 0 then NapThemPack(PhuChon, OTim.Text, phien) end
+
+	local added = 0
+	while added < soLuong and #PackQueue > 0 and phien == Phien and not DaHuy do
+		local item = table.remove(PackQueue, 1)
+		TaoThe(item)
+		RenderedCount += 1
+		added += 1
+	end
+
+	CapNhatLuoi()
+	TrangThai.Text = string.format("%s • %s (%d)", MucChon.Label, PhuChon.Label, RenderedCount)
+	Busy = false
+end
+
+local function NapMucPhu(muc, kw)
+	if DaHuy then return end
+	Phien += 1
+	MucChon = muc
+	PhuChon = muc.Subs[1]
+	XoaLuoi()
+
+	for _, ch in ipairs(ThanhPhu:GetChildren()) do if ch:IsA("TextButton") then ch:Destroy() end end
+
+	local function chonSub(sub, nutSub)
+		Phien += 1; local sp = Phien
+		PhuChon = sub
+		XoaLuoi()
+		for _, ch in ipairs(ThanhPhu:GetChildren()) do
+			if ch:IsA("TextButton") then ch.BackgroundColor3 = Color3.fromRGB(34, 41, 58) end
+		end
+		if nutSub then nutSub.BackgroundColor3 = Color3.fromRGB(58, 124, 224) end
+		TrangThai.Text = string.format("Đang tải %s • %s...", MucChon.Label, PhuChon.Label)
+		task.spawn(function()
+			NapThemPack(sub, kw, sp)
+			HienDan(sp, 12)
+		end)
+	end
+
+	local nutDau
+	for i, sub in ipairs(muc.Subs) do
+		local b = Nut(ThanhPhu, sub.Label, Color3.fromRGB(34, 41, 58), UDim2.fromOffset(86, 20), nil, 27)
+		if i == 1 then nutDau = b end
+		LuuKetNoi(b.MouseButton1Click:Connect(function() chonSub(sub, b) end))
+	end
+	CapNhatPhu()
+	chonSub(PhuChon, nutDau)
+end
+
+for i, muc in ipairs(CayDanhMuc) do
+	local b = Nut(CotMuc, muc.Label, i == 1 and Color3.fromRGB(58, 124, 224) or Color3.fromRGB(32, 38, 53), UDim2.new(1, -4, 0, 24), nil, 27)
+	LuuKetNoi(b.MouseButton1Click:Connect(function()
+		for _, ch in ipairs(CotMuc:GetChildren()) do
+			if ch:IsA("TextButton") then ch.BackgroundColor3 = Color3.fromRGB(32, 38, 53) end
+		end
 		b.BackgroundColor3 = Color3.fromRGB(58, 124, 224)
-		LoadCategory(c.Key, SearchBox.Text)
-	end)
+		KhungChinh.Visible = true
+		NapMucPhu(muc, OTim.Text)
+	end))
 end
-RefreshSide()
+CapNhatMuc()
 
-Grid:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
-	if Grid.CanvasPosition.Y + Grid.AbsoluteSize.Y >= Grid.AbsoluteCanvasSize.Y - 180 then
-		if not Loading and (ActivePages ~= nil or #SearchQueue > 0) then
-			local s = Session; task.spawn(function() LoadBatch(s, 1) end)
-		end
+-- // CUỘN TẢI TIẾP
+LuuKetNoi(Luoi:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+	if DaHuy or Busy then return end
+	if Luoi.CanvasPosition.Y + Luoi.AbsoluteSize.Y >= Luoi.AbsoluteCanvasSize.Y - 140 then
+		task.spawn(function() HienDan(Phien, REVEAL_STEP) end)
 	end
-end)
+end))
 
-local dragging, dragStart, startPos = false
-Top.InputBegan:Connect(function(i)
+-- // KÉO THẢ MƯỢT
+local dangKeo, batDau, viTriCu = false, Vector2.zero, UDim2.new()
+LuuKetNoi(ThanhTren.InputBegan:Connect(function(i)
 	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-		dragging = true; dragStart = i.Position; startPos = Main.Position
-		i.Changed:Connect(function() if i.UserInputState == Enum.UserInputState.End then dragging = false end end)
+		dangKeo = true
+		batDau = i.Position
+		KhungChinh.AnchorPoint = Vector2.new(0, 0)
+		KhungChinh.Position = UDim2.fromOffset(KhungChinh.AbsolutePosition.X, KhungChinh.AbsolutePosition.Y)
+		viTriCu = KhungChinh.Position
+		i.Changed:Connect(function() if i.UserInputState == Enum.UserInputState.End then dangKeo = false end end)
 	end
-end)
-UserInputService.InputChanged:Connect(function(i)
-	if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
-		local d = i.Position - dragStart
-		Main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+end))
+LuuKetNoi(UserInputService.InputChanged:Connect(function(i)
+	if dangKeo and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+		local d = i.Position - batDau
+		KhungChinh.Position = UDim2.fromOffset(viTriCu.X.Offset + d.X, viTriCu.Y.Offset + d.Y)
 	end
-end)
+end))
 
-Toggle.MouseButton1Click:Connect(function() FitMenu(); Main.Visible = not Main.Visible end)
-CloseBtn.MouseButton1Click:Connect(function() Main.Visible = false end)
-SearchBtn.MouseButton1Click:Connect(function() LoadCategory(CurrentCat, SearchBox.Text) end)
-SearchBox.FocusLost:Connect(function(enter) if enter then LoadCategory(CurrentCat, SearchBox.Text) end)
-StripBtn.MouseButton1Click:Connect(function()
-	local c = LocalPlayer.Character
-	if c then
-		for _, ch in ipairs(c:GetChildren()) do
-			if ch:IsA("Accessory") or ch:IsA("Shirt") or ch:IsA("Pants") or ch:IsA("ShirtGraphic") then pcall(function() ch:Destroy() end) end
+-- // AUTO-HEAL WATCHDOG
+local function ChayTuSuaNgay()
+	local ok, err = pcall(function()
+		if not Gui.Parent then Gui.Parent = NoiChua end
+		Gui.Enabled = true
+		KhungChinh.Visible = true
+		CanChinh()
+		if KhoaRespawnAnim and AnimFolderOverride then
+			GanAnimPackClient({ Clips = AnimFolderOverride, IsAnimPack = true })
+		end
+		local char, hum = LayNhanVat()
+		if char and hum then
+			if BundleGanNhat then
+				ApDungBody({ Id = BundleGanNhat, ItemType = "Bundle" }, true)
+			end
+			for _, id in pairs(TrangPhucDaGan) do
+				if id then ApDungBody({ Id = id, ItemType = "Asset" }, true) end
+			end
+			for _, pk in ipairs(DanhSachPkDaGan) do
+				if not char:FindFirstChild("lnq_acc_" .. tostring(pk.Id)) then
+					ApDungBody({ Id = pk.Id, IsAccessory = true, Slot = pk.Slot, AccType = pk.AccType }, true)
+				end
+			end
+		end
+	end)
+	if not ok then
+		LoiGanNhat = tostring(err)
+		TrangThai.Text = "Lỗi: " .. LoiGanNhat
+	else
+		TrangThai.Text = "Đã tự sửa & đồng bộ"
+	end
+end
+
+task.spawn(function()
+	while not DaHuy do
+		task.wait(4)
+		if DaHuy then break end
+		if TuSuaLoi then
+			if not Gui.Parent then Gui.Parent = NoiChua end
+			if not Gui.Enabled then Gui.Enabled = true end
 		end
 	end
-	Status.Text = "Stripped"
 end)
 
-LoadCategory("Featured", "")
+LuuKetNoi(LocalPlayer.CharacterAdded:Connect(function()
+	if DaHuy or not TuSuaLoi then return end
+	task.wait(1.0)
+	ChayTuSuaNgay()
+end))
+
+-- // SỰ KIỆN NÚT
+LuuKetNoi(NutApPK.MouseButton1Click:Connect(function()
+	local char = LayNhanVat()
+	if not char then TrangThai.Text = "Chưa có nhân vật"; return end
+	local id = PhuKienDangChonId
+	if not id and #DanhSachPkDaGan > 0 then
+		id = DanhSachPkDaGan[#DanhSachPkDaGan].Id
+	end
+	if not id then TrangThai.Text = "Chưa có phụ kiện để chỉnh"; return end
+
+	local cfg = LayCauHinhPK(id)
+	cfg.X = tonumber(OX.Text) or 0
+	cfg.Y = tonumber(OY.Text) or 0
+	cfg.Z = tonumber(OZ.Text) or 0
+	cfg.Scale = math.clamp(tonumber(OScale.Text) or 1, 0.1, 5)
+	PhuKienDangChonId = id
+	LblPK.Text = string.format("PK #%d", id)
+
+	local daAp = false
+	for _, ch in ipairs(char:GetChildren()) do
+		if ch:IsA("Accessory") and tonumber(ch:GetAttribute("lnq_asset_id")) == id then
+			ApDungBienDoiPhuKien(char, ch, cfg)
+			daAp = true
+		end
+	end
+	if not daAp then
+		for _, ch in ipairs(char:GetChildren()) do
+			if ch:IsA("Accessory") then ApDungBienDoiPhuKien(char, ch, cfg) end
+		end
+	end
+	TrangThai.Text = string.format("PK #%d (%.2f,%.2f,%.2f) x%.2f", id, cfg.X, cfg.Y, cfg.Z, cfg.Scale)
+end))
+
+LuuKetNoi(NutMo.MouseButton1Click:Connect(function() if DaHuy then return end; CanChinh(); KhungChinh.Visible = not KhungChinh.Visible end))
+LuuKetNoi(NutAn.MouseButton1Click:Connect(function() KhungChinh.Visible = false end))
+LuuKetNoi(NutHuy.MouseButton1Click:Connect(HuyVinhVien))
+LuuKetNoi(NutFixNgay.MouseButton1Click:Connect(ChayTuSuaNgay))
+
+LuuKetNoi(NutTuSua.MouseButton1Click:Connect(function()
+	TuSuaLoi = not TuSuaLoi
+	NutTuSua.Text = TuSuaLoi and "Tự sửa: BẬT" or "Tự sửa: TẮT"
+	NutTuSua.BackgroundColor3 = TuSuaLoi and Color3.fromRGB(38, 152, 118) or Color3.fromRGB(92, 98, 112)
+end))
+LuuKetNoi(NutPeer.MouseButton1Click:Connect(function()
+	DongBoPeer = not DongBoPeer
+	NutPeer.Text = DongBoPeer and "Peer: BẬT" or "Peer: TẮT"
+	NutPeer.BackgroundColor3 = DongBoPeer and Color3.fromRGB(54, 118, 198) or Color3.fromRGB(92, 98, 112)
+end))
+LuuKetNoi(NutXoaBody.MouseButton1Click:Connect(function()
+	CheDoXoaKhiMacBody = not CheDoXoaKhiMacBody
+	NutXoaBody.Text = CheDoXoaKhiMacBody and "XóaBody: BẬT" or "XóaBody: TẮT"
+	NutXoaBody.BackgroundColor3 = CheDoXoaKhiMacBody and Color3.fromRGB(44, 110, 178) or Color3.fromRGB(92, 98, 112)
+end))
+LuuKetNoi(NutKhoaAnim.MouseButton1Click:Connect(function()
+	KhoaRespawnAnim = not KhoaRespawnAnim
+	NutKhoaAnim.Text = KhoaRespawnAnim and "Khóa: BẬT" or "Khóa: TẮT"
+	NutKhoaAnim.BackgroundColor3 = KhoaRespawnAnim and Color3.fromRGB(44, 138, 92) or Color3.fromRGB(92, 98, 112)
+end))
+LuuKetNoi(NutDungAnim.MouseButton1Click:Connect(function() DungTatCaAnim(true); TrangThai.Text = "Đã dừng anim" end))
+LuuKetNoi(NutGoDo.MouseButton1Click:Connect(function()
+	local char = LayNhanVat()
+	if char then XoaBodyHienTai(char, false) end
+	GuiDongBoNoiBo("clear", 0)
+	TrangThai.Text = "Đã gỡ đồ"
+end))
+LuuKetNoi(NutTim.MouseButton1Click:Connect(function() NapMucPhu(MucChon, OTim.Text) end))
+LuuKetNoi(OTim.FocusLost:Connect(function(enter) if enter then NapMucPhu(MucChon, OTim.Text) end end))
+
+LuuKetNoi(NutMacID.MouseButton1Click:Connect(function()
+	local id = tonumber(tostring(OTim.Text or ""):match("%d+"))
+	if id and ApDungBody({ Id = id, IsAccessory = (MucChon.Key == "PhuKien"), Slot = PhuChon.Slot, AccType = PhuChon.AccType }, false) then
+		TrangThai.Text = "Đã gắn #" .. id
+	end
+end))
+
+LuuKetNoi(NutAnimID.MouseButton1Click:Connect(function()
+	local id = tonumber(tostring(OTim.Text or ""):match("%d+"))
+	if id then
+		local ok = ChayAnimation({ Id = id, IsAnimPack = (PhuChon.Mode == "AnimPack") })
+		TrangThai.Text = (ok and "Đã ép anim #" or "Lỗi Anim #") .. id
+	end
+end))
+
+NapMucPhu(CayDanhMuc[1], "")
