@@ -1,4 +1,4 @@
--- lnqhub | Delta Mobile First (Bật là mở ngay)
+-- lnqhub | Delta Mobile (Tap-to-Open Fix + Exact Position)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
@@ -16,7 +16,6 @@ local CONFIG = {
 	TargetFpsCap = 60,
 }
 
--- Chọn parent an toàn cho Delta
 local function getParent()
 	local p
 	pcall(function() if gethui then p = gethui() end end)
@@ -27,9 +26,8 @@ end
 
 local rootParent = getParent()
 
--- Dọn bản cũ
 for _, container in ipairs({
-	gethui and (pcall(gethui) and gethui()) or nil,
+	pcall(function() return gethui and gethui() end) and (gethui and gethui()) or nil,
 	pcall(function() return game:GetService("CoreGui") end) and game:GetService("CoreGui") or nil,
 	player:FindFirstChildOfClass("PlayerGui"),
 }) do
@@ -51,26 +49,43 @@ if not gui.Parent then
 	if pg then gui.Parent = pg end
 end
 
--- Kéo thả mượt bằng touch/chuột
-local function enableDrag(target, handle)
+-- Kéo thả không chặn tap/click (chỉ kéo khi di chuyển > 10px)
+local function attachDrag(target, handle, onTap)
 	handle = handle or target
-	local dragging, startInput, startPos = false, nil, nil
+	local activeInput = nil
+	local startPos = Vector2.zero
+	local origin = target.Position
+	local moved = false
+
 	handle.InputBegan:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
-			dragging = true
-			startInput = inp.Position
-			startPos = target.Position
+			activeInput = inp
+			startPos = Vector2.new(inp.Position.X, inp.Position.Y)
+			origin = target.Position
+			moved = false
 		end
 	end)
+
 	UserInputService.InputChanged:Connect(function(inp)
-		if dragging and (inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseMovement) then
-			local d = inp.Position - startInput
-			target.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+		if activeInput and inp == activeInput and (inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseMovement) then
+			local cur = Vector2.new(inp.Position.X, inp.Position.Y)
+			local delta = cur - startPos
+			if delta.Magnitude > 10 then
+				moved = true
+			end
+			if moved then
+				target.Position = UDim2.new(origin.X.Scale, origin.X.Offset + delta.X, origin.Y.Scale, origin.Y.Offset + delta.Y)
+			end
 		end
 	end)
+
 	UserInputService.InputEnded:Connect(function(inp)
-		if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
-			dragging = false
+		if activeInput and inp == activeInput then
+			local wasTap = not moved
+			activeInput = nil
+			if wasTap and onTap then
+				onTap()
+			end
 		end
 	end)
 end
@@ -111,28 +126,27 @@ local function repaint()
 	end
 end
 
--- Nút mini lnqhub
+-- Nút mini lnqhub (nhấn = bật/tắt menu, kéo = đổi chỗ)
 local miniBtn = Instance.new("TextButton")
 miniBtn.Name = "MiniLnq"
-miniBtn.Size = UDim2.new(0, 96, 0, 36)
-miniBtn.Position = UDim2.new(0, 10, 0, 90)
+miniBtn.Size = UDim2.new(0, 102, 0, 38)
+miniBtn.Position = UDim2.new(0, 12, 0, 16)
 miniBtn.Text = "lnqhub"
 miniBtn.Font = Enum.Font.GothamBold
 miniBtn.TextSize = 13
-miniBtn.ZIndex = 20
+miniBtn.ZIndex = 30
 miniBtn.Parent = gui
 Instance.new("UICorner", miniBtn).CornerRadius = UDim2.new(0, 9)
 table.insert(buttons, miniBtn)
-enableDrag(miniBtn)
 
--- Menu ngang lớn (dùng Scale để không bao giờ tràn/mất trên điện thoại)
+-- Menu ngang lớn căn giữa đúng vị trí
 local mainFrame = Instance.new("Frame")
 mainFrame.Name = "MainMenu"
 mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
 mainFrame.Size = UDim2.new(0.84, 0, 0.56, 0)
-mainFrame.Position = UDim2.new(0.52, 0, 0.5, 0)
+mainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
 mainFrame.BorderSizePixel = 0
-mainFrame.ClipsDescendants = false
+mainFrame.ClipsDescendants = true
 mainFrame.Visible = true
 mainFrame.ZIndex = 10
 mainFrame.Parent = gui
@@ -149,14 +163,12 @@ stroke.Thickness = 1.5
 stroke.Parent = mainFrame
 table.insert(accents, stroke)
 
--- Thanh tiêu đề (kéo menu)
 local topBar = Instance.new("Frame")
 topBar.Size = UDim2.new(1, -16, 0, 28)
 topBar.Position = UDim2.new(0, 8, 0, 6)
 topBar.BackgroundTransparency = 1
 topBar.ZIndex = 12
 topBar.Parent = mainFrame
-enableDrag(mainFrame, topBar)
 
 local titleLbl = Instance.new("TextLabel")
 titleLbl.Size = UDim2.new(0.5, 0, 1, 0)
@@ -180,9 +192,10 @@ hideBtn.TextColor3 = Color3.new(1, 1, 1)
 hideBtn.ZIndex = 14
 hideBtn.Parent = topBar
 Instance.new("UICorner", hideBtn).CornerRadius = UDim2.new(0, 6)
-hideBtn.MouseButton1Click:Connect(function() mainFrame.Visible = false end)
+hideBtn.MouseButton1Click:Connect(function()
+	mainFrame.Visible = false
+end)
 
--- Trạng thái góc dưới trái
 local statusLbl = Instance.new("TextLabel")
 statusLbl.Size = UDim2.new(0.65, -16, 0, 22)
 statusLbl.Position = UDim2.new(0, 10, 1, -28)
@@ -200,7 +213,6 @@ local function setStatus(t)
 	if statusLbl and statusLbl.Parent then statusLbl.Text = tostring(t) end
 end
 
--- Tabs ngang
 local tabScroll = Instance.new("ScrollingFrame")
 tabScroll.Size = UDim2.new(1, -16, 0, 28)
 tabScroll.Position = UDim2.new(0, 8, 0, 36)
@@ -330,7 +342,7 @@ speedBox.Font = Enum.Font.GothamBold
 speedBox.TextSize = 12
 speedBox.ZIndex = 14
 speedBox.Parent = pages["Movement"]
-Instance.new("UICorner", speedBox).CornerRadius = UDim2.new(0, 7)
+Instance.new("UICorner", speedBox).CornerRadius = UDim.new(0, 7)
 speedBox.FocusLost:Connect(function()
 	local n = tonumber(speedBox.Text)
 	if n and n > 0 and n <= 500 then
@@ -356,7 +368,7 @@ addBtn("Movement", "NoClip: OFF", function(b)
 	setStatus(noclip and "NoClip ON" or "NoClip OFF")
 end)
 
--- Boost (đập nhanh + tương tác)
+-- Boost
 local VIM = nil
 pcall(function() VIM = game:GetService("VirtualInputManager") end)
 
@@ -446,20 +458,17 @@ addBtn("Boost", "TURBO: OFF", function(b)
 	turbo = not turbo
 	b.Text = turbo and "TURBO: ON" or "TURBO: OFF"
 	if turbo then
-		setSpeed(60)
-		fastSwing = true
-		animMult = 2.5
+		setSpeed(60) fastSwing = true animMult = 2.5
 	else
 		speedOn = false
 		if speedConn then speedConn:Disconnect() speedConn = nil end
 		local h = getHum()
 		if h then h.WalkSpeed = CONFIG.DefaultSpeed end
-		fastSwing = false
-		animMult = 1
+		fastSwing = false animMult = 1
 	end
 end)
 
--- Server (hop né JobId cũ)
+-- Server
 local function getReq()
 	return (syn and syn.request) or (http and http.request) or request or http_request
 end
@@ -492,7 +501,7 @@ end
 addBtn("Server", "Hop Khac", function() setStatus("Dang tim..."); hopDifferent() end)
 addBtn("Server", "Rejoin", function() TeleportService:Teleport(placeId, player) end)
 
--- Graphics (Auto đẹp không lag + Anti-Lag)
+-- Graphics
 local autoGfx, gfxConn, acc, cnt = false, nil, 0, 0
 addBtn("Graphics", "Auto GFX: OFF", function(b)
 	autoGfx = not autoGfx
@@ -551,11 +560,11 @@ end)
 
 addBtn("Fix", "Center Menu", function()
 	mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-	mainFrame.Position = UDim2.new(0.52, 0, 0.5, 0)
+	mainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
 	mainFrame.Visible = true
 end)
 
--- Ô cài đặt nhỏ góc dưới -> Color Wheel tròn
+-- Color Wheel (nằm gọn trong màn hình để không tràn mép)
 local colorBtn = Instance.new("TextButton")
 colorBtn.Size = UDim2.new(0, 84, 0, 22)
 colorBtn.Position = UDim2.new(1, -92, 1, -28)
@@ -564,29 +573,30 @@ colorBtn.Font = Enum.Font.GothamBold
 colorBtn.TextSize = 11
 colorBtn.ZIndex = 14
 colorBtn.Parent = mainFrame
-Instance.new("UICorner", colorBtn).CornerRadius = UDim2.new(0, 6)
+Instance.new("UICorner", colorBtn).CornerRadius = UDim.new(0, 6)
 table.insert(buttons, colorBtn)
 
 local wheelBox = Instance.new("Frame")
-wheelBox.Size = UDim2.new(0, 190, 0, 200)
-wheelBox.Position = UDim2.new(1, 8, 0.5, -100)
+wheelBox.AnchorPoint = Vector2.new(0.5, 0.5)
+wheelBox.Size = UDim2.new(0, 196, 0, 206)
+wheelBox.Position = UDim2.new(0.5, 0, 0.5, 0)
 wheelBox.Visible = false
-wheelBox.ZIndex = 30
-wheelBox.Parent = mainFrame
+wheelBox.ZIndex = 45
+wheelBox.Parent = gui
 Instance.new("UICorner", wheelBox).CornerRadius = UDim2.new(0, 10)
 table.insert(frames, wheelBox)
 
 local slot, hVal, sVal, vVal = "Accent", 0.58, 0.72, 1
 for idx, name in ipairs({"Main", "Panel", "Accent"}) do
 	local sb = Instance.new("TextButton")
-	sb.Size = UDim2.new(0.31, 0, 0, 22)
-	sb.Position = UDim2.new(0.02 + (idx - 1) * 0.325, 0, 0, 6)
+	sb.Size = UDim2.new(0.3, 0, 0, 22)
+	sb.Position = UDim2.new(0.025 + (idx - 1) * 0.32, 0, 0, 6)
 	sb.Text = name
 	sb.Font = Enum.Font.GothamSemibold
 	sb.TextSize = 10
 	sb.BackgroundColor3 = Color3.fromRGB(48, 56, 74)
 	sb.TextColor3 = Color3.new(1, 1, 1)
-	sb.ZIndex = 32
+	sb.ZIndex = 47
 	sb.Parent = wheelBox
 	Instance.new("UICorner", sb).CornerRadius = UDim.new(0, 5)
 	sb.MouseButton1Click:Connect(function() slot = name end)
@@ -596,7 +606,7 @@ local wheel = Instance.new("Frame")
 wheel.Size = UDim2.new(0, 126, 0, 126)
 wheel.Position = UDim2.new(0.5, -63, 0, 36)
 wheel.BackgroundColor3 = Color3.new(1, 1, 1)
-wheel.ZIndex = 32
+wheel.ZIndex = 47
 wheel.Parent = wheelBox
 Instance.new("UICorner", wheel).CornerRadius = UDim.new(1, 0)
 
@@ -650,7 +660,7 @@ brightBtn.Font = Enum.Font.GothamSemibold
 brightBtn.TextSize = 11
 brightBtn.BackgroundColor3 = Color3.fromRGB(48, 56, 74)
 brightBtn.TextColor3 = Color3.new(1, 1, 1)
-brightBtn.ZIndex = 32
+brightBtn.ZIndex = 47
 brightBtn.Parent = wheelBox
 Instance.new("UICorner", brightBtn).CornerRadius = UDim.new(0, 6)
 brightBtn.MouseButton1Click:Connect(function()
@@ -660,11 +670,27 @@ brightBtn.MouseButton1Click:Connect(function()
 	openTab(currentTab)
 end)
 
-colorBtn.MouseButton1Click:Connect(function() wheelBox.Visible = not wheelBox.Visible end)
-miniBtn.MouseButton1Click:Connect(function()
-	mainFrame.Visible = not mainFrame.Visible
-	if mainFrame.Visible then repaint() openTab(currentTab) end
+local function toggleMenu()
+	local nextState = not mainFrame.Visible
+	mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+	mainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+	mainFrame.Visible = nextState
+	if not nextState then
+		wheelBox.Visible = false
+	else
+		repaint()
+		openTab(currentTab)
+	end
+end
+
+attachDrag(miniBtn, miniBtn, toggleMenu)
+attachDrag(mainFrame, topBar)
+attachDrag(wheelBox, wheelBox)
+
+colorBtn.MouseButton1Click:Connect(function()
+	wheelBox.Visible = not wheelBox.Visible
 end)
 
 repaint()
 openTab("Movement")
+mainFrame.Visible = true
