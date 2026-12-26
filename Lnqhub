@@ -1,7 +1,7 @@
 
 --================================================
--- LNQ TEST HUB V2 | MOBILE UI
--- Client-side interface for your own Roblox map
+-- LNQ MOBILE HUB V3
+-- Mobile UI Test
 --================================================
 
 local Players = game:GetService("Players")
@@ -10,210 +10,183 @@ local UIS = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
--- Xóa menu cũ
-local old = playerGui:FindFirstChild("LNQ_TEST_HUB")
-if old then
-    old:Destroy()
-end
+-- CLEAN OLD GUI
+local old = playerGui:FindFirstChild("LNQ_V3")
+if old then old:Destroy() end
 
+-- SCREEN GUI
 local gui = Instance.new("ScreenGui")
-gui.Name = "LNQ_TEST_HUB"
+gui.Name = "LNQ_V3"
 gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = false
-gui.DisplayOrder = 999
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.DisplayOrder = 9999
+gui.IgnoreGuiInset = true
 gui.Parent = playerGui
 
--- Trạng thái
-local menuOpen = true
-local speedValue = 16
+-- FLOATING BUTTON
+local launcher = Instance.new("TextButton")
+launcher.Name = "Launcher"
+launcher.Size = UDim2.fromOffset(55,55)
+launcher.Position = UDim2.new(0,15,0.4,0)
+launcher.BackgroundColor3 = Color3.fromRGB(25,110,240)
+launcher.Text = "LNQ"
+launcher.TextColor3 = Color3.new(1,1,1)
+launcher.TextSize = 17
+launcher.Font = Enum.Font.GothamBold
+launcher.Parent = gui
 
--- Tạo nút
-local function makeButton(parent, name, text, position, size)
-    local button = Instance.new("TextButton")
-    button.Name = name
-    button.Text = text
-    button.Position = position
-    button.Size = size
-    button.BackgroundColor3 = Color3.fromRGB(39, 49, 70)
-    button.TextColor3 = Color3.new(1, 1, 1)
-    button.TextSize = 14
-    button.Font = Enum.Font.GothamBold
-    button.AutoButtonColor = true
-    button.Parent = parent
+Instance.new("UICorner",launcher).CornerRadius =
+    UDim.new(1,0)
 
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 8)
-    corner.Parent = button
+-- MAIN PANEL
+local panel = Instance.new("Frame")
+panel.Name = "MainPanel"
+panel.Size = UDim2.fromOffset(270,310)
+panel.Position = UDim2.new(0.5,-135,0.5,-155)
+panel.BackgroundColor3 = Color3.fromRGB(17,21,31)
+panel.BorderSizePixel = 0
+panel.Visible = false
+panel.Parent = gui
 
-    return button
-end
+Instance.new("UICorner",panel).CornerRadius =
+    UDim.new(0,12)
 
--- Nút mở menu luôn hiển thị
-local toggle = makeButton(
-    gui,
-    "OpenMenu",
-    "LNQ",
-    UDim2.new(0, 12, 0.45, 0),
-    UDim2.fromOffset(52, 52)
-)
+local outline = Instance.new("UIStroke")
+outline.Color = Color3.fromRGB(30,130,255)
+outline.Thickness = 2
+outline.Parent = panel
 
-toggle.BackgroundColor3 = Color3.fromRGB(25, 105, 220)
-toggle.TextSize = 17
+-- HEADER
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1,0,0,45)
+header.BackgroundColor3 = Color3.fromRGB(29,48,78)
+header.Parent = panel
 
--- Menu chính
-local main = Instance.new("Frame")
-main.Name = "Main"
-main.Size = UDim2.fromOffset(265, 300)
-main.Position = UDim2.new(0.5, -132, 0.5, -150)
-main.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
-main.BorderSizePixel = 0
-main.Visible = true
-main.Parent = gui
+Instance.new("UICorner",header).CornerRadius =
+    UDim.new(0,10)
 
-local mainCorner = Instance.new("UICorner")
-mainCorner.CornerRadius = UDim.new(0, 12)
-mainCorner.Parent = main
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1,-85,1,0)
+title.Position = UDim2.fromOffset(12,0)
+title.BackgroundTransparency = 1
+title.Text = "LNQ MOBILE HUB"
+title.TextColor3 = Color3.new(1,1,1)
+title.TextSize = 16
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = header
 
-local border = Instance.new("UIStroke")
-border.Color = Color3.fromRGB(40, 130, 255)
-border.Thickness = 2
-border.Parent = main
+local close = Instance.new("TextButton")
+close.Size = UDim2.fromOffset(32,32)
+close.Position = UDim2.new(1,-38,0,6)
+close.Text = "X"
+close.TextColor3 = Color3.new(1,1,1)
+close.BackgroundColor3 = Color3.fromRGB(180,50,50)
+close.Parent = header
 
--- Tiêu đề
-local header = makeButton(
-    main,
-    "Header",
-    "LNQ TEST HUB  V2",
-    UDim2.fromOffset(0, 0),
-    UDim2.new(1, 0, 0, 42)
-)
+Instance.new("UICorner",close).CornerRadius =
+    UDim.new(0,7)
 
-header.BackgroundColor3 = Color3.fromRGB(28, 48, 80)
-
--- Đóng
-local close = makeButton(
-    main,
-    "Close",
-    "X",
-    UDim2.new(1, -38, 0, 5),
-    UDim2.fromOffset(32, 32)
-)
-
-close.BackgroundColor3 = Color3.fromRGB(170, 45, 45)
-
--- Nội dung
-local content = Instance.new("Frame")
-content.Name = "Content"
-content.Position = UDim2.fromOffset(10, 52)
-content.Size = UDim2.new(1, -20, 1, -62)
+-- CONTENT
+local content = Instance.new("ScrollingFrame")
+content.Position = UDim2.fromOffset(10,55)
+content.Size = UDim2.new(1,-20,1,-65)
 content.BackgroundTransparency = 1
-content.Parent = main
+content.BorderSizePixel = 0
+content.ScrollBarThickness = 3
+content.CanvasSize = UDim2.new(0,0,0,0)
+content.AutomaticCanvasSize = Enum.AutomaticSize.Y
+content.Parent = panel
 
 local layout = Instance.new("UIListLayout")
-layout.Padding = UDim.new(0, 7)
-layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Padding = UDim.new(0,8)
 layout.Parent = content
 
--- Trạng thái
+local function createButton(name, callback)
+    local b = Instance.new("TextButton")
+    b.Name = name
+    b.Size = UDim2.new(1,-5,0,40)
+    b.BackgroundColor3 = Color3.fromRGB(39,52,75)
+    b.TextColor3 = Color3.new(1,1,1)
+    b.TextSize = 14
+    b.Font = Enum.Font.GothamBold
+    b.Text = name
+    b.Parent = content
+
+    Instance.new("UICorner",b).CornerRadius =
+        UDim.new(0,8)
+
+    b.Activated:Connect(callback)
+    return b
+end
+
 local status = Instance.new("TextLabel")
-status.Size = UDim2.new(1, 0, 0, 28)
+status.Size = UDim2.new(1,-5,0,35)
 status.BackgroundTransparency = 1
-status.Text = "STATUS: READY"
-status.TextColor3 = Color3.fromRGB(80, 220, 130)
+status.Text = "SYSTEM READY"
+status.TextColor3 = Color3.fromRGB(80,220,130)
 status.TextSize = 13
 status.Font = Enum.Font.GothamBold
 status.Parent = content
 
-local function addAction(text, callback)
-    local button = makeButton(
-        content,
-        "Action",
-        text,
-        UDim2.new(),
-        UDim2.new(1, 0, 0, 36)
-    )
-
-    button.Activated:Connect(function()
-        local success, err = pcall(callback)
-
-        if success then
-            status.Text = "STATUS: " .. text
-            status.TextColor3 = Color3.fromRGB(80, 220, 130)
-        else
-            status.Text = "STATUS: ERROR"
-            status.TextColor3 = Color3.fromRGB(255, 90, 90)
-            warn("[LNQ]", err)
-        end
-    end)
-
-    return button
+local function report(message)
+    status.Text = message
+    print("[LNQ] "..message)
 end
 
--- Các chức năng kiểm thử giao diện
-addAction("CHECK CHARACTER", function()
-    local character = player.Character
-    assert(character, "Character not found")
-    assert(character:FindFirstChildOfClass("Humanoid"),
-        "Humanoid not found")
+-- TEST FUNCTIONS
+createButton("CHECK CHARACTER",function()
+    local c = player.Character
+    if c and c:FindFirstChildOfClass("Humanoid") then
+        report("CHARACTER: OK")
+    else
+        report("CHARACTER: NOT FOUND")
+    end
 end)
 
-addAction("CHECK CAMERA", function()
-    assert(workspace.CurrentCamera, "Camera not found")
+createButton("CHECK CAMERA",function()
+    if workspace.CurrentCamera then
+        report("CAMERA: OK")
+    else
+        report("CAMERA: ERROR")
+    end
 end)
 
-addAction("CHECK TOUCH INPUT", function()
-    status.Text = UIS.TouchEnabled
-        and "STATUS: TOUCH ENABLED"
-        or "STATUS: TOUCH DISABLED"
+createButton("CHECK MOBILE INPUT",function()
+    report(UIS.TouchEnabled and
+        "TOUCH INPUT: OK" or "TOUCH INPUT: OFF")
 end)
 
-addAction("RESET MENU POSITION", function()
-    main.Position = UDim2.new(0.5, -132, 0.5, -150)
+createButton("CHECK DISPLAY",function()
+    report("DISPLAY: "..tostring(gui.AbsoluteSize))
 end)
 
-addAction("RESET TEST STATUS", function()
-    status.Text = "STATUS: READY"
+createButton("RESET PANEL",function()
+    panel.Size = UDim2.fromOffset(270,310)
+    panel.Position = UDim2.new(0.5,-135,0.5,-155)
+    content.Visible = true
+    report("PANEL RESET")
 end)
 
--- Mở và đóng menu
-local function setMenuVisible(value)
-    menuOpen = value
-    main.Visible = value
-end
-
-toggle.Activated:Connect(function()
-    setMenuVisible(not menuOpen)
+-- LAUNCHER
+launcher.Activated:Connect(function()
+    panel.Visible = not panel.Visible
 end)
 
 close.Activated:Connect(function()
-    setMenuVisible(false)
+    panel.Visible = false
 end)
 
--- Thu nhỏ bằng tiêu đề
-local minimized = false
-
-header.Activated:Connect(function()
-    minimized = not minimized
-    content.Visible = not minimized
-
-    main.Size = minimized
-        and UDim2.fromOffset(265, 42)
-        or UDim2.fromOffset(265, 300)
-end)
-
--- Kéo thả cảm ứng
+-- DRAG SUPPORT
 local dragging = false
 local dragStart
 local startPosition
 
 header.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.Touch
-        or input.UserInputType == Enum.UserInputType.MouseButton1 then
-
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
         dragging = true
         dragStart = input.Position
-        startPosition = main.Position
+        startPosition = panel.Position
     end
 end)
 
@@ -222,10 +195,9 @@ UIS.InputChanged:Connect(function(input)
         input.UserInputType == Enum.UserInputType.Touch
         or input.UserInputType == Enum.UserInputType.MouseMovement
     ) then
-
         local delta = input.Position - dragStart
 
-        main.Position = UDim2.new(
+        panel.Position = UDim2.new(
             startPosition.X.Scale,
             startPosition.X.Offset + delta.X,
             startPosition.Y.Scale,
@@ -236,9 +208,9 @@ end)
 
 UIS.InputEnded:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.Touch
-        or input.UserInputType == Enum.UserInputType.MouseButton1 then
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
         dragging = false
     end
 end)
 
-print("[LNQ TEST HUB] MOBILE V2 LOADED")
+print("LNQ MOBILE HUB V3 SUCCESS")
