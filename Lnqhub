@@ -1,250 +1,66 @@
--- Mobile Hub (Delta / Mobile Executor)
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
-local Lighting = game:GetService("Lighting")
+local HttpService = game:GetService("HttpService")
 
 local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
+local placeId = game.PlaceId
+local currentJobId = game.JobId
 
--- Cấu hình mặc định
-local CONFIG = {
-	DefaultSpeed = 16,
-	CustomSpeed = 32,
-	TargetPlaceId = game.PlaceId, -- Thay bằng PlaceId riêng nếu cần
-	PrivateServerCode = "", -- Nhập mã private server hợp lệ nếu có quyền
-	TargetFpsCap = 60,
-}
-
--- Xóa GUI cũ nếu chạy lại
-local oldGui = playerGui:FindFirstChild("MobileOptHub")
-if oldGui then
-	oldGui:Destroy()
+local function getReq()
+	if syn and syn.request then return syn.request end
+	if http and http.request then return http.request end
+	if request then return request end
+	if http_request then return http_request end
+	return nil
 end
 
--- Tạo ScreenGui
-local gui = Instance.new("ScreenGui")
-gui.Name = "MobileOptHub"
-gui.ResetOnSpawn = false
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-gui.Parent = playerGui
-
--- Nút bật/tắt menu (gọn cho điện thoại)
-local toggleBtn = Instance.new("TextButton")
-toggleBtn.Name = "ToggleBtn"
-toggleBtn.Size = UDim2.new(0, 96, 0, 36)
-toggleBtn.Position = UDim2.new(0, 12, 0.5, -18)
-toggleBtn.BackgroundColor3 = Color3.fromRGB(28, 32, 42)
-toggleBtn.TextColor3 = Color3.fromRGB(240, 244, 248)
-toggleBtn.Text = "MENU"
-toggleBtn.Font = Enum.Font.GothamBold
-toggleBtn.TextSize = 13
-toggleBtn.Active = true
-toggleBtn.Draggable = true
-toggleBtn.Parent = gui
-Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(0, 10)
-
--- Khung menu chính
-local mainFrame = Instance.new("Frame")
-mainFrame.Name = "MainFrame"
-mainFrame.Size = UDim2.new(0, 270, 0, 310)
-mainFrame.Position = UDim2.new(0, 116, 0.5, -155)
-mainFrame.BackgroundColor3 = Color3.fromRGB(18, 21, 28)
-mainFrame.BorderSizePixel = 0
-mainFrame.Active = true
-mainFrame.Draggable = true
-mainFrame.Visible = true
-mainFrame.Parent = gui
-Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 14)
-
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -16, 0, 34)
-title.Position = UDim2.new(0, 8, 0, 6)
-title.BackgroundTransparency = 1
-title.Text = "MOBILE OPT HUB"
-title.TextColor3 = Color3.fromRGB(120, 200, 255)
-title.Font = Enum.Font.GothamBold
-title.TextSize = 15
-title.TextXAlignment = Enum.TextXAlignment.Left
-title.Parent = mainFrame
-
-local statusLabel = Instance.new("TextLabel")
-statusLabel.Size = UDim2.new(1, -16, 0, 20)
-statusLabel.Position = UDim2.new(0, 8, 1, -26)
-statusLabel.BackgroundTransparency = 1
-statusLabel.Text = "Status: Ready"
-statusLabel.TextColor3 = Color3.fromRGB(160, 175, 190)
-statusLabel.Font = Enum.Font.Gotham
-statusLabel.TextSize = 11
-statusLabel.TextXAlignment = Enum.TextXAlignment.Left
-statusLabel.Parent = mainFrame
-
-local container = Instance.new("ScrollingFrame")
-container.Size = UDim2.new(1, -16, 1, -72)
-container.Position = UDim2.new(0, 8, 0, 42)
-container.BackgroundTransparency = 1
-container.ScrollBarThickness = 4
-container.CanvasSize = UDim2.new(0, 0, 0, 360)
-container.Parent = mainFrame
-
-local layout = Instance.new("UIListLayout")
-layout.Padding = UDim.new(0, 8)
-layout.Parent = container
-
-local function setStatus(msg)
-	statusLabel.Text = "Status: " .. tostring(msg)
-end
-
-local function makeButton(text, yOrder)
-	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.new(1, -6, 0, 38)
-	btn.LayoutOrder = yOrder
-	btn.BackgroundColor3 = Color3.fromRGB(34, 40, 54)
-	btn.TextColor3 = Color3.fromRGB(245, 247, 250)
-	btn.Font = Enum.Font.GothamSemibold
-	btn.TextSize = 13
-	btn.Text = text
-	btn.Parent = container
-	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
-	return btn
-end
-
--- Helper lấy Humanoid
-local function getHumanoid()
-	local char = player.Character
-	return char and char:FindFirstChildOfClass("Humanoid")
-end
-
--- 1. Tùy chỉnh tốc chạy (cycle nhanh cho mobile)
-local speedPresets = {16, 28, 45, 70}
-local speedIndex = 1
-local speedEnabled = false
-local speedConn
-
-local speedBtn = makeButton("Speed: OFF (16)", 1)
-speedBtn.MouseButton1Click:Connect(function()
-	speedIndex += 1
-	if speedIndex > #speedPresets then
-		speedIndex = 1
-		speedEnabled = false
-	else
-		speedEnabled = true
+local function serverHopDifferent()
+	local req = getReq()
+	if not req then
+		warn("Executor khong ho tro HTTP request de loc server.")
+		return false
 	end
 
-	local targetSpeed = speedPresets[speedIndex]
-	local hum = getHumanoid()
-	if hum then
-		hum.WalkSpeed = targetSpeed
-	end
+	local cursor = ""
+	for _ = 1, 5 do
+		local url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100%s")
+			:format(placeId, cursor ~= "" and ("&cursor=" .. cursor) or "")
 
-	if speedConn then
-		speedConn:Disconnect()
-		speedConn = nil
-	end
-
-	if speedEnabled then
-		speedConn = RunService.Heartbeat:Connect(function()
-			local h = getHumanoid()
-			if h and h.WalkSpeed ~= targetSpeed then
-				h.WalkSpeed = targetSpeed
-			end
+		local ok, res = pcall(function()
+			return req({ Url = url, Method = "GET" })
 		end)
-		speedBtn.Text = ("Speed: ON (%d)"):format(targetSpeed)
-		setStatus("WalkSpeed = " .. targetSpeed)
-	else
-		speedBtn.Text = "Speed: OFF (16)"
-		setStatus("WalkSpeed reset")
-	end
-end)
+		if not ok or not res or not res.Body then break end
 
--- 2. NoClip
-local noclipEnabled = false
-local noclipBtn = makeButton("NoClip: OFF", 2)
+		local decoded = pcall(function()
+			return HttpService:JSONDecode(res.Body)
+		end)
+		if not decoded then break end
 
-RunService.Stepped:Connect(function()
-	if not noclipEnabled then return end
-	local char = player.Character
-	if not char then return end
-	for _, part in ipairs(char:GetDescendants()) do
-		if part:IsA("BasePart") then
-			part.CanCollide = false
+		local data = HttpService:JSONDecode(res.Body)
+		if type(data.data) == "table" then
+			for _, srv in ipairs(data.data) do
+				if srv.id
+					and srv.id ~= currentJobId
+					and (srv.playing or 0) < (srv.maxPlayers or 1)
+				then
+					TeleportService:TeleportToPlaceInstance(placeId, srv.id, player)
+					return true
+				end
+			end
 		end
-	end
-end)
 
-noclipBtn.MouseButton1Click:Connect(function()
-	noclipEnabled = not noclipEnabled
-	noclipBtn.Text = noclipEnabled and "NoClip: ON" or "NoClip: OFF"
-	setStatus(noclipEnabled and "NoClip enabled" or "NoClip disabled")
-end)
-
--- 3. Chuyển sang Private/Target Server (nếu có mã hợp lệ)
-local vipBtn = makeButton("Teleport Private/Target Server", 3)
-vipBtn.MouseButton1Click:Connect(function()
-	setStatus("Teleporting...")
-	local ok, err = pcall(function()
-		if CONFIG.PrivateServerCode ~= "" then
-			TeleportService:TeleportToPrivateServer(
-				CONFIG.TargetPlaceId,
-				CONFIG.PrivateServerCode,
-				{player}
-			)
+		if data.nextPageCursor then
+			cursor = data.nextPageCursor
 		else
-			TeleportService:Teleport(CONFIG.TargetPlaceId, player)
+			break
 		end
-	end)
-	if not ok then
-		setStatus("TP failed (check code/perm)")
-		warn(err)
 	end
-end)
 
--- 4. Fix lag / tối ưu đồ họa & hiệu ứng
-local optBtn = makeButton("Optimize / Anti-Lag", 4)
-optBtn.MouseButton1Click:Connect(function()
-	pcall(function()
-		Lighting.GlobalShadows = false
-		Lighting.FogEnd = 1e9
-		for _, v in ipairs(Lighting:GetChildren()) do
-			if v:IsA("PostEffect") or v:IsA("Atmosphere") then
-				v:Destroy()
-			end
-		end
-		for _, obj in ipairs(workspace:GetDescendants()) do
-			if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") then
-				obj.Enabled = false
-			elseif obj:IsA("BasePart") then
-				obj.Material = Enum.Material.SmoothPlastic
-				obj.Reflectance = 0
-			end
-		end
-		if setfpscap then
-			setfpscap(CONFIG.TargetFpsCap)
-		end
-	end)
-	setStatus("Applied graphics optimization")
-end)
+	return false
+end
 
--- 5. Fix kẹt nhân vật / Reset camera
-local fixCharBtn = makeButton("Fix Stuck / Camera", 5)
-fixCharBtn.MouseButton1Click:Connect(function()
-	local char = player.Character
-	local hum = getHumanoid()
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if hum then
-		hum.Sit = false
-		hum.PlatformStand = false
-		hum:ChangeState(Enum.HumanoidStateType.GettingUp)
-	end
-	if root then
-		root.AssemblyLinearVelocity = Vector3.zero
-		root.AssemblyAngularVelocity = Vector3.zero
-	end
-	workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
-	setStatus("Character & camera fixed")
-end)
-
--- Thu/mở menu
-toggleBtn.MouseButton1Click:Connect(function()
-	mainFrame.Visible = not mainFrame.Visible
-end)
+-- Gọi thử khi bấm nút
+local jumped = serverHopDifferent()
+if not jumped then
+	warn("Khong tim thay server khac phu hop (co the game it server hoac bi rate-limit).")
+end
