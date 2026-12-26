@@ -1,183 +1,219 @@
 
---==================================================
--- LNQ TEST HUB | DELTA MOBILE UI
--- Client-side testing interface
---==================================================
-
-if _G.LNQ_TEST_HUB then
-    pcall(function()
-        _G.LNQ_TEST_HUB:Destroy()
-    end)
-end
+--================================================
+-- LNQ TEST HUB V2 | MOBILE UI
+-- Client-side interface for your own Roblox map
+--================================================
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 
-local Player = Players.LocalPlayer
-local PlayerGui = Player:WaitForChild("PlayerGui")
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
 
-local Speed = 16
-local Noclip = false
-local Minimized = false
-
-local function Character()
-    return Player.Character
+-- Xóa menu cũ
+local old = playerGui:FindFirstChild("LNQ_TEST_HUB")
+if old then
+    old:Destroy()
 end
 
-local function Humanoid()
-    local c = Character()
-    return c and c:FindFirstChildOfClass("Humanoid")
+local gui = Instance.new("ScreenGui")
+gui.Name = "LNQ_TEST_HUB"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = false
+gui.DisplayOrder = 999
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = playerGui
+
+-- Trạng thái
+local menuOpen = true
+local speedValue = 16
+
+-- Tạo nút
+local function makeButton(parent, name, text, position, size)
+    local button = Instance.new("TextButton")
+    button.Name = name
+    button.Text = text
+    button.Position = position
+    button.Size = size
+    button.BackgroundColor3 = Color3.fromRGB(39, 49, 70)
+    button.TextColor3 = Color3.new(1, 1, 1)
+    button.TextSize = 14
+    button.Font = Enum.Font.GothamBold
+    button.AutoButtonColor = true
+    button.Parent = parent
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = button
+
+    return button
 end
 
-local function ApplySpeed()
-    local h = Humanoid()
-    if h then
-        h.WalkSpeed = Speed
-    end
-end
+-- Nút mở menu luôn hiển thị
+local toggle = makeButton(
+    gui,
+    "OpenMenu",
+    "LNQ",
+    UDim2.new(0, 12, 0.45, 0),
+    UDim2.fromOffset(52, 52)
+)
 
--- GUI
-local Gui = Instance.new("ScreenGui")
-Gui.Name = "LNQ_TEST_HUB"
-Gui.ResetOnSpawn = false
-Gui.Parent = PlayerGui
+toggle.BackgroundColor3 = Color3.fromRGB(25, 105, 220)
+toggle.TextSize = 17
 
-_G.LNQ_TEST_HUB = Gui
+-- Menu chính
+local main = Instance.new("Frame")
+main.Name = "Main"
+main.Size = UDim2.fromOffset(265, 300)
+main.Position = UDim2.new(0.5, -132, 0.5, -150)
+main.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+main.BorderSizePixel = 0
+main.Visible = true
+main.Parent = gui
 
--- MAIN FRAME
-local Main = Instance.new("Frame")
-Main.Size = UDim2.fromOffset(255, 300)
-Main.Position = UDim2.new(0.5, -127, 0.5, -150)
-Main.BackgroundColor3 = Color3.fromRGB(19, 22, 32)
-Main.BorderSizePixel = 0
-Main.Parent = Gui
+local mainCorner = Instance.new("UICorner")
+mainCorner.CornerRadius = UDim.new(0, 12)
+mainCorner.Parent = main
 
-Instance.new("UICorner", Main).CornerRadius =
-    UDim.new(0, 12)
+local border = Instance.new("UIStroke")
+border.Color = Color3.fromRGB(40, 130, 255)
+border.Thickness = 2
+border.Parent = main
 
-local Border = Instance.new("UIStroke")
-Border.Color = Color3.fromRGB(40, 130, 255)
-Border.Thickness = 1.5
-Border.Parent = Main
+-- Tiêu đề
+local header = makeButton(
+    main,
+    "Header",
+    "LNQ TEST HUB  V2",
+    UDim2.fromOffset(0, 0),
+    UDim2.new(1, 0, 0, 42)
+)
 
--- HEADER
-local Header = Instance.new("TextButton")
-Header.Size = UDim2.new(1, 0, 0, 42)
-Header.BackgroundColor3 = Color3.fromRGB(28, 45, 75)
-Header.Text = "LNQ TEST HUB  |  MOBILE"
-Header.TextColor3 = Color3.new(1, 1, 1)
-Header.TextSize = 15
-Header.Font = Enum.Font.GothamBold
-Header.Parent = Main
+header.BackgroundColor3 = Color3.fromRGB(28, 48, 80)
 
-Instance.new("UICorner", Header).CornerRadius =
-    UDim.new(0, 10)
+-- Đóng
+local close = makeButton(
+    main,
+    "Close",
+    "X",
+    UDim2.new(1, -38, 0, 5),
+    UDim2.fromOffset(32, 32)
+)
 
--- CONTENT
-local Content = Instance.new("Frame")
-Content.Position = UDim2.fromOffset(10, 52)
-Content.Size = UDim2.new(1, -20, 1, -62)
-Content.BackgroundTransparency = 1
-Content.Parent = Main
+close.BackgroundColor3 = Color3.fromRGB(170, 45, 45)
 
-local Layout = Instance.new("UIListLayout")
-Layout.Padding = UDim.new(0, 8)
-Layout.Parent = Content
+-- Nội dung
+local content = Instance.new("Frame")
+content.Name = "Content"
+content.Position = UDim2.fromOffset(10, 52)
+content.Size = UDim2.new(1, -20, 1, -62)
+content.BackgroundTransparency = 1
+content.Parent = main
 
-local function Button(text, callback)
-    local B = Instance.new("TextButton")
-    B.Size = UDim2.new(1, 0, 0, 38)
-    B.BackgroundColor3 = Color3.fromRGB(39, 49, 68)
-    B.TextColor3 = Color3.new(1, 1, 1)
-    B.TextSize = 14
-    B.Font = Enum.Font.GothamSemibold
-    B.Text = text
-    B.Parent = Content
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 7)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = content
 
-    Instance.new("UICorner", B).CornerRadius =
-        UDim.new(0, 7)
+-- Trạng thái
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, 0, 0, 28)
+status.BackgroundTransparency = 1
+status.Text = "STATUS: READY"
+status.TextColor3 = Color3.fromRGB(80, 220, 130)
+status.TextSize = 13
+status.Font = Enum.Font.GothamBold
+status.Parent = content
 
-    B.Activated:Connect(callback)
-    return B
-end
+local function addAction(text, callback)
+    local button = makeButton(
+        content,
+        "Action",
+        text,
+        UDim2.new(),
+        UDim2.new(1, 0, 0, 36)
+    )
 
--- SPEED
-local SpeedLabel = Instance.new("TextLabel")
-SpeedLabel.Size = UDim2.new(1, 0, 0, 25)
-SpeedLabel.BackgroundTransparency = 1
-SpeedLabel.Text = "WALK SPEED: 16"
-SpeedLabel.TextColor3 = Color3.new(1, 1, 1)
-SpeedLabel.TextSize = 13
-SpeedLabel.Font = Enum.Font.GothamBold
-SpeedLabel.Parent = Content
+    button.Activated:Connect(function()
+        local success, err = pcall(callback)
 
-local function SpeedButton(amount)
-    Button("SPEED  "..amount, function()
-        Speed = math.clamp(amount, 16, 64)
-        SpeedLabel.Text = "WALK SPEED: "..Speed
-        ApplySpeed()
+        if success then
+            status.Text = "STATUS: " .. text
+            status.TextColor3 = Color3.fromRGB(80, 220, 130)
+        else
+            status.Text = "STATUS: ERROR"
+            status.TextColor3 = Color3.fromRGB(255, 90, 90)
+            warn("[LNQ]", err)
+        end
     end)
+
+    return button
 end
 
-SpeedButton(24)
-SpeedButton(32)
-SpeedButton(48)
-SpeedButton(64)
-
--- NOCLIP
-local NoclipButton
-
-NoclipButton = Button("NOCLIP: OFF", function()
-    Noclip = not Noclip
-
-    NoclipButton.Text = Noclip and
-        "NOCLIP: ON" or "NOCLIP: OFF"
-
-    NoclipButton.BackgroundColor3 = Noclip and
-        Color3.fromRGB(20, 130, 80) or
-        Color3.fromRGB(39, 49, 68)
+-- Các chức năng kiểm thử giao diện
+addAction("CHECK CHARACTER", function()
+    local character = player.Character
+    assert(character, "Character not found")
+    assert(character:FindFirstChildOfClass("Humanoid"),
+        "Humanoid not found")
 end)
 
--- RESET
-Button("RESET ALL", function()
-    Speed = 16
-    Noclip = false
-
-    SpeedLabel.Text = "WALK SPEED: 16"
-    NoclipButton.Text = "NOCLIP: OFF"
-    NoclipButton.BackgroundColor3 =
-        Color3.fromRGB(39, 49, 68)
-
-    ApplySpeed()
+addAction("CHECK CAMERA", function()
+    assert(workspace.CurrentCamera, "Camera not found")
 end)
 
--- VIP SERVER
-Button("VIP SERVER INFO", function()
-    print("Open Roblox Servers page to join your private server.")
+addAction("CHECK TOUCH INPUT", function()
+    status.Text = UIS.TouchEnabled
+        and "STATUS: TOUCH ENABLED"
+        or "STATUS: TOUCH DISABLED"
 end)
 
--- MINIMIZE
-Button("MINIMIZE MENU", function()
-    Minimized = not Minimized
-    Content.Visible = not Minimized
-
-    Main.Size = Minimized
-        and UDim2.fromOffset(255, 42)
-        or UDim2.fromOffset(255, 300)
+addAction("RESET MENU POSITION", function()
+    main.Position = UDim2.new(0.5, -132, 0.5, -150)
 end)
 
--- DRAG MOBILE
+addAction("RESET TEST STATUS", function()
+    status.Text = "STATUS: READY"
+end)
+
+-- Mở và đóng menu
+local function setMenuVisible(value)
+    menuOpen = value
+    main.Visible = value
+end
+
+toggle.Activated:Connect(function()
+    setMenuVisible(not menuOpen)
+end)
+
+close.Activated:Connect(function()
+    setMenuVisible(false)
+end)
+
+-- Thu nhỏ bằng tiêu đề
+local minimized = false
+
+header.Activated:Connect(function()
+    minimized = not minimized
+    content.Visible = not minimized
+
+    main.Size = minimized
+        and UDim2.fromOffset(265, 42)
+        or UDim2.fromOffset(265, 300)
+end)
+
+-- Kéo thả cảm ứng
 local dragging = false
 local dragStart
 local startPosition
 
-Header.InputBegan:Connect(function(input)
+header.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.Touch
         or input.UserInputType == Enum.UserInputType.MouseButton1 then
 
         dragging = true
         dragStart = input.Position
-        startPosition = Main.Position
+        startPosition = main.Position
     end
 end)
 
@@ -186,9 +222,10 @@ UIS.InputChanged:Connect(function(input)
         input.UserInputType == Enum.UserInputType.Touch
         or input.UserInputType == Enum.UserInputType.MouseMovement
     ) then
+
         local delta = input.Position - dragStart
 
-        Main.Position = UDim2.new(
+        main.Position = UDim2.new(
             startPosition.X.Scale,
             startPosition.X.Offset + delta.X,
             startPosition.Y.Scale,
@@ -204,10 +241,4 @@ UIS.InputEnded:Connect(function(input)
     end
 end)
 
--- CHARACTER RESPAWN
-Player.CharacterAdded:Connect(function()
-    task.wait(1)
-    ApplySpeed()
-end)
-
-print("LNQ TEST HUB MOBILE LOADED")
+print("[LNQ TEST HUB] MOBILE V2 LOADED")
