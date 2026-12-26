@@ -1,11 +1,493 @@
+-- lnqhub | Full Mobile Script (Delta -> Roblox Studio)
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 local HttpService = game:GetService("HttpService")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
 local placeId = game.PlaceId
 local currentJobId = game.JobId
 
+local CONFIG = {
+	DefaultSpeed = 16,
+	SpeedPresets = {16, 28, 45, 70},
+	TargetFpsCap = 60,
+	PrivateServerCode = "",
+	RemoteName = "CreatePrivateServerEvent",
+}
+
+-- Dọn GUI cũ nếu chạy lại
+local old = playerGui:FindFirstChild("lnqhub")
+if old then old:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "lnqhub"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.DisplayOrder = 999
+gui.Parent = playerGui
+
+-- Bảng màu động cho lnqhub
+local theme = {
+	Main = Color3.fromRGB(16, 20, 28),
+	Panel = Color3.fromRGB(28, 34, 46),
+	Accent = Color3.fromRGB(88, 175, 255),
+	Text = Color3.fromRGB(242, 246, 250),
+}
+
+local themedFrames, themedButtons, themedAccents = {}, {}, {}
+local currentTab = "Movement"
+
+local function applyTheme()
+	for i = #themedFrames, 1, -1 do
+		local f = themedFrames[i]
+		if f and f.Parent then
+			f.BackgroundColor3 = theme.Main
+		else
+			table.remove(themedFrames, i)
+		end
+	end
+	for i = #themedButtons, 1, -1 do
+		local b = themedButtons[i]
+		if b and b.Parent then
+			b.BackgroundColor3 = theme.Panel
+			b.TextColor3 = theme.Text
+		else
+			table.remove(themedButtons, i)
+		end
+	end
+	for i = #themedAccents, 1, -1 do
+		local a = themedAccents[i]
+		if a and a.Parent then
+			if a:IsA("UIStroke") then
+				a.Color = theme.Accent
+			elseif a:IsA("TextLabel") or a:IsA("TextButton") then
+				a.TextColor3 = theme.Accent
+			elseif a:IsA("Frame") then
+				a.BackgroundColor3 = theme.Accent
+			end
+		else
+			table.remove(themedAccents, i)
+		end
+	end
+end
+
+-- Nút mở/tắt lnqhub
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Name = "ToggleBtn"
+toggleBtn.Size = UDim2.new(0, 96, 0, 36)
+toggleBtn.Position = UDim2.new(0, 12, 0, 14)
+toggleBtn.Text = "lnqhub"
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.TextSize = 13
+toggleBtn.Active = true
+toggleBtn.Draggable = true
+toggleBtn.Parent = gui
+Instance.new("UICorner", toggleBtn).CornerRadius = UDim2.new(0, 9)
+table.insert(themedButtons, toggleBtn)
+
+-- Khung ngang dài gấp đôi
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 560, 0, 236)
+mainFrame.Position = UDim2.new(0.5, -280, 0.5, -118)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Parent = gui
+Instance.new("UICorner", mainFrame).CornerRadius = UDim2.new(0, 14)
+table.insert(themedFrames, mainFrame)
+
+local uiScale = Instance.new("UIScale")
+uiScale.Parent = mainFrame
+local function refreshScale()
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local vw = cam.ViewportSize.X
+	uiScale.Scale = math.clamp((vw - 24) / 560, 0.54, 1)
+end
+refreshScale()
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(refreshScale)
+
+local stroke = Instance.new("UIStroke")
+stroke.Thickness = 1.5
+stroke.Parent = mainFrame
+table.insert(themedAccents, stroke)
+
+-- Tiêu đề
+local titleLbl = Instance.new("TextLabel")
+titleLbl.Size = UDim2.new(0, 140, 0, 26)
+titleLbl.Position = UDim2.new(0, 12, 0, 6)
+titleLbl.BackgroundTransparency = 1
+titleLbl.Text = "lnqhub"
+titleLbl.Font = Enum.Font.GothamBold
+titleLbl.TextSize = 16
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+titleLbl.Parent = mainFrame
+table.insert(themedAccents, titleLbl)
+
+-- Trạng thái
+local statusLbl = Instance.new("TextLabel")
+statusLbl.Size = UDim2.new(1, -240, 0, 22)
+statusLbl.Position = UDim2.new(0, 12, 1, -28)
+statusLbl.BackgroundTransparency = 1
+statusLbl.Text = "Ready"
+statusLbl.TextColor3 = Color3.fromRGB(165, 178, 195)
+statusLbl.Font = Enum.Font.Gotham
+statusLbl.TextSize = 11
+statusLbl.TextXAlignment = Enum.TextXAlignment.Left
+statusLbl.TextTruncate = Enum.TextTruncate.AtEnd
+statusLbl.Parent = mainFrame
+
+local function setStatus(msg)
+	if statusLbl and statusLbl.Parent then
+		statusLbl.Text = tostring(msg)
+	end
+end
+
+-- Thanh mục ngang
+local tabBar = Instance.new("ScrollingFrame")
+tabBar.Size = UDim2.new(1, -24, 0, 30)
+tabBar.Position = UDim2.new(0, 12, 0, 34)
+tabBar.BackgroundTransparency = 1
+tabBar.ScrollBarThickness = 2
+tabBar.CanvasSize = UDim2.new(0, 560, 0, 0)
+tabBar.Parent = mainFrame
+
+local tabLayout = Instance.new("UIListLayout")
+tabLayout.FillDirection = Enum.FillDirection.Horizontal
+tabLayout.Padding = UDim.new(0, 8)
+tabLayout.Parent = tabBar
+
+local pages = {}
+local tabButtons = {}
+
+local function makePage(name)
+	local p = Instance.new("ScrollingFrame")
+	p.Name = name
+	p.Size = UDim2.new(1, -24, 1, -104)
+	p.Position = UDim2.new(0, 12, 0, 70)
+	p.BackgroundTransparency = 1
+	p.ScrollBarThickness = 3
+	p.CanvasSize = UDim2.new(0, 0, 0, 160)
+	p.Visible = false
+	p.Parent = mainFrame
+
+	local g = Instance.new("UIGridLayout")
+	g.CellSize = UDim2.new(0, 168, 0, 40)
+	g.CellPadding = UDim2.new(0, 10, 0, 10)
+	g.Parent = p
+
+	g:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		p.CanvasSize = UDim2.new(0, 0, 0, g.AbsoluteContentSize.Y + 12)
+	end)
+
+	pages[name] = p
+	return p
+end
+
+local function selectTab(name)
+	if not pages[name] then return end
+	currentTab = name
+	for k, p in pairs(pages) do
+		p.Visible = (k == name)
+	end
+	for k, b in pairs(tabButtons) do
+		local active = (k == name)
+		b.BackgroundColor3 = active and theme.Accent or theme.Panel
+		b.TextColor3 = active and Color3.fromRGB(12, 14, 18) or theme.Text
+	end
+end
+
+local tabNames = {"Movement", "Boost", "Server", "Graphics", "Fix"}
+for i, name in ipairs(tabNames) do
+	makePage(name)
+	local tb = Instance.new("TextButton")
+	tb.Size = UDim2.new(0, 104, 1, 0)
+	tb.LayoutOrder = i
+	tb.Text = name
+	tb.Font = Enum.Font.GothamSemibold
+	tb.TextSize = 12
+	tb.Parent = tabBar
+	Instance.new("UICorner", tb).CornerRadius = UDim.new(0, 7)
+	tabButtons[name] = tb
+	tb.MouseButton1Click:Connect(function()
+		selectTab(name)
+	end)
+end
+
+local function makeAction(pageName, text, fn)
+	local btn = Instance.new("TextButton")
+	btn.Text = text
+	btn.TextColor3 = theme.Text
+	btn.Font = Enum.Font.GothamSemibold
+	btn.TextSize = 11
+	btn.TextWrapped = true
+	btn.Parent = pages[pageName]
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+	table.insert(themedButtons, btn)
+	btn.MouseButton1Click:Connect(function()
+		local ok, err = pcall(fn, btn)
+		if not ok then
+			setStatus("Loi thao tac")
+			warn(err)
+		end
+	end)
+	return btn
+end
+
+local function getHumanoid()
+	local c = player.Character
+	return c and c:FindFirstChildOfClass("Humanoid")
+end
+
+-- === MOVEMENT ===
+local speedIdx, speedEnabled, activeSpeed, speedConn = 1, false, CONFIG.DefaultSpeed, nil
+
+local function stopSpeedLoop()
+	speedEnabled = false
+	if speedConn then
+		speedConn:Disconnect()
+		speedConn = nil
+	end
+end
+
+local function setSpeedLoop(val)
+	activeSpeed = val
+	speedEnabled = true
+	local h = getHumanoid()
+	if h then h.WalkSpeed = val end
+	if speedConn then speedConn:Disconnect() end
+	speedConn = RunService.Heartbeat:Connect(function()
+		if not speedEnabled then return end
+		local hum = getHumanoid()
+		if hum and hum.WalkSpeed ~= activeSpeed then
+			hum.WalkSpeed = activeSpeed
+		end
+	end)
+end
+
+makeAction("Movement", "Speed: OFF (16)", function(btn)
+	speedIdx += 1
+	if speedIdx > #CONFIG.SpeedPresets then
+		speedIdx = 1
+		stopSpeedLoop()
+		local h = getHumanoid()
+		if h then h.WalkSpeed = CONFIG.DefaultSpeed end
+		btn.Text = "Speed: OFF (16)"
+		setStatus("Speed reset")
+	else
+		local v = CONFIG.SpeedPresets[speedIdx]
+		setSpeedLoop(v)
+		btn.Text = ("Speed: ON (%d)"):format(v)
+		setStatus("Speed = " .. v)
+	end
+end)
+
+local speedBox = Instance.new("TextBox")
+speedBox.PlaceholderText = "Speed (1-500)"
+speedBox.Text = "32"
+speedBox.ClearTextOnFocus = false
+speedBox.BackgroundColor3 = Color3.fromRGB(24, 28, 38)
+speedBox.TextColor3 = theme.Text
+speedBox.Font = Enum.Font.GothamBold
+speedBox.TextSize = 12
+speedBox.Parent = pages["Movement"]
+Instance.new("UICorner", speedBox).CornerRadius = UDim.new(0, 8)
+speedBox.FocusLost:Connect(function()
+	local n = tonumber(speedBox.Text)
+	if n and n > 0 and n <= 500 then
+		setSpeedLoop(n)
+		setStatus("Custom Speed = " .. n)
+	else
+		setStatus("Speed khong hop le")
+	end
+end)
+
+local noclipEnabled = false
+RunService.Stepped:Connect(function()
+	if not noclipEnabled then return end
+	local c = player.Character
+	if not c then return end
+	for _, p in ipairs(c:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.CanCollide = false
+		end
+	end
+end)
+
+makeAction("Movement", "NoClip: OFF", function(btn)
+	noclipEnabled = not noclipEnabled
+	btn.Text = noclipEnabled and "NoClip: ON" or "NoClip: OFF"
+	setStatus(noclipEnabled and "NoClip ON" or "NoClip OFF")
+end)
+
+-- === BOOST (TĂNG TỐC ĐẬP ĐÁ & TƯƠNG TÁC) ===
+local VirtualInputManager = nil
+pcall(function()
+	VirtualInputManager = game:GetService("VirtualInputManager")
+end)
+
+local fastSwing = false
+local swingDelay = 0.03
+local swingRunning = false
+
+local function setFastSwing(on)
+	fastSwing = on
+	if not on or swingRunning then return end
+	swingRunning = true
+	task.spawn(function()
+		while fastSwing do
+			local char = player.Character
+			if char then
+				local tool = char:FindFirstChildOfClass("Tool")
+				if tool then
+					pcall(function() tool:Activate() end)
+				end
+			end
+			task.wait(swingDelay)
+		end
+		swingRunning = false
+	end)
+end
+
+makeAction("Boost", "Fast Swing: OFF", function(btn)
+	setFastSwing(not fastSwing)
+	btn.Text = fastSwing and "Fast Swing: ON" or "Fast Swing: OFF"
+	setStatus(fastSwing and "Fast Swing ON" or "Fast Swing OFF")
+end)
+
+local autoTap = false
+local tapRunning = false
+
+local function setAutoTap(on)
+	autoTap = on
+	if not on or tapRunning then return end
+	tapRunning = true
+	task.spawn(function()
+		while autoTap do
+			if VirtualInputManager then
+				local cam = workspace.CurrentCamera
+				if cam then
+					local cx, cy = cam.ViewportSize.X * 0.5, cam.ViewportSize.Y * 0.5
+					pcall(function()
+						VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, true, game, 0)
+						task.wait(0.01)
+						VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, false, game, 0)
+					end)
+				end
+			end
+			task.wait(0.05)
+		end
+		tapRunning = false
+	end)
+end
+
+makeAction("Boost", "Auto Tap: OFF", function(btn)
+	setAutoTap(not autoTap)
+	btn.Text = autoTap and "Auto Tap: ON" or "Auto Tap: OFF"
+	setStatus(autoTap and "Auto Tap ON" or "Auto Tap OFF")
+end)
+
+local animSpeedMult = 1
+local animPresets = {1, 1.5, 2.5, 4, 6}
+local animIdx = 1
+
+RunService.Heartbeat:Connect(function()
+	if animSpeedMult <= 1 then return end
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local animator = hum and hum:FindFirstChildOfClass("Animator")
+	if not animator then return end
+	for _, track in ipairs(animator:GetPlayingAnimationTracks()) do
+		pcall(function() track:AdjustSpeed(animSpeedMult) end)
+	end
+end)
+
+makeAction("Boost", "Anim Speed: 1x", function(btn)
+	animIdx += 1
+	if animIdx > #animPresets then animIdx = 1 end
+	animSpeedMult = animPresets[animIdx]
+	btn.Text = ("Anim Speed: %gx"):format(animSpeedMult)
+	setStatus("Anim = " .. animSpeedMult .. "x")
+end)
+
+local instantPrompt = false
+local promptConn = nil
+
+local function setInstantPrompt(on)
+	instantPrompt = on
+	if promptConn then
+		promptConn:Disconnect()
+		promptConn = nil
+	end
+	if on then
+		for _, obj in ipairs(workspace:GetDescendants()) do
+			if obj:IsA("ProximityPrompt") then obj.HoldDuration = 0 end
+		end
+		promptConn = workspace.DescendantAdded:Connect(function(obj)
+			if obj:IsA("ProximityPrompt") then obj.HoldDuration = 0 end
+		end)
+	end
+end
+
+makeAction("Boost", "Instant E: OFF", function(btn)
+	setInstantPrompt(not instantPrompt)
+	btn.Text = instantPrompt and "Instant E: ON" or "Instant E: OFF"
+	setStatus(instantPrompt and "Instant E ON" or "Instant E OFF")
+end)
+
+local jumpPresets = {50, 80, 120, 160}
+local jumpIdx = 1
+makeAction("Boost", "JumpPower: 50", function(btn)
+	jumpIdx += 1
+	if jumpIdx > #jumpPresets then jumpIdx = 1 end
+	local val = jumpPresets[jumpIdx]
+	local h = getHumanoid()
+	if h then
+		h.UseJumpPower = true
+		h.JumpPower = val
+	end
+	btn.Text = ("JumpPower: %d"):format(val)
+	setStatus("Jump = " .. val)
+end)
+
+local defaultGravity = workspace.Gravity
+local lowGrav = false
+makeAction("Boost", "Low Gravity: OFF", function(btn)
+	lowGrav = not lowGrav
+	workspace.Gravity = lowGrav and 65 or defaultGravity
+	btn.Text = lowGrav and "Low Gravity: ON" or "Low Gravity: OFF"
+	setStatus("Gravity = " .. math.round(workspace.Gravity))
+end)
+
+local turboAll = false
+makeAction("Boost", "TURBO ALL: OFF", function(btn)
+	turboAll = not turboAll
+	if turboAll then
+		setSpeedLoop(60)
+		setFastSwing(true)
+		animSpeedMult = 2.5
+		setInstantPrompt(true)
+		btn.Text = "TURBO ALL: ON"
+		setStatus("TURBO ALL ON")
+	else
+		stopSpeedLoop()
+		local h = getHumanoid()
+		if h then h.WalkSpeed = CONFIG.DefaultSpeed end
+		setFastSwing(false)
+		animSpeedMult = 1
+		setInstantPrompt(false)
+		btn.Text = "TURBO ALL: OFF"
+		setStatus("TURBO ALL OFF")
+	end
+end)
+
+-- === SERVER ===
 local function getReq()
 	if syn and syn.request then return syn.request end
 	if http and http.request then return http.request end
@@ -20,47 +502,342 @@ local function serverHopDifferent()
 		warn("Executor khong ho tro HTTP request de loc server.")
 		return false
 	end
-
 	local cursor = ""
 	for _ = 1, 5 do
 		local url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100%s")
 			:format(placeId, cursor ~= "" and ("&cursor=" .. cursor) or "")
-
-		local ok, res = pcall(function()
-			return req({ Url = url, Method = "GET" })
-		end)
+		local ok, res = pcall(function() return req({ Url = url, Method = "GET" }) end)
 		if not ok or not res or not res.Body then break end
-
-		local decoded = pcall(function()
-			return HttpService:JSONDecode(res.Body)
-		end)
-		if not decoded then break end
-
-		local data = HttpService:JSONDecode(res.Body)
+		local okDec, data = pcall(function() return HttpService:JSONDecode(res.Body) end)
+		if not okDec or type(data) ~= "table" then break end
 		if type(data.data) == "table" then
 			for _, srv in ipairs(data.data) do
-				if srv.id
-					and srv.id ~= currentJobId
-					and (srv.playing or 0) < (srv.maxPlayers or 1)
-				then
+				if srv.id and srv.id ~= currentJobId and (srv.playing or 0) < (srv.maxPlayers or 1) then
 					TeleportService:TeleportToPlaceInstance(placeId, srv.id, player)
 					return true
 				end
 			end
 		end
-
 		if data.nextPageCursor then
 			cursor = data.nextPageCursor
 		else
 			break
 		end
 	end
-
 	return false
 end
 
--- Gọi thử khi bấm nút
-local jumped = serverHopDifferent()
-if not jumped then
-	warn("Khong tim thay server khac phu hop (co the game it server hoac bi rate-limit).")
+makeAction("Server", "Hop Server Khac", function()
+	setStatus("Dang tim server moi...")
+	if not serverHopDifferent() then
+		setStatus("Khong tim thay server khac")
+	end
+end)
+
+makeAction("Server", "VIP / Reserved TP", function()
+	local remote = ReplicatedStorage:FindFirstChild(CONFIG.RemoteName)
+	if remote and remote:IsA("RemoteEvent") then
+		setStatus("Tao server rieng...")
+		remote:FireServer()
+		return
+	end
+	if CONFIG.PrivateServerCode ~= "" then
+		setStatus("Dang vao VIP...")
+		TeleportService:TeleportToPrivateServer(placeId, CONFIG.PrivateServerCode, { player })
+	else
+		setStatus("Thieu RemoteEvent/Code")
+	end
+end)
+
+makeAction("Server", "Rejoin Place", function()
+	setStatus("Dang rejoin...")
+	TeleportService:Teleport(placeId, player)
+end)
+
+-- === GRAPHICS ===
+local autoGfxEnabled = false
+local gfxConn, gfxAccum, frames = nil, 0, 0
+local savedLighting = {}
+
+local function ensureVisualNodes()
+	local cc = Lighting:FindFirstChild("lnq_CC")
+	if not cc then
+		cc = Instance.new("ColorCorrectionEffect")
+		cc.Name = "lnq_CC"
+		cc.Parent = Lighting
+	end
+	local bloom = Lighting:FindFirstChild("lnq_Bloom")
+	if not bloom then
+		bloom = Instance.new("BloomEffect")
+		bloom.Name = "lnq_Bloom"
+		bloom.Parent = Lighting
+	end
+	local sun = Lighting:FindFirstChild("lnq_Sun")
+	if not sun then
+		sun = Instance.new("SunRaysEffect")
+		sun.Name = "lnq_Sun"
+		sun.Parent = Lighting
+	end
+	return cc, bloom, sun
 end
+
+local function setAutoGraphics(on)
+	autoGfxEnabled = on
+	if gfxConn then
+		gfxConn:Disconnect()
+		gfxConn = nil
+	end
+	if not on then
+		pcall(function()
+			for k, v in pairs(savedLighting) do Lighting[k] = v end
+			for _, name in ipairs({"lnq_CC", "lnq_Bloom", "lnq_Sun"}) do
+				local obj = Lighting:FindFirstChild(name)
+				if obj then obj:Destroy() end
+			end
+		end)
+		setStatus("Auto Graphics OFF")
+		return
+	end
+
+	savedLighting = {
+		GlobalShadows = Lighting.GlobalShadows,
+		Brightness = Lighting.Brightness,
+		ExposureCompensation = Lighting.ExposureCompensation,
+	}
+	local cc, bloom, sun = ensureVisualNodes()
+	frames, gfxAccum = 0, 0
+
+	gfxConn = RunService.RenderStepped:Connect(function(dt)
+		frames += 1
+		gfxAccum += dt
+		if gfxAccum < 1 then return end
+		local fps = frames / gfxAccum
+		frames, gfxAccum = 0, 0
+
+		pcall(function()
+			if fps >= 48 then
+				Lighting.GlobalShadows = true
+				Lighting.Brightness = 2.6
+				Lighting.ExposureCompensation = 0.12
+				cc.Contrast = 0.14
+				cc.Saturation = 0.18
+				bloom.Intensity = 0.35
+				bloom.Threshold = 1.15
+				sun.Intensity = 0.08
+			elseif fps >= 30 then
+				Lighting.GlobalShadows = true
+				Lighting.Brightness = 2.2
+				Lighting.ExposureCompensation = 0.04
+				cc.Contrast = 0.08
+				cc.Saturation = 0.1
+				bloom.Intensity = 0.18
+				sun.Intensity = 0.03
+			else
+				Lighting.GlobalShadows = false
+				Lighting.Brightness = 1.9
+				Lighting.ExposureCompensation = 0
+				cc.Contrast = 0.04
+				cc.Saturation = 0
+				bloom.Intensity = 0.08
+				sun.Intensity = 0
+			end
+		end)
+	end)
+	setStatus("Auto Graphics ON")
+end
+
+makeAction("Graphics", "Auto Graphics: OFF", function(btn)
+	setAutoGraphics(not autoGfxEnabled)
+	btn.Text = autoGfxEnabled and "Auto Graphics: ON" or "Auto Graphics: OFF"
+end)
+
+makeAction("Graphics", "Boost FPS / Anti-Lag", function()
+	setAutoGraphics(false)
+	pcall(function()
+		Lighting.GlobalShadows = false
+		for _, v in ipairs(Lighting:GetChildren()) do
+			if v:IsA("PostEffect") or v:IsA("Atmosphere") then v:Destroy() end
+		end
+		for _, obj in ipairs(workspace:GetDescendants()) do
+			if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") then
+				obj.Enabled = false
+			elseif obj:IsA("BasePart") then
+				obj.Material = Enum.Material.SmoothPlastic
+				obj.Reflectance = 0
+			end
+		end
+		if setfpscap then setfpscap(CONFIG.TargetFpsCap) end
+	end)
+	setStatus("Anti-Lag applied")
+end)
+
+-- === FIX ===
+makeAction("Fix", "Fix Ket & Camera", function()
+	local c = player.Character
+	local h = getHumanoid()
+	local r = c and c:FindFirstChild("HumanoidRootPart")
+	if h then
+		h.Sit = false
+		h.PlatformStand = false
+		h:ChangeState(Enum.HumanoidStateType.GettingUp)
+	end
+	if r then
+		r.AssemblyLinearVelocity = Vector3.zero
+		r.AssemblyAngularVelocity = Vector3.zero
+	end
+	workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+	setStatus("Character fixed")
+end)
+
+makeAction("Fix", "Reset Network Lag", function()
+	pcall(function()
+		if settings and settings().Network then
+			settings().Network.IncomingReplicationLag = 0
+		end
+	end)
+	setStatus("Network reset")
+end)
+
+-- Ô cài đặt nhỏ ở góc dưới -> mở bảng phối màu hình tròn
+local settingsBtn = Instance.new("TextButton")
+settingsBtn.Size = UDim2.new(0, 92, 0, 24)
+settingsBtn.Position = UDim2.new(1, -104, 1, -30)
+settingsBtn.Text = "Color Wheel"
+settingsBtn.Font = Enum.Font.GothamBold
+settingsBtn.TextSize = 11
+settingsBtn.Parent = mainFrame
+Instance.new("UICorner", settingsBtn).CornerRadius = UDim.new(0, 6)
+table.insert(themedButtons, settingsBtn)
+
+local pickerPanel = Instance.new("Frame")
+pickerPanel.Size = UDim2.new(0, 232, 0, 254)
+pickerPanel.Position = UDim2.new(1, 10, 0.5, -127)
+pickerPanel.BorderSizePixel = 0
+pickerPanel.Visible = false
+pickerPanel.Active = true
+pickerPanel.Draggable = true
+pickerPanel.Parent = mainFrame
+Instance.new("UICorner", pickerPanel).CornerRadius = UDim.new(0, 12)
+table.insert(themedFrames, pickerPanel)
+
+local targetSlot = "Accent"
+local hue, sat, val = 0.58, 0.72, 1
+
+local slotRow = Instance.new("Frame")
+slotRow.Size = UDim2.new(1, -16, 0, 26)
+slotRow.Position = UDim2.new(0, 8, 0, 8)
+slotRow.BackgroundTransparency = 1
+slotRow.Parent = pickerPanel
+
+local slotList = Instance.new("UIListLayout")
+slotList.FillDirection = Enum.FillDirection.Horizontal
+slotList.Padding = UDim.new(0, 4)
+slotList.Parent = slotRow
+
+for _, s in ipairs({"Main", "Panel", "Accent"}) do
+	local sb = Instance.new("TextButton")
+	sb.Size = UDim2.new(0, 68, 1, 0)
+	sb.Text = s
+	sb.Font = Enum.Font.GothamSemibold
+	sb.TextSize = 10
+	sb.BackgroundColor3 = Color3.fromRGB(45, 52, 68)
+	sb.TextColor3 = Color3.new(1, 1, 1)
+	sb.Parent = slotRow
+	Instance.new("UICorner", sb).CornerRadius = UDim.new(0, 6)
+	sb.MouseButton1Click:Connect(function()
+		targetSlot = s
+		setStatus("Color target: " .. s)
+	end)
+end
+
+local wheel = Instance.new("Frame")
+wheel.Size = UDim2.new(0, 156, 0, 156)
+wheel.Position = UDim2.new(0.5, -78, 0, 44)
+wheel.BackgroundColor3 = Color3.new(1, 1, 1)
+wheel.BorderSizePixel = 0
+wheel.Parent = pickerPanel
+Instance.new("UICorner", wheel).CornerRadius = UDim.new(1, 0)
+
+local wheelGrad = Instance.new("UIGradient")
+wheelGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)),
+	ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 255, 0)),
+	ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 255, 0)),
+	ColorSequenceKeypoint.new(0.50, Color3.fromRGB(0, 255, 255)),
+	ColorSequenceKeypoint.new(0.67, Color3.fromRGB(0, 0, 255)),
+	ColorSequenceKeypoint.new(0.83, Color3.fromRGB(255, 0, 255)),
+	ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 0, 0)),
+})
+wheelGrad.Parent = wheel
+
+local cursor = Instance.new("Frame")
+cursor.Size = UDim2.new(0, 12, 0, 12)
+cursor.AnchorPoint = Vector2.new(0.5, 0.5)
+cursor.Position = UDim2.new(0.5, 0, 0.5, 0)
+cursor.BackgroundColor3 = Color3.new(1, 1, 1)
+cursor.Parent = wheel
+Instance.new("UICorner", cursor).CornerRadius = UDim.new(1, 0)
+
+local draggingWheel = false
+local function updateFromWheel(inputPos)
+	local absPos, absSize = wheel.AbsolutePosition, wheel.AbsoluteSize
+	local center = absPos + absSize * 0.5
+	local delta = Vector2.new(inputPos.X, inputPos.Y) - center
+	local radius = absSize.X * 0.5
+	if radius <= 0 then return end
+	local dist = math.min(delta.Magnitude, radius)
+	local angle = math.atan2(delta.Y, delta.X)
+	hue = (angle / (math.pi * 2)) % 1
+	sat = math.clamp(dist / radius, 0, 1)
+	local clamped = center + Vector2.new(math.cos(angle), math.sin(angle)) * dist
+	cursor.Position = UDim2.fromOffset(clamped.X - absPos.X, clamped.Y - absPos.Y)
+	theme[targetSlot] = Color3.fromHSV(hue, sat, val)
+	applyTheme()
+	selectTab(currentTab)
+end
+
+wheel.InputBegan:Connect(function(inp)
+	if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+		draggingWheel = true
+		updateFromWheel(inp.Position)
+	end
+end)
+UserInputService.InputChanged:Connect(function(inp)
+	if draggingWheel and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType.Touch) then
+		updateFromWheel(inp.Position)
+	end
+end)
+UserInputService.InputEnded:Connect(function(inp)
+	if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+		draggingWheel = false
+	end
+end)
+
+local valBtn = Instance.new("TextButton")
+valBtn.Size = UDim2.new(1, -16, 0, 28)
+valBtn.Position = UDim2.new(0, 8, 1, -36)
+valBtn.Text = "Sang / Toi: 100%"
+valBtn.Font = Enum.Font.GothamSemibold
+valBtn.TextSize = 11
+valBtn.BackgroundColor3 = Color3.fromRGB(45, 52, 68)
+valBtn.TextColor3 = Color3.new(1, 1, 1)
+valBtn.Parent = pickerPanel
+Instance.new("UICorner", valBtn).CornerRadius = UDim.new(0, 6)
+valBtn.MouseButton1Click:Connect(function()
+	val = (val <= 0.45) and 1 or (val - 0.25)
+	valBtn.Text = ("Sang / Toi: %d%%"):format(math.round(val * 100))
+	theme[targetSlot] = Color3.fromHSV(hue, sat, val)
+	applyTheme()
+	selectTab(currentTab)
+end)
+
+settingsBtn.MouseButton1Click:Connect(function()
+	pickerPanel.Visible = not pickerPanel.Visible
+end)
+
+toggleBtn.MouseButton1Click:Connect(function()
+	mainFrame.Visible = not mainFrame.Visible
+end)
+
+applyTheme()
+selectTab("Movement")
