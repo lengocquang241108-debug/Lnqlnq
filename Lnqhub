@@ -1,140 +1,213 @@
 
---========================================================
--- LNQ TEST HUB | SINGLE SCRIPT EDITION
--- OWNER-ONLY MOBILE TEST SYSTEM
--- Place this Script inside ServerScriptService
---========================================================
+--==================================================
+-- LNQ TEST HUB | DELTA MOBILE UI
+-- Client-side testing interface
+--==================================================
 
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-
--- CONFIGURATION
-local OWNER_IDS = {
-    [123456789] = true, -- THAY BẰNG USER ID CỦA MÀY
-}
-
-local DEFAULT_SPEED = 16
-local MAX_SPEED = 64
-
--- REMOTE
-local remote = ReplicatedStorage:FindFirstChild("LNQ_Remote")
-if not remote then
-    remote = Instance.new("RemoteEvent")
-    remote.Name = "LNQ_Remote"
-    remote.Parent = ReplicatedStorage
-end
-
-local noclipUsers = {}
-local savedCollision = {}
-
-local function isOwner(player)
-    return OWNER_IDS[player.UserId] == true
-end
-
-local function setSpeed(player, value)
-    if not isOwner(player) then return end
-
-    local humanoid = player.Character
-        and player.Character:FindFirstChildOfClass("Humanoid")
-
-    if humanoid then
-        humanoid.WalkSpeed = math.clamp(
-            tonumber(value) or DEFAULT_SPEED,
-            DEFAULT_SPEED,
-            MAX_SPEED
-        )
-    end
-end
-
-local function setNoclip(player, enabled)
-    if not isOwner(player) then return end
-
-    local character = player.Character
-    if not character then return end
-
-    if enabled then
-        noclipUsers[player] = true
-        savedCollision[player] = {}
-
-        for _, part in ipairs(character:GetDescendants()) do
-            if part:IsA("BasePart") then
-                savedCollision[player][part] = part.CanCollide
-                part.CanCollide = false
-            end
-        end
-    else
-        noclipUsers[player] = nil
-
-        for part, oldValue in pairs(savedCollision[player] or {}) do
-            if part and part.Parent then
-                part.CanCollide = oldValue
-            end
-        end
-
-        savedCollision[player] = nil
-    end
-end
-
--- NOCLIP UPDATE
-RunService.Stepped:Connect(function()
-    for player in pairs(noclipUsers) do
-        local character = player.Character
-
-        if character then
-            for _, part in ipairs(character:GetDescendants()) do
-                if part:IsA("BasePart") then
-                    part.CanCollide = false
-                end
-            end
-        end
-    end
-end)
-
--- REMOTE HANDLER
-remote.OnServerEvent:Connect(function(player, action, value)
-    if not isOwner(player) then return end
-
-    if action == "Speed" then
-        setSpeed(player, value)
-
-    elseif action == "Noclip" then
-        setNoclip(player, value == true)
-
-    elseif action == "Reset" then
-        setNoclip(player, false)
-        setSpeed(player, DEFAULT_SPEED)
-    end
-end)
-
--- CHARACTER SETUP
-local function setupPlayer(player)
-    player.CharacterAdded:Connect(function()
-        task.wait(0.5)
-
-        if isOwner(player) then
-            setSpeed(player, DEFAULT_SPEED)
-        end
+if _G.LNQ_TEST_HUB then
+    pcall(function()
+        _G.LNQ_TEST_HUB:Destroy()
     end)
 end
 
-Players.PlayerAdded:Connect(setupPlayer)
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
 
-for _, player in ipairs(Players:GetPlayers()) do
-    setupPlayer(player)
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+
+local Speed = 16
+local Noclip = false
+local Minimized = false
+
+local function Character()
+    return Player.Character
 end
 
-Players.PlayerRemoving:Connect(function(player)
-    noclipUsers[player] = nil
-    savedCollision[player] = nil
+local function Humanoid()
+    local c = Character()
+    return c and c:FindFirstChildOfClass("Humanoid")
+end
+
+local function ApplySpeed()
+    local h = Humanoid()
+    if h then
+        h.WalkSpeed = Speed
+    end
+end
+
+-- GUI
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "LNQ_TEST_HUB"
+Gui.ResetOnSpawn = false
+Gui.Parent = PlayerGui
+
+_G.LNQ_TEST_HUB = Gui
+
+-- MAIN FRAME
+local Main = Instance.new("Frame")
+Main.Size = UDim2.fromOffset(255, 300)
+Main.Position = UDim2.new(0.5, -127, 0.5, -150)
+Main.BackgroundColor3 = Color3.fromRGB(19, 22, 32)
+Main.BorderSizePixel = 0
+Main.Parent = Gui
+
+Instance.new("UICorner", Main).CornerRadius =
+    UDim.new(0, 12)
+
+local Border = Instance.new("UIStroke")
+Border.Color = Color3.fromRGB(40, 130, 255)
+Border.Thickness = 1.5
+Border.Parent = Main
+
+-- HEADER
+local Header = Instance.new("TextButton")
+Header.Size = UDim2.new(1, 0, 0, 42)
+Header.BackgroundColor3 = Color3.fromRGB(28, 45, 75)
+Header.Text = "LNQ TEST HUB  |  MOBILE"
+Header.TextColor3 = Color3.new(1, 1, 1)
+Header.TextSize = 15
+Header.Font = Enum.Font.GothamBold
+Header.Parent = Main
+
+Instance.new("UICorner", Header).CornerRadius =
+    UDim.new(0, 10)
+
+-- CONTENT
+local Content = Instance.new("Frame")
+Content.Position = UDim2.fromOffset(10, 52)
+Content.Size = UDim2.new(1, -20, 1, -62)
+Content.BackgroundTransparency = 1
+Content.Parent = Main
+
+local Layout = Instance.new("UIListLayout")
+Layout.Padding = UDim.new(0, 8)
+Layout.Parent = Content
+
+local function Button(text, callback)
+    local B = Instance.new("TextButton")
+    B.Size = UDim2.new(1, 0, 0, 38)
+    B.BackgroundColor3 = Color3.fromRGB(39, 49, 68)
+    B.TextColor3 = Color3.new(1, 1, 1)
+    B.TextSize = 14
+    B.Font = Enum.Font.GothamSemibold
+    B.Text = text
+    B.Parent = Content
+
+    Instance.new("UICorner", B).CornerRadius =
+        UDim.new(0, 7)
+
+    B.Activated:Connect(callback)
+    return B
+end
+
+-- SPEED
+local SpeedLabel = Instance.new("TextLabel")
+SpeedLabel.Size = UDim2.new(1, 0, 0, 25)
+SpeedLabel.BackgroundTransparency = 1
+SpeedLabel.Text = "WALK SPEED: 16"
+SpeedLabel.TextColor3 = Color3.new(1, 1, 1)
+SpeedLabel.TextSize = 13
+SpeedLabel.Font = Enum.Font.GothamBold
+SpeedLabel.Parent = Content
+
+local function SpeedButton(amount)
+    Button("SPEED  "..amount, function()
+        Speed = math.clamp(amount, 16, 64)
+        SpeedLabel.Text = "WALK SPEED: "..Speed
+        ApplySpeed()
+    end)
+end
+
+SpeedButton(24)
+SpeedButton(32)
+SpeedButton(48)
+SpeedButton(64)
+
+-- NOCLIP
+local NoclipButton
+
+NoclipButton = Button("NOCLIP: OFF", function()
+    Noclip = not Noclip
+
+    NoclipButton.Text = Noclip and
+        "NOCLIP: ON" or "NOCLIP: OFF"
+
+    NoclipButton.BackgroundColor3 = Noclip and
+        Color3.fromRGB(20, 130, 80) or
+        Color3.fromRGB(39, 49, 68)
 end)
 
---========================================================
--- CLIENT MENU TEMPLATE
---========================================================
--- Một Script server không thể tạo LocalScript có khả năng
--- chạy phía client chỉ bằng cách đặt Script con thông thường.
--- Dùng StarterPlayerScripts cho phần giao diện bên dưới.
+-- RESET
+Button("RESET ALL", function()
+    Speed = 16
+    Noclip = false
 
-print("LNQ TEST HUB SERVER READY")
-print("Owner-only controls enabled.")
+    SpeedLabel.Text = "WALK SPEED: 16"
+    NoclipButton.Text = "NOCLIP: OFF"
+    NoclipButton.BackgroundColor3 =
+        Color3.fromRGB(39, 49, 68)
+
+    ApplySpeed()
+end)
+
+-- VIP SERVER
+Button("VIP SERVER INFO", function()
+    print("Open Roblox Servers page to join your private server.")
+end)
+
+-- MINIMIZE
+Button("MINIMIZE MENU", function()
+    Minimized = not Minimized
+    Content.Visible = not Minimized
+
+    Main.Size = Minimized
+        and UDim2.fromOffset(255, 42)
+        or UDim2.fromOffset(255, 300)
+end)
+
+-- DRAG MOBILE
+local dragging = false
+local dragStart
+local startPosition
+
+Header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseButton1 then
+
+        dragging = true
+        dragStart = input.Position
+        startPosition = Main.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseMovement
+    ) then
+        local delta = input.Position - dragStart
+
+        Main.Position = UDim2.new(
+            startPosition.X.Scale,
+            startPosition.X.Offset + delta.X,
+            startPosition.Y.Scale,
+            startPosition.Y.Offset + delta.Y
+        )
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+    end
+end)
+
+-- CHARACTER RESPAWN
+Player.CharacterAdded:Connect(function()
+    task.wait(1)
+    ApplySpeed()
+end)
+
+print("LNQ TEST HUB MOBILE LOADED")
