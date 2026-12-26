@@ -1,4 +1,4 @@
--- lnqhub | Full Mobile Script (Delta -> Roblox Studio)
+-- lnqhub | Full Fixed Mobile Script (Delta -> Roblox Studio)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
@@ -20,18 +20,17 @@ local CONFIG = {
 	RemoteName = "CreatePrivateServerEvent",
 }
 
--- Dọn GUI cũ nếu chạy lại
 local old = playerGui:FindFirstChild("lnqhub")
 if old then old:Destroy() end
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "lnqhub"
 gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-gui.DisplayOrder = 999
+gui.DisplayOrder = 9999
 gui.Parent = playerGui
 
--- Bảng màu động cho lnqhub
 local theme = {
 	Main = Color3.fromRGB(16, 20, 28),
 	Panel = Color3.fromRGB(28, 34, 46),
@@ -76,11 +75,12 @@ local function applyTheme()
 	end
 end
 
--- Nút mở/tắt lnqhub
+-- Nút mini lnqhub
 local toggleBtn = Instance.new("TextButton")
 toggleBtn.Name = "ToggleBtn"
 toggleBtn.Size = UDim2.new(0, 96, 0, 36)
 toggleBtn.Position = UDim2.new(0, 12, 0, 14)
+toggleBtn.ZIndex = 100
 toggleBtn.Text = "lnqhub"
 toggleBtn.Font = Enum.Font.GothamBold
 toggleBtn.TextSize = 13
@@ -90,39 +90,50 @@ toggleBtn.Parent = gui
 Instance.new("UICorner", toggleBtn).CornerRadius = UDim2.new(0, 9)
 table.insert(themedButtons, toggleBtn)
 
--- Khung ngang dài gấp đôi
+-- Menu ngang lớn lnqhub (luôn căn giữa, co giãn theo màn hình điện thoại)
 local mainFrame = Instance.new("Frame")
 mainFrame.Name = "MainFrame"
+mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
 mainFrame.Size = UDim2.new(0, 560, 0, 236)
-mainFrame.Position = UDim2.new(0.5, -280, 0.5, -118)
+mainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+mainFrame.ZIndex = 50
+mainFrame.ClipsDescendants = false
 mainFrame.BorderSizePixel = 0
 mainFrame.Active = true
 mainFrame.Draggable = true
+mainFrame.Visible = true
 mainFrame.Parent = gui
 Instance.new("UICorner", mainFrame).CornerRadius = UDim2.new(0, 14)
 table.insert(themedFrames, mainFrame)
 
 local uiScale = Instance.new("UIScale")
 uiScale.Parent = mainFrame
+
 local function refreshScale()
 	local cam = workspace.CurrentCamera
 	if not cam then return end
-	local vw = cam.ViewportSize.X
-	uiScale.Scale = math.clamp((vw - 24) / 560, 0.54, 1)
+	local vp = cam.ViewportSize
+	if vp.X <= 0 or vp.Y <= 0 then return end
+	local sx = (vp.X - 24) / 560
+	local sy = (vp.Y - 24) / 236
+	uiScale.Scale = math.clamp(math.min(sx, sy), 0.36, 1)
 end
 refreshScale()
-workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(refreshScale)
+task.delay(0.25, refreshScale)
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+	refreshScale()
+end)
 
 local stroke = Instance.new("UIStroke")
 stroke.Thickness = 1.5
 stroke.Parent = mainFrame
 table.insert(themedAccents, stroke)
 
--- Tiêu đề
 local titleLbl = Instance.new("TextLabel")
 titleLbl.Size = UDim2.new(0, 140, 0, 26)
 titleLbl.Position = UDim2.new(0, 12, 0, 6)
 titleLbl.BackgroundTransparency = 1
+titleLbl.ZIndex = 52
 titleLbl.Text = "lnqhub"
 titleLbl.Font = Enum.Font.GothamBold
 titleLbl.TextSize = 16
@@ -130,11 +141,11 @@ titleLbl.TextXAlignment = Enum.TextXAlignment.Left
 titleLbl.Parent = mainFrame
 table.insert(themedAccents, titleLbl)
 
--- Trạng thái
 local statusLbl = Instance.new("TextLabel")
 statusLbl.Size = UDim2.new(1, -240, 0, 22)
 statusLbl.Position = UDim2.new(0, 12, 1, -28)
 statusLbl.BackgroundTransparency = 1
+statusLbl.ZIndex = 52
 statusLbl.Text = "Ready"
 statusLbl.TextColor3 = Color3.fromRGB(165, 178, 195)
 statusLbl.Font = Enum.Font.Gotham
@@ -149,13 +160,13 @@ local function setStatus(msg)
 	end
 end
 
--- Thanh mục ngang
 local tabBar = Instance.new("ScrollingFrame")
 tabBar.Size = UDim2.new(1, -24, 0, 30)
 tabBar.Position = UDim2.new(0, 12, 0, 34)
 tabBar.BackgroundTransparency = 1
 tabBar.ScrollBarThickness = 2
 tabBar.CanvasSize = UDim2.new(0, 560, 0, 0)
+tabBar.ZIndex = 52
 tabBar.Parent = mainFrame
 
 local tabLayout = Instance.new("UIListLayout")
@@ -174,6 +185,7 @@ local function makePage(name)
 	p.BackgroundTransparency = 1
 	p.ScrollBarThickness = 3
 	p.CanvasSize = UDim2.new(0, 0, 0, 160)
+	p.ZIndex = 52
 	p.Visible = false
 	p.Parent = mainFrame
 
@@ -209,6 +221,7 @@ for i, name in ipairs(tabNames) do
 	local tb = Instance.new("TextButton")
 	tb.Size = UDim2.new(0, 104, 1, 0)
 	tb.LayoutOrder = i
+	tb.ZIndex = 53
 	tb.Text = name
 	tb.Font = Enum.Font.GothamSemibold
 	tb.TextSize = 12
@@ -227,6 +240,7 @@ local function makeAction(pageName, text, fn)
 	btn.Font = Enum.Font.GothamSemibold
 	btn.TextSize = 11
 	btn.TextWrapped = true
+	btn.ZIndex = 54
 	btn.Parent = pages[pageName]
 	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
 	table.insert(themedButtons, btn)
@@ -296,6 +310,7 @@ speedBox.BackgroundColor3 = Color3.fromRGB(24, 28, 38)
 speedBox.TextColor3 = theme.Text
 speedBox.Font = Enum.Font.GothamBold
 speedBox.TextSize = 12
+speedBox.ZIndex = 54
 speedBox.Parent = pages["Movement"]
 Instance.new("UICorner", speedBox).CornerRadius = UDim.new(0, 8)
 speedBox.FocusLost:Connect(function()
@@ -326,7 +341,7 @@ makeAction("Movement", "NoClip: OFF", function(btn)
 	setStatus(noclipEnabled and "NoClip ON" or "NoClip OFF")
 end)
 
--- === BOOST (TĂNG TỐC ĐẬP ĐÁ & TƯƠNG TÁC) ===
+-- === BOOST ===
 local VirtualInputManager = nil
 pcall(function()
 	VirtualInputManager = game:GetService("VirtualInputManager")
@@ -689,6 +704,14 @@ makeAction("Fix", "Fix Ket & Camera", function()
 	setStatus("Character fixed")
 end)
 
+makeAction("Fix", "Reset Vi Tri Menu", function()
+	mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+	mainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+	mainFrame.Visible = true
+	refreshScale()
+	setStatus("Menu centered")
+end)
+
 makeAction("Fix", "Reset Network Lag", function()
 	pcall(function()
 		if settings and settings().Network then
@@ -698,10 +721,11 @@ makeAction("Fix", "Reset Network Lag", function()
 	setStatus("Network reset")
 end)
 
--- Ô cài đặt nhỏ ở góc dưới -> mở bảng phối màu hình tròn
+-- Color Wheel ở góc dưới phải
 local settingsBtn = Instance.new("TextButton")
 settingsBtn.Size = UDim2.new(0, 92, 0, 24)
 settingsBtn.Position = UDim2.new(1, -104, 1, -30)
+settingsBtn.ZIndex = 54
 settingsBtn.Text = "Color Wheel"
 settingsBtn.Font = Enum.Font.GothamBold
 settingsBtn.TextSize = 11
@@ -712,6 +736,7 @@ table.insert(themedButtons, settingsBtn)
 local pickerPanel = Instance.new("Frame")
 pickerPanel.Size = UDim2.new(0, 232, 0, 254)
 pickerPanel.Position = UDim2.new(1, 10, 0.5, -127)
+pickerPanel.ZIndex = 80
 pickerPanel.BorderSizePixel = 0
 pickerPanel.Visible = false
 pickerPanel.Active = true
@@ -727,6 +752,7 @@ local slotRow = Instance.new("Frame")
 slotRow.Size = UDim2.new(1, -16, 0, 26)
 slotRow.Position = UDim2.new(0, 8, 0, 8)
 slotRow.BackgroundTransparency = 1
+slotRow.ZIndex = 82
 slotRow.Parent = pickerPanel
 
 local slotList = Instance.new("UIListLayout")
@@ -737,6 +763,7 @@ slotList.Parent = slotRow
 for _, s in ipairs({"Main", "Panel", "Accent"}) do
 	local sb = Instance.new("TextButton")
 	sb.Size = UDim2.new(0, 68, 1, 0)
+	sb.ZIndex = 83
 	sb.Text = s
 	sb.Font = Enum.Font.GothamSemibold
 	sb.TextSize = 10
@@ -753,6 +780,7 @@ end
 local wheel = Instance.new("Frame")
 wheel.Size = UDim2.new(0, 156, 0, 156)
 wheel.Position = UDim2.new(0.5, -78, 0, 44)
+wheel.ZIndex = 82
 wheel.BackgroundColor3 = Color3.new(1, 1, 1)
 wheel.BorderSizePixel = 0
 wheel.Parent = pickerPanel
@@ -774,6 +802,7 @@ local cursor = Instance.new("Frame")
 cursor.Size = UDim2.new(0, 12, 0, 12)
 cursor.AnchorPoint = Vector2.new(0.5, 0.5)
 cursor.Position = UDim2.new(0.5, 0, 0.5, 0)
+cursor.ZIndex = 84
 cursor.BackgroundColor3 = Color3.new(1, 1, 1)
 cursor.Parent = wheel
 Instance.new("UICorner", cursor).CornerRadius = UDim.new(1, 0)
@@ -803,7 +832,7 @@ wheel.InputBegan:Connect(function(inp)
 	end
 end)
 UserInputService.InputChanged:Connect(function(inp)
-	if draggingWheel and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType.Touch) then
+	if draggingWheel and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
 		updateFromWheel(inp.Position)
 	end
 end)
@@ -816,6 +845,7 @@ end)
 local valBtn = Instance.new("TextButton")
 valBtn.Size = UDim2.new(1, -16, 0, 28)
 valBtn.Position = UDim2.new(0, 8, 1, -36)
+valBtn.ZIndex = 83
 valBtn.Text = "Sang / Toi: 100%"
 valBtn.Font = Enum.Font.GothamSemibold
 valBtn.TextSize = 11
@@ -837,6 +867,11 @@ end)
 
 toggleBtn.MouseButton1Click:Connect(function()
 	mainFrame.Visible = not mainFrame.Visible
+	if mainFrame.Visible then
+		refreshScale()
+		applyTheme()
+		selectTab(currentTab)
+	end
 end)
 
 applyTheme()
