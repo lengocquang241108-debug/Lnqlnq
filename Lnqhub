@@ -1,451 +1,186 @@
--- lnqhub | Delta Mobile (Mở là hiện ngay đầy đủ chức năng)
+-- lnqhub | Clean Mobile Script (Delta)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
-local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
-local placeId = game.PlaceId
-local currentJobId = game.JobId
-
-local CONFIG = {
-	DefaultSpeed = 16,
-	SpeedPresets = {16, 28, 45, 70},
-	TargetFpsCap = 60,
-}
-
-local function getParent()
-	local p
-	pcall(function() if gethui then p = gethui() end end)
-	if not p then pcall(function() p = game:GetService("CoreGui") end) end
-	if not p then p = player:FindFirstChildOfClass("PlayerGui") end
-	return p or workspace
-end
-
-local rootParent = getParent()
-
-for _, container in ipairs({
-	pcall(function() return gethui and gethui() end) and (gethui and gethui()) or nil,
-	pcall(function() return game:GetService("CoreGui") end) and game:GetService("CoreGui") or nil,
-	player:FindFirstChildOfClass("PlayerGui"),
-}) do
-	if container then
-		local old = container:FindFirstChild("lnqhub")
-		if old then old:Destroy() end
-	end
-end
+local guiParent = player:WaitForChild("PlayerGui")
+if guiParent:FindFirstChild("lnqhub") then guiParent.lnqhub:Destroy() end
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "lnqhub"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
-gui.DisplayOrder = 50
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-pcall(function() gui.Parent = rootParent end)
-if not gui.Parent then
-	local pg = player:WaitForChild("PlayerGui", 5)
-	if pg then gui.Parent = pg end
-end
+gui.Parent = guiParent
 
-local function attachDrag(target, handle, onTap)
-	handle = handle or target
-	local activeInput = nil
-	local startPos = Vector2.zero
-	local origin = target.Position
-	local moved = false
+local accent = Color3.fromRGB(70, 175, 255)
+local panel = Color3.fromRGB(28, 34, 46)
+local bg = Color3.fromRGB(16, 20, 28)
 
-	handle.InputBegan:Connect(function(inp)
-		if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
-			activeInput = inp
-			startPos = Vector2.new(inp.Position.X, inp.Position.Y)
-			origin = target.Position
-			moved = false
-		end
-	end)
+-- Nút bật/tắt menu
+local openBtn = Instance.new("TextButton")
+openBtn.Size = UDim2.fromOffset(92, 34)
+openBtn.Position = UDim2.fromOffset(12, 16)
+openBtn.BackgroundColor3 = accent
+openBtn.TextColor3 = Color3.fromRGB(12, 14, 18)
+openBtn.Text = "lnqhub"
+openBtn.Font = Enum.Font.GothamBold
+openBtn.TextSize = 13
+openBtn.Active = true
+openBtn.Draggable = true
+openBtn.Parent = gui
+Instance.new("UICorner", openBtn).CornerRadius = UDim.new(0, 8)
 
-	UserInputService.InputChanged:Connect(function(inp)
-		if activeInput and inp == activeInput and (inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseMovement) then
-			local cur = Vector2.new(inp.Position.X, inp.Position.Y)
-			local delta = cur - startPos
-			if delta.Magnitude > 10 then moved = true end
-			if moved then
-				target.Position = UDim2.new(origin.X.Scale, origin.X.Offset + delta.X, origin.Y.Scale, origin.Y.Offset + delta.Y)
-			end
-		end
-	end)
-
-	UserInputService.InputEnded:Connect(function(inp)
-		if activeInput and inp == activeInput then
-			local wasTap = not moved
-			activeInput = nil
-			if wasTap and onTap then onTap() end
-		end
-	end)
-end
-
-local theme = {
-	Main = Color3.fromRGB(16, 20, 28),
-	Panel = Color3.fromRGB(30, 38, 52),
-	Accent = Color3.fromRGB(70, 175, 255),
-	Text = Color3.fromRGB(242, 246, 250),
-}
-
-local frames, buttons, accents = {}, {}, {}
-local currentTab = "Movement"
-local pages, tabBtns = {}, {}
-
-local function openTab(name)
-	if not pages[name] then return end
-	currentTab = name
-	for k, p in pairs(pages) do
-		local isCur = (k == name)
-		p.Visible = isCur
-		if isCur then
-			p.CanvasPosition = Vector2.zero
-			for _, child in ipairs(p:GetChildren()) do
-				if child:IsA("GuiObject") then child.Visible = true end
-			end
-		end
-	end
-	for k, b in pairs(tabBtns) do
-		local act = (k == name)
-		b.BackgroundColor3 = act and theme.Accent or theme.Panel
-		b.TextColor3 = act and Color3.fromRGB(12, 14, 18) or theme.Text
-	end
-end
-
-local function repaint()
-	for i = #frames, 1, -1 do
-		local f = frames[i]
-		if f and f.Parent then f.BackgroundColor3 = theme.Main else table.remove(frames, i) end
-	end
-	for i = #buttons, 1, -1 do
-		local b = buttons[i]
-		if b and b.Parent then
-			b.BackgroundColor3 = theme.Panel
-			b.TextColor3 = theme.Text
-		else
-			table.remove(buttons, i)
-		end
-	end
-	for i = #accents, 1, -1 do
-		local a = accents[i]
-		if a and a.Parent then
-			if a:IsA("UIStroke") then a.Color = theme.Accent
-			elseif a:IsA("TextLabel") or a:IsA("TextButton") then a.TextColor3 = theme.Accent
-			elseif a:IsA("Frame") then a.BackgroundColor3 = theme.Accent end
-		else
-			table.remove(accents, i)
-		end
-	end
-	openTab(currentTab)
-end
-
--- Nút mini lnqhub
-local miniBtn = Instance.new("TextButton")
-miniBtn.Name = "MiniLnq"
-miniBtn.Size = UDim2.new(0, 102, 0, 38)
-miniBtn.Position = UDim2.new(0, 12, 0, 16)
-miniBtn.Text = "lnqhub"
-miniBtn.Font = Enum.Font.GothamBold
-miniBtn.TextSize = 13
-miniBtn.ZIndex = 30
-miniBtn.Parent = gui
-Instance.new("UICorner", miniBtn).CornerRadius = UDim2.new(0, 9)
-table.insert(buttons, miniBtn)
-
--- Menu ngang lớn
-local mainFrame = Instance.new("Frame")
-mainFrame.Name = "MainMenu"
-mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-mainFrame.Size = UDim2.new(0.86, 0, 0.62, 0)
-mainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-mainFrame.BorderSizePixel = 0
-mainFrame.ClipsDescendants = false
-mainFrame.Visible = true
-mainFrame.ZIndex = 10
-mainFrame.Parent = gui
-Instance.new("UICorner", mainFrame).CornerRadius = UDim2.new(0, 12)
-table.insert(frames, mainFrame)
-
-local sizeConstraint = Instance.new("UISizeConstraint")
-sizeConstraint.MinSize = Vector2.new(360, 195)
-sizeConstraint.MaxSize = Vector2.new(740, 320)
-sizeConstraint.Parent = mainFrame
+-- Menu chính (mở là hiện ngay)
+local menu = Instance.new("Frame")
+menu.Size = UDim2.fromOffset(420, 210)
+menu.Position = UDim2.new(0.5, -210, 0.5, -105)
+menu.BackgroundColor3 = bg
+menu.BorderSizePixel = 0
+menu.Active = true
+menu.Draggable = true
+menu.Visible = true
+menu.Parent = gui
+Instance.new("UICorner", menu).CornerRadius = UDim.new(0, 10)
 
 local stroke = Instance.new("UIStroke")
+stroke.Color = accent
 stroke.Thickness = 1.5
-stroke.Parent = mainFrame
-table.insert(accents, stroke)
+stroke.Parent = menu
 
-local topBar = Instance.new("Frame")
-topBar.Size = UDim2.new(1, -16, 0, 28)
-topBar.Position = UDim2.new(0, 8, 0, 6)
-topBar.BackgroundTransparency = 1
-topBar.ZIndex = 12
-topBar.Parent = mainFrame
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -44, 0, 28)
+title.Position = UDim2.fromOffset(10, 4)
+title.BackgroundTransparency = 1
+title.Text = "lnqhub"
+title.TextColor3 = accent
+title.Font = Enum.Font.GothamBold
+title.TextSize = 15
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = menu
 
-local titleLbl = Instance.new("TextLabel")
-titleLbl.Size = UDim2.new(0.5, 0, 1, 0)
-titleLbl.BackgroundTransparency = 1
-titleLbl.Text = "lnqhub"
-titleLbl.Font = Enum.Font.GothamBold
-titleLbl.TextSize = 15
-titleLbl.TextXAlignment = Enum.TextXAlignment.Left
-titleLbl.ZIndex = 13
-titleLbl.Parent = topBar
-table.insert(accents, titleLbl)
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.fromOffset(26, 24)
+closeBtn.Position = UDim2.new(1, -34, 0, 6)
+closeBtn.BackgroundColor3 = Color3.fromRGB(165, 45, 55)
+closeBtn.TextColor3 = Color3.new(1, 1, 1)
+closeBtn.Text = "X"
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 12
+closeBtn.Parent = menu
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
+closeBtn.MouseButton1Click:Connect(function() menu.Visible = false end)
 
-local hideBtn = Instance.new("TextButton")
-hideBtn.Size = UDim2.new(0, 28, 0, 24)
-hideBtn.Position = UDim2.new(1, -28, 0, 2)
-hideBtn.Text = "X"
-hideBtn.Font = Enum.Font.GothamBold
-hideBtn.TextSize = 12
-hideBtn.BackgroundColor3 = Color3.fromRGB(165, 45, 55)
-hideBtn.TextColor3 = Color3.new(1, 1, 1)
-hideBtn.ZIndex = 14
-hideBtn.Parent = topBar
-Instance.new("UICorner", hideBtn).CornerRadius = UDim2.new(0, 6)
-hideBtn.MouseButton1Click:Connect(function() mainFrame.Visible = false end)
+openBtn.MouseButton1Click:Connect(function()
+	menu.Visible = not menu.Visible
+	menu.Position = UDim2.new(0.5, -210, 0.5, -105)
+end)
 
-local statusLbl = Instance.new("TextLabel")
-statusLbl.Size = UDim2.new(0.65, -16, 0, 22)
-statusLbl.Position = UDim2.new(0, 10, 1, -28)
-statusLbl.BackgroundTransparency = 1
-statusLbl.Text = "Delta Ready"
-statusLbl.TextColor3 = Color3.fromRGB(170, 185, 200)
-statusLbl.Font = Enum.Font.Gotham
-statusLbl.TextSize = 11
-statusLbl.TextXAlignment = Enum.TextXAlignment.Left
-statusLbl.TextTruncate = Enum.TextTruncate.AtEnd
-statusLbl.ZIndex = 13
-statusLbl.Parent = mainFrame
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(0.65, 0, 0, 20)
+status.Position = UDim2.fromOffset(10, 184)
+status.BackgroundTransparency = 1
+status.Text = "Ready"
+status.TextColor3 = Color3.fromRGB(170, 185, 205)
+status.Font = Enum.Font.Gotham
+status.TextSize = 11
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.Parent = menu
 
-local function setStatus(t)
-	if statusLbl and statusLbl.Parent then statusLbl.Text = tostring(t) end
-end
+local list = Instance.new("ScrollingFrame")
+list.Size = UDim2.new(1, -20, 0, 142)
+list.Position = UDim2.fromOffset(10, 36)
+list.BackgroundTransparency = 1
+list.ScrollBarThickness = 3
+list.CanvasSize = UDim2.new(0, 0, 0, 0)
+list.Parent = menu
 
-local tabScroll = Instance.new("ScrollingFrame")
-tabScroll.Size = UDim2.new(1, -16, 0, 28)
-tabScroll.Position = UDim2.new(0, 8, 0, 36)
-tabScroll.BackgroundTransparency = 1
-tabScroll.ScrollBarThickness = 2
-tabScroll.CanvasSize = UDim2.new(0, 560, 0, 0)
-tabScroll.ZIndex = 12
-tabScroll.Parent = mainFrame
+local grid = Instance.new("UIGridLayout")
+grid.CellSize = UDim2.fromOffset(126, 36)
+grid.CellPadding = UDim2.fromOffset(8, 8)
+grid.Parent = list
+grid:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+	list.CanvasSize = UDim2.fromOffset(0, grid.AbsoluteContentSize.Y + 8)
+end)
 
-local tabLayout = Instance.new("UIListLayout")
-tabLayout.FillDirection = Enum.FillDirection.Horizontal
-tabLayout.Padding = UDim.new(0, 6)
-tabLayout.Parent = tabScroll
-
-local function makePage(name)
-	local p = Instance.new("ScrollingFrame")
-	p.Name = name
-	p.Size = UDim2.new(1, -16, 1, -100)
-	p.Position = UDim2.new(0, 8, 0, 68)
-	p.BackgroundTransparency = 1
-	p.ScrollBarThickness = 3
-	p.CanvasSize = UDim2.new(0, 0, 0, 160)
-	p.Visible = false
-	p.ZIndex = 12
-	p.Parent = mainFrame
-
-	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.new(0, 148, 0, 38)
-	grid.CellPadding = UDim2.new(0, 8, 0, 8)
-	grid.Parent = p
-
-	local function syncCanvas()
-		local h = grid.AbsoluteContentSize.Y
-		p.CanvasSize = UDim2.new(0, 0, 0, math.max(h + 14, 120))
-	end
-	grid:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(syncCanvas)
-	pages[name] = p
-	return p
-end
-
-local tabNames = {"Movement", "Boost", "Server", "Graphics", "Fix"}
-for i, name in ipairs(tabNames) do
-	makePage(name)
-	local tb = Instance.new("TextButton")
-	tb.Size = UDim2.new(0, 102, 1, 0)
-	tb.LayoutOrder = i
-	tb.Text = name
-	tb.Font = Enum.Font.GothamSemibold
-	tb.TextSize = 12
-	tb.ZIndex = 13
-	tb.Parent = tabScroll
-	Instance.new("UICorner", tb).CornerRadius = UDim2.new(0, 6)
-	tabBtns[name] = tb
-	tb.MouseButton1Click:Connect(function() openTab(name) end)
-end
-
-local function addBtn(page, label, fn)
+local btns = {}
+local function addBtn(text, fn)
 	local b = Instance.new("TextButton")
-	b.Text = label
+	b.BackgroundColor3 = panel
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Text = text
 	b.Font = Enum.Font.GothamSemibold
 	b.TextSize = 11
 	b.TextWrapped = true
-	b.Visible = true
-	b.ZIndex = 14
-	b.Parent = pages[page]
-	Instance.new("UICorner", b).CornerRadius = UDim2.new(0, 7)
-	table.insert(buttons, b)
-	b.MouseButton1Click:Connect(function()
-		local ok, err = pcall(fn, b)
-		if not ok then setStatus("Loi"); warn(err) end
-	end)
+	b.Parent = list
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+	table.insert(btns, b)
+	b.MouseButton1Click:Connect(function() fn(b) end)
 	return b
 end
 
-local function getHum()
+local function hum()
 	local c = player.Character
 	return c and c:FindFirstChildOfClass("Humanoid")
 end
 
--- Movement
-local speedIdx, speedOn, curSpeed, speedConn = 1, false, CONFIG.DefaultSpeed, nil
-local function setSpeed(v)
-	curSpeed = v
-	speedOn = true
-	local h = getHum()
-	if h then h.WalkSpeed = v end
-	if speedConn then speedConn:Disconnect() end
-	speedConn = RunService.Heartbeat:Connect(function()
-		if not speedOn then return end
-		local hum = getHum()
-		if hum and hum.WalkSpeed ~= curSpeed then hum.WalkSpeed = curSpeed end
-	end)
-end
-
-addBtn("Movement", "Speed: OFF", function(b)
-	speedIdx += 1
-	if speedIdx > #CONFIG.SpeedPresets then
-		speedIdx = 1
-		speedOn = false
-		if speedConn then speedConn:Disconnect() speedConn = nil end
-		local h = getHum()
-		if h then h.WalkSpeed = CONFIG.DefaultSpeed end
-		b.Text = "Speed: OFF"
-		setStatus("Speed reset")
-	else
-		local v = CONFIG.SpeedPresets[speedIdx]
-		setSpeed(v)
-		b.Text = ("Speed: %d"):format(v)
-		setStatus("Speed = " .. v)
+-- 1. Speed
+local speeds, sIdx, sOn, sConn = {16, 32, 60}, 1, false, nil
+addBtn("Speed: OFF", function(b)
+	sIdx = (sIdx % #speeds) + 1
+	sOn = sIdx ~= 1
+	if sConn then sConn:Disconnect() sConn = nil end
+	local v = speeds[sIdx]
+	if hum() then hum().WalkSpeed = v end
+	if sOn then
+		sConn = RunService.Heartbeat:Connect(function()
+			local h = hum()
+			if h and h.WalkSpeed ~= v then h.WalkSpeed = v end
+		end)
 	end
+	b.Text = sOn and ("Speed: " .. v) or "Speed: OFF"
+	status.Text = "Speed = " .. v
 end)
 
-local speedBox = Instance.new("TextBox")
-speedBox.PlaceholderText = "Speed"
-speedBox.Text = "32"
-speedBox.ClearTextOnFocus = false
-speedBox.BackgroundColor3 = Color3.fromRGB(24, 29, 40)
-speedBox.TextColor3 = theme.Text
-speedBox.Font = Enum.Font.GothamBold
-speedBox.TextSize = 12
-speedBox.Visible = true
-speedBox.ZIndex = 14
-speedBox.Parent = pages["Movement"]
-Instance.new("UICorner", speedBox).CornerRadius = UDim2.new(0, 7)
-speedBox.FocusLost:Connect(function()
-	local n = tonumber(speedBox.Text)
-	if n and n > 0 and n <= 500 then
-		setSpeed(n)
-		setStatus("Speed = " .. n)
-	else
-		setStatus("Speed sai")
-	end
-end)
-
+-- 2. NoClip
 local noclip = false
 RunService.Stepped:Connect(function()
-	if not noclip then return end
-	local c = player.Character
-	if not c then return end
-	for _, p in ipairs(c:GetDescendants()) do
+	if not noclip or not player.Character then return end
+	for _, p in ipairs(player.Character:GetDescendants()) do
 		if p:IsA("BasePart") then p.CanCollide = false end
 	end
 end)
-addBtn("Movement", "NoClip: OFF", function(b)
+addBtn("NoClip: OFF", function(b)
 	noclip = not noclip
 	b.Text = noclip and "NoClip: ON" or "NoClip: OFF"
-	setStatus(noclip and "NoClip ON" or "NoClip OFF")
+	status.Text = noclip and "NoClip ON" or "NoClip OFF"
 end)
 
--- Boost
-local VIM = nil
-pcall(function() VIM = game:GetService("VirtualInputManager") end)
-
-local fastSwing, swingLoop = false, false
-addBtn("Boost", "Fast Swing: OFF", function(b)
-	fastSwing = not fastSwing
-	b.Text = fastSwing and "Fast Swing: ON" or "Fast Swing: OFF"
-	if fastSwing and not swingLoop then
-		swingLoop = true
+-- 3. Fast Swing (đập nhanh)
+local swing = false
+addBtn("Fast Swing: OFF", function(b)
+	swing = not swing
+	b.Text = swing and "Fast Swing: ON" or "Fast Swing: OFF"
+	if swing then
 		task.spawn(function()
-			while fastSwing do
-				local c = player.Character
-				local t = c and c:FindFirstChildOfClass("Tool")
+			while swing do
+				local t = player.Character and player.Character:FindFirstChildOfClass("Tool")
 				if t then pcall(function() t:Activate() end) end
-				task.wait(0.03)
+				task.wait(0.05)
 			end
-			swingLoop = false
 		end)
 	end
 end)
 
-local autoTap, tapLoop = false, false
-addBtn("Boost", "Auto Tap: OFF", function(b)
-	autoTap = not autoTap
-	b.Text = autoTap and "Auto Tap: ON" or "Auto Tap: OFF"
-	if autoTap and not tapLoop then
-		tapLoop = true
-		task.spawn(function()
-			while autoTap do
-				if VIM and workspace.CurrentCamera then
-					local vp = workspace.CurrentCamera.ViewportSize
-					pcall(function()
-						VIM:SendMouseButtonEvent(vp.X * 0.5, vp.Y * 0.5, 0, true, game, 0)
-						task.wait(0.01)
-						VIM:SendMouseButtonEvent(vp.X * 0.5, vp.Y * 0.5, 0, false, game, 0)
-					end)
-				end
-				task.wait(0.06)
-			end
-			tapLoop = false
-		end)
-	end
-end)
-
-local animMult, animPresets, animIdx = 1, {1, 1.5, 2.5, 4}, 1
-RunService.Heartbeat:Connect(function()
-	if animMult <= 1 then return end
-	local h = getHum()
-	local a = h and h:FindFirstChildOfClass("Animator")
-	if a then
-		for _, tr in ipairs(a:GetPlayingAnimationTracks()) do
-			pcall(function() tr:AdjustSpeed(animMult) end)
-		end
-	end
-end)
-addBtn("Boost", "Anim: 1x", function(b)
-	animIdx += 1
-	if animIdx > #animPresets then animIdx = 1 end
-	animMult = animPresets[animIdx]
-	b.Text = ("Anim: %gx"):format(animMult)
-end)
-
-local instantE, eConn = false, nil
-addBtn("Boost", "Instant E: OFF", function(b)
-	instantE = not instantE
-	b.Text = instantE and "Instant E: ON" or "Instant E: OFF"
+-- 4. Instant E
+local instE, eConn = false, nil
+addBtn("Instant E: OFF", function(b)
+	instE = not instE
+	b.Text = instE and "Instant E: ON" or "Instant E: OFF"
 	if eConn then eConn:Disconnect() eConn = nil end
-	if instantE then
+	if instE then
 		for _, o in ipairs(workspace:GetDescendants()) do
 			if o:IsA("ProximityPrompt") then o.HoldDuration = 0 end
 		end
@@ -455,248 +190,73 @@ addBtn("Boost", "Instant E: OFF", function(b)
 	end
 end)
 
-local gravLow, baseGrav = false, workspace.Gravity
-addBtn("Boost", "Low Grav: OFF", function(b)
-	gravLow = not gravLow
-	workspace.Gravity = gravLow and 65 or baseGrav
-	b.Text = gravLow and "Low Grav: ON" or "Low Grav: OFF"
-end)
-
-local turbo = false
-addBtn("Boost", "TURBO: OFF", function(b)
-	turbo = not turbo
-	b.Text = turbo and "TURBO: ON" or "TURBO: OFF"
-	if turbo then
-		setSpeed(60) fastSwing = true animMult = 2.5
-	else
-		speedOn = false
-		if speedConn then speedConn:Disconnect() speedConn = nil end
-		local h = getHum()
-		if h then h.WalkSpeed = CONFIG.DefaultSpeed end
-		fastSwing = false animMult = 1
-	end
-end)
-
--- Server
-local function getReq()
-	return (syn and syn.request) or (http and http.request) or request or http_request
-end
-
-local function hopDifferent()
-	local req = getReq()
-	if not req then setStatus("Thieu request API"); return end
-	local cursor = ""
-	for _ = 1, 5 do
-		local url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100%s")
-			:format(placeId, cursor ~= "" and ("&cursor=" .. cursor) or "")
-		local ok, res = pcall(function() return req({ Url = url, Method = "GET" }) end)
-		if not ok or not res or not res.Body then break end
-		local okD, data = pcall(function() return HttpService:JSONDecode(res.Body) end)
-		if not okD or type(data) ~= "table" then break end
-		if type(data.data) == "table" then
-			for _, srv in ipairs(data.data) do
-				if srv.id and srv.id ~= currentJobId and (srv.playing or 0) < (srv.maxPlayers or 1) then
-					TeleportService:TeleportToPlaceInstance(placeId, srv.id, player)
-					return
-				end
-			end
+-- 5. Hop Server khác (né JobId cũ)
+addBtn("Hop Server", function()
+	local req = (syn and syn.request) or (http and http.request) or request or http_request
+	if not req then status.Text = "No HTTP req" return end
+	local url = ("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100"):format(game.PlaceId)
+	local ok, res = pcall(function() return req({ Url = url, Method = "GET" }) end)
+	if not ok or not res or not res.Body then status.Text = "Hop failed" return end
+	local data = HttpService:JSONDecode(res.Body)
+	for _, s in ipairs(data.data or {}) do
+		if s.id and s.id ~= game.JobId and (s.playing or 0) < (s.maxPlayers or 1) then
+			TeleportService:TeleportToPlaceInstance(game.PlaceId, s.id, player)
+			return
 		end
-		cursor = data.nextPageCursor or ""
-		if cursor == "" then break end
 	end
-	setStatus("Khong co server khac")
-end
-
-addBtn("Server", "Hop Khac", function() setStatus("Dang tim..."); hopDifferent() end)
-addBtn("Server", "Rejoin", function() TeleportService:Teleport(placeId, player) end)
-
--- Graphics
-local autoGfx, gfxConn, acc, cnt = false, nil, 0, 0
-addBtn("Graphics", "Auto GFX: OFF", function(b)
-	autoGfx = not autoGfx
-	b.Text = autoGfx and "Auto GFX: ON" or "Auto GFX: OFF"
-	if gfxConn then gfxConn:Disconnect() gfxConn = nil end
-	if not autoGfx then return end
-	local cc = Lighting:FindFirstChild("lnqCC") or Instance.new("ColorCorrectionEffect")
-	cc.Name = "lnqCC" cc.Parent = Lighting
-	local bl = Lighting:FindFirstChild("lnqBloom") or Instance.new("BloomEffect")
-	bl.Name = "lnqBloom" bl.Parent = Lighting
-	acc, cnt = 0, 0
-	gfxConn = RunService.RenderStepped:Connect(function(dt)
-		cnt += 1 acc += dt
-		if acc < 1 then return end
-		local fps = cnt / acc
-		cnt, acc = 0, 0
-		pcall(function()
-			if fps >= 45 then
-				Lighting.GlobalShadows = true Lighting.Brightness = 2.5
-				cc.Contrast = 0.14 cc.Saturation = 0.18 bl.Intensity = 0.3
-			elseif fps >= 28 then
-				Lighting.GlobalShadows = true Lighting.Brightness = 2.1
-				cc.Contrast = 0.07 cc.Saturation = 0.1 bl.Intensity = 0.15
-			else
-				Lighting.GlobalShadows = false Lighting.Brightness = 1.9
-				cc.Contrast = 0 cc.Saturation = 0 bl.Intensity = 0.05
-			end
-		end)
-	end)
+	status.Text = "No other server"
 end)
 
-addBtn("Graphics", "Anti-Lag", function()
-	autoGfx = false
-	if gfxConn then gfxConn:Disconnect() gfxConn = nil end
-	pcall(function()
-		Lighting.GlobalShadows = false
-		for _, o in ipairs(workspace:GetDescendants()) do
-			if o:IsA("ParticleEmitter") or o:IsA("Trail") then o.Enabled = false
-			elseif o:IsA("BasePart") then o.Material = Enum.Material.SmoothPlastic o.Reflectance = 0 end
-		end
-		if setfpscap then setfpscap(CONFIG.TargetFpsCap) end
-	end)
-	setStatus("Anti-Lag ON")
+-- 6. Auto GFX / Anti-Lag
+local gfxOn = false
+addBtn("Auto GFX: OFF", function(b)
+	gfxOn = not gfxOn
+	b.Text = gfxOn and "Auto GFX: ON" or "Auto GFX: OFF"
+	Lighting.GlobalShadows = gfxOn
+	Lighting.Brightness = gfxOn and 2.4 or 1.8
+	status.Text = gfxOn and "GFX Enhanced" or "GFX Normal"
 end)
 
--- Fix
-addBtn("Fix", "Fix Ket/Cam", function()
-	local c = player.Character
-	local h = getHum()
-	local r = c and c:FindFirstChild("HumanoidRootPart")
+addBtn("Anti-Lag", function()
+	Lighting.GlobalShadows = false
+	for _, o in ipairs(workspace:GetDescendants()) do
+		if o:IsA("ParticleEmitter") or o:IsA("Trail") then o.Enabled = false end
+	end
+	if setfpscap then setfpscap(60) end
+	status.Text = "Anti-Lag ON"
+end)
+
+-- 7. Fix kẹt
+addBtn("Fix Ket", function()
+	local h = hum()
+	local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if h then h.Sit = false h.PlatformStand = false h:ChangeState(Enum.HumanoidStateType.GettingUp) end
-	if r then r.AssemblyLinearVelocity = Vector3.zero r.AssemblyAngularVelocity = Vector3.zero end
-	if workspace.CurrentCamera then workspace.CurrentCamera.CameraType = Enum.CameraType.Custom end
-	setStatus("Fixed")
+	if r then r.AssemblyLinearVelocity = Vector3.zero end
+	status.Text = "Fixed"
 end)
 
-addBtn("Fix", "Center Menu", function()
-	mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-	mainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-	mainFrame.Visible = true
-	repaint()
+-- 8. Đổi màu nhanh (góc dưới phải)
+local palette = {
+	Color3.fromRGB(70, 175, 255),
+	Color3.fromRGB(80, 220, 150),
+	Color3.fromRGB(255, 110, 140),
+	Color3.fromRGB(250, 190, 65),
+}
+local pIdx = 1
+local themeBtn = Instance.new("TextButton")
+themeBtn.Size = UDim2.fromOffset(86, 22)
+themeBtn.Position = UDim2.new(1, -96, 1, -28)
+themeBtn.BackgroundColor3 = panel
+themeBtn.TextColor3 = Color3.new(1, 1, 1)
+themeBtn.Text = "Theme"
+themeBtn.Font = Enum.Font.GothamBold
+themeBtn.TextSize = 11
+themeBtn.Parent = menu
+Instance.new("UICorner", themeBtn).CornerRadius = UDim.new(0, 6)
+themeBtn.MouseButton1Click:Connect(function()
+	pIdx = (pIdx % #palette) + 1
+	accent = palette[pIdx]
+	stroke.Color = accent
+	title.TextColor3 = accent
+	openBtn.BackgroundColor3 = accent
 end)
-
--- Color Wheel
-local colorBtn = Instance.new("TextButton")
-colorBtn.Size = UDim2.new(0, 84, 0, 22)
-colorBtn.Position = UDim2.new(1, -92, 1, -28)
-colorBtn.Text = "Colors"
-colorBtn.Font = Enum.Font.GothamBold
-colorBtn.TextSize = 11
-colorBtn.ZIndex = 14
-colorBtn.Parent = mainFrame
-Instance.new("UICorner", colorBtn).CornerRadius = UDim2.new(0, 6)
-table.insert(buttons, colorBtn)
-
-local wheelBox = Instance.new("Frame")
-wheelBox.AnchorPoint = Vector2.new(0.5, 0.5)
-wheelBox.Size = UDim2.new(0, 196, 0, 206)
-wheelBox.Position = UDim2.new(0.5, 0, 0.5, 0)
-wheelBox.Visible = false
-wheelBox.ZIndex = 45
-wheelBox.Parent = gui
-Instance.new("UICorner", wheelBox).CornerRadius = UDim2.new(0, 10)
-table.insert(frames, wheelBox)
-
-local slot, hVal, sVal, vVal = "Accent", 0.58, 0.72, 1
-for idx, name in ipairs({"Main", "Panel", "Accent"}) do
-	local sb = Instance.new("TextButton")
-	sb.Size = UDim2.new(0.3, 0, 0, 22)
-	sb.Position = UDim2.new(0.025 + (idx - 1) * 0.32, 0, 0, 6)
-	sb.Text = name
-	sb.Font = Enum.Font.GothamSemibold
-	sb.TextSize = 10
-	sb.BackgroundColor3 = Color3.fromRGB(48, 56, 74)
-	sb.TextColor3 = Color3.new(1, 1, 1)
-	sb.ZIndex = 47
-	sb.Parent = wheelBox
-	Instance.new("UICorner", sb).CornerRadius = UDim2.new(0, 5)
-	sb.MouseButton1Click:Connect(function() slot = name end)
-end
-
-local wheel = Instance.new("Frame")
-wheel.Size = UDim2.new(0, 126, 0, 126)
-wheel.Position = UDim2.new(0.5, -63, 0, 36)
-wheel.BackgroundColor3 = Color3.new(1, 1, 1)
-wheel.ZIndex = 47
-wheel.Parent = wheelBox
-Instance.new("UICorner", wheel).CornerRadius = UDim2.new(1, 0)
-
-local grad = Instance.new("UIGradient")
-grad.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 0)),
-	ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 255, 0)),
-	ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 255, 0)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(0, 255, 255)),
-	ColorSequenceKeypoint.new(0.67, Color3.fromRGB(0, 0, 255)),
-	ColorSequenceKeypoint.new(0.83, Color3.fromRGB(255, 0, 255)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 0)),
-})
-grad.Parent = wheel
-
-local dragWheel = false
-local function pickColor(pos)
-	local aPos, aSize = wheel.AbsolutePosition, wheel.AbsoluteSize
-	local c = aPos + aSize * 0.5
-	local d = Vector2.new(pos.X, pos.Y) - c
-	local r = aSize.X * 0.5
-	if r <= 0 then return end
-	hVal = (math.atan2(d.Y, d.X) / (math.pi * 2)) % 1
-	sVal = math.clamp(d.Magnitude / r, 0, 1)
-	theme[slot] = Color3.fromHSV(hVal, sVal, vVal)
-	repaint()
-end
-
-wheel.InputBegan:Connect(function(inp)
-	if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
-		dragWheel = true pickColor(inp.Position)
-	end
-end)
-UserInputService.InputChanged:Connect(function(inp)
-	if dragWheel and (inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseMovement) then
-		pickColor(inp.Position)
-	end
-end)
-UserInputService.InputEnded:Connect(function(inp)
-	if inp.UserInputType == Enum.UserInputType.Touch or inp.UserInputType == Enum.UserInputType.MouseButton1 then
-		dragWheel = false
-	end
-end)
-
-local brightBtn = Instance.new("TextButton")
-brightBtn.Size = UDim2.new(1, -12, 0, 24)
-brightBtn.Position = UDim2.new(0, 6, 1, -30)
-brightBtn.Text = "Sang / Toi"
-brightBtn.Font = Enum.Font.GothamSemibold
-brightBtn.TextSize = 11
-brightBtn.BackgroundColor3 = Color3.fromRGB(48, 56, 74)
-brightBtn.TextColor3 = Color3.new(1, 1, 1)
-brightBtn.ZIndex = 47
-brightBtn.Parent = wheelBox
-Instance.new("UICorner", brightBtn).CornerRadius = UDim2.new(0, 6)
-brightBtn.MouseButton1Click:Connect(function()
-	vVal = (vVal <= 0.4) and 1 or (vVal - 0.25)
-	theme[slot] = Color3.fromHSV(hVal, sVal, vVal)
-	repaint()
-end)
-
-local function toggleMenu()
-	local nextState = not mainFrame.Visible
-	mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-	mainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-	mainFrame.Visible = nextState
-	if not nextState then
-		wheelBox.Visible = false
-	else
-		repaint()
-		openTab(currentTab)
-	end
-end
-
-attachDrag(miniBtn, miniBtn, toggleMenu)
-attachDrag(mainFrame, topBar)
-attachDrag(wheelBox, wheelBox)
-
-colorBtn.MouseButton1Click:Connect(function() wheelBox.Visible = not wheelBox.Visible end)
-
-repaint()
-openTab("Movement")
-mainFrame.Visible = true
